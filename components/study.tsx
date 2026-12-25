@@ -2,8 +2,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { BookOpenText } from 'lucide-react';
 import { type Passage, cacheKey, verifyQuote } from '@/lib/explanation';
-import { availability, post } from '@/lib/cloud';
-import { answer, type Answer } from '@/lib/repository';
+import { lessonCacheKey, resolveLessonResponse } from '@/lib/lesson';
+import { availability, post, postLesson } from '@/lib/cloud';
+import { answer, cachedLesson, type Answer } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import { Button } from './ui';
 import { ShowSource } from './show-source';
@@ -93,6 +94,42 @@ export function Study({
       : p.revision === 'local-1' || !p.page
         ? ''
         : ' · Corrected text');
+  const defaultRequestLesson: LessonRequestHandler = async ({
+    passage,
+    mode,
+    language,
+    signal,
+  }) => {
+    const config = model && !blocked ? { model, error: '' } : await availability(signal);
+    if (config.error) throw Error(config.error);
+    const activeModel = config.model;
+    const hash = await lessonCacheKey(passage, mode, language, activeModel);
+    const saved = await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision);
+    if (saved) return { supported: true, lesson: saved.lesson };
+
+    const data = await postLesson(
+      {
+        parts: passage.parts.map(({ text, id }) => ({ text, id })),
+        mode,
+        language,
+      },
+      signal,
+    );
+    signal.throwIfAborted();
+    if (data.model !== activeModel)
+      throw Error('Lesson model did not match the server configuration.');
+    const checked = resolveLessonResponse(passage.parts, { lesson: data.lesson });
+    if (!checked.ok) throw Error('Unable to verify this lesson against your passage.');
+    await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision, {
+      lesson: checked.value,
+      model: data.model,
+      mode: data.mode,
+      language: data.language,
+      revision: passage.revision,
+      createdAt: Date.now(),
+    });
+    return { supported: true, lesson: checked.value };
+  };
   return (
     <section className="study-content">
       <div className="segments study-tabs" role="tablist" aria-label="Study tools">
@@ -114,7 +151,11 @@ export function Study({
         </button>
       </div>
       {tab === 'lesson' ? (
-        <LessonPanel passage={p} jump={jump} requestLesson={requestLesson} />
+        <LessonPanel
+          passage={p}
+          jump={jump}
+          requestLesson={requestLesson ?? defaultRequestLesson}
+        />
       ) : p.error ? (
         <p>{p.error}</p>
       ) : result ? (

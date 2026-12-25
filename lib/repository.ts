@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
+import type { LessonLanguage, LessonMode, VerifiedLesson } from './lesson';
 export type Position = {
   page?: number;
   offset: number;
@@ -41,22 +42,66 @@ export type Answer = {
   start: number;
   end: number;
 };
+export type CachedLesson = {
+  lesson: VerifiedLesson;
+  model: string;
+  mode: LessonMode;
+  language: LessonLanguage;
+  revision: string;
+  createdAt: number;
+};
+export type QuizAttempt = {
+  id: string;
+  page: number;
+  concept: string;
+  questionId: string;
+  correct: boolean;
+  chosenIndex: number;
+  ts: number;
+};
+export type AdaptNote = {
+  simpleExplanation: string;
+  analogy: string;
+  takeaway: string;
+  quote: string;
+  blockId: string;
+  page?: number;
+  revision: string;
+};
+export type ConceptMastery = {
+  docId: string;
+  concept: string;
+  hits: number;
+  misses: number;
+  lastSeen: number;
+  adaptNote?: AdaptNote;
+};
 type Content = Blob | string;
 interface LibraryDB extends DBSchema {
   books: { key: string; value: Entry; indexes: { hash: string } };
   content: { key: string; value: Content };
   pages: { key: [string, number]; value: Page };
   answers: { key: [string, number, string]; value: Answer };
+  lessons: { key: [string, number, string]; value: CachedLesson };
+  attempts: { key: [string, string]; value: QuizAttempt };
+  mastery: { key: [string, string]; value: ConceptMastery };
 }
 function connect() {
-  return openDB<LibraryDB>('pustakflow', 1, {
-    upgrade(db) {
-      db.createObjectStore('books', { keyPath: 'id' }).createIndex('hash', 'hash', {
-        unique: true,
-      });
-      db.createObjectStore('content');
-      db.createObjectStore('pages');
-      db.createObjectStore('answers');
+  return openDB<LibraryDB>('pustakflow', 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('books', { keyPath: 'id' }).createIndex('hash', 'hash', {
+          unique: true,
+        });
+        db.createObjectStore('content');
+        db.createObjectStore('pages');
+        db.createObjectStore('answers');
+      }
+      if (oldVersion < 2) {
+        db.createObjectStore('lessons');
+        db.createObjectStore('attempts');
+        db.createObjectStore('mastery');
+      }
     },
   });
 }
@@ -66,7 +111,14 @@ function db() {
 }
 const memory = new Map<
   string,
-  { data: Content; pages: Map<number, Page>; answers: Map<string, Answer> }
+  {
+    data: Content;
+    pages: Map<number, Page>;
+    answers: Map<string, Answer>;
+    lessons: Map<string, CachedLesson>;
+    attempts: Map<string, QuizAttempt>;
+    mastery: Map<string, ConceptMastery>;
+  }
 >();
 // A page can disappear between the read and write of an IndexedDB transaction.
 // Keep just the pending locator (never content) until the transaction commits.
@@ -120,7 +172,14 @@ export async function list() {
 }
 export async function insert(entry: Entry, data: Content, signal: AbortSignal) {
   if (entry.temporary) {
-    memory.set(entry.id, { data, pages: new Map(), answers: new Map() });
+    memory.set(entry.id, {
+      data,
+      pages: new Map(),
+      answers: new Map(),
+      lessons: new Map(),
+      attempts: new Map(),
+      mastery: new Map(),
+    });
     return;
   }
   const database = await db();
@@ -178,12 +237,18 @@ function owned(id: string, page?: number) {
 }
 export async function erase(id: string) {
   if (memory.delete(id)) return;
-  const tx = (await db()).transaction(['books', 'content', 'pages', 'answers'], 'readwrite');
+  const tx = (await db()).transaction(
+    ['books', 'content', 'pages', 'answers', 'lessons', 'attempts', 'mastery'],
+    'readwrite',
+  );
   await Promise.all([
     tx.objectStore('books').delete(id),
     tx.objectStore('content').delete(id),
     tx.objectStore('pages').delete(owned(id)),
     tx.objectStore('answers').delete(owned(id)),
+    tx.objectStore('lessons').delete(owned(id)),
+    tx.objectStore('attempts').delete(owned(id)),
+    tx.objectStore('mastery').delete(owned(id)),
     tx.done,
   ]);
   try {
@@ -211,15 +276,21 @@ export async function writePage(id: string, page: Page, layer: 'local' | 'ocr' |
   if (temp) {
     const saved = merge(temp.pages.get(n));
     temp.pages.set(n, saved);
-    if (layer !== 'local') temp.answers.clear();
+    if (layer !== 'local') {
+      temp.answers.clear();
+      temp.lessons.clear();
+    }
     return saved;
   }
-  const tx = (await db()).transaction(['books', 'pages', 'answers'], 'readwrite');
+  const tx = (await db()).transaction(['books', 'pages', 'answers', 'lessons'], 'readwrite');
   if (!(await tx.objectStore('books').getKey(id))) throw Error('Document removed.');
   const store = tx.objectStore('pages'),
     saved = merge(await store.get([id, n]));
   await store.put(saved, [id, n]);
-  if (layer !== 'local') await tx.objectStore('answers').delete(owned(id, n));
+  if (layer !== 'local') {
+    await tx.objectStore('answers').delete(owned(id, n));
+    await tx.objectStore('lessons').delete(owned(id, n));
+  }
   await tx.done;
   return saved;
 }
@@ -240,4 +311,108 @@ export async function answer(id: string, n: number, key: string, revision: strin
   const result = value ?? (await store.get([id, n, key]));
   await tx.done;
   return result;
+}
+export async function cachedLesson(
+  id: string,
+  n: number,
+  key: string,
+  revision: string,
+  value?: CachedLesson,
+) {
+  const temp = memory.get(id);
+  if (temp) {
+    if (value) temp.lessons.set(key, value);
+    return temp.lessons.get(key);
+  }
+  const tx = (await db()).transaction(['books', 'pages', 'lessons'], 'readwrite');
+  if (!(await tx.objectStore('books').getKey(id))) return;
+  if (n) {
+    const page = await tx.objectStore('pages').get([id, n]);
+    if ((page?.correction ?? page?.ocr ?? page?.local)?.revision !== revision) return;
+  }
+  const store = tx.objectStore('lessons');
+  if (value) await store.put(value, [id, n, key]);
+  const result = value ?? (await store.get([id, n, key]));
+  await tx.done;
+  return result;
+}
+export async function recordAttempt(id: string, attempt: QuizAttempt) {
+  const temp = memory.get(id);
+  if (temp) {
+    temp.attempts.set(attempt.id, attempt);
+    const prev = temp.mastery.get(attempt.concept) ?? {
+      docId: id,
+      concept: attempt.concept,
+      hits: 0,
+      misses: 0,
+      lastSeen: 0,
+    };
+    const updated: ConceptMastery = {
+      ...prev,
+      hits: prev.hits + (attempt.correct ? 1 : 0),
+      misses: prev.misses + (attempt.correct ? 0 : 1),
+      lastSeen: attempt.ts,
+    };
+    temp.mastery.set(attempt.concept, updated);
+    return updated;
+  }
+  const tx = (await db()).transaction(['books', 'attempts', 'mastery'], 'readwrite');
+  if (!(await tx.objectStore('books').getKey(id))) return;
+  await tx.objectStore('attempts').put(attempt, [id, attempt.id]);
+  const masteryStore = tx.objectStore('mastery');
+  const prev = (await masteryStore.get([id, attempt.concept])) ?? {
+    docId: id,
+    concept: attempt.concept,
+    hits: 0,
+    misses: 0,
+    lastSeen: 0,
+  };
+  const updated: ConceptMastery = {
+    ...prev,
+    hits: prev.hits + (attempt.correct ? 1 : 0),
+    misses: prev.misses + (attempt.correct ? 0 : 1),
+    lastSeen: attempt.ts,
+  };
+  await masteryStore.put(updated, [id, attempt.concept]);
+  await tx.done;
+  return updated;
+}
+export async function saveAdaptNote(id: string, concept: string, adaptNote: AdaptNote) {
+  const temp = memory.get(id);
+  if (temp) {
+    const prev = temp.mastery.get(concept) ?? {
+      docId: id,
+      concept,
+      hits: 0,
+      misses: 0,
+      lastSeen: Date.now(),
+    };
+    const updated = { ...prev, adaptNote };
+    temp.mastery.set(concept, updated);
+    return updated;
+  }
+  const tx = (await db()).transaction(['books', 'mastery'], 'readwrite');
+  if (!(await tx.objectStore('books').getKey(id))) return;
+  const masteryStore = tx.objectStore('mastery');
+  const prev = (await masteryStore.get([id, concept])) ?? {
+    docId: id,
+    concept,
+    hits: 0,
+    misses: 0,
+    lastSeen: Date.now(),
+  };
+  const updated = { ...prev, adaptNote };
+  await masteryStore.put(updated, [id, concept]);
+  await tx.done;
+  return updated;
+}
+export async function listMastery(id?: string): Promise<ConceptMastery[]> {
+  if (id) {
+    const temp = memory.get(id);
+    if (temp) return [...temp.mastery.values()];
+    return (await db()).getAll('mastery', owned(id));
+  }
+  const stored = await (await db()).getAll('mastery');
+  const volatile = [...memory.values()].flatMap((entry) => [...entry.mastery.values()]);
+  return [...stored, ...volatile];
 }
