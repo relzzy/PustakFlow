@@ -10,42 +10,100 @@ export class Problem extends Error {
     super(message);
   }
 }
+export function isHosted() {
+  return process.env.PUSTAKFLOW_ALLOW_HOSTED?.trim() === '1';
+}
+function allowedOrigins() {
+  const raw = process.env.PUSTAKFLOW_ALLOWED_ORIGIN?.trim();
+  const origins = new Set<string>();
+  if (!raw) return origins;
+  for (const part of raw.split(',')) {
+    const entry = part.trim();
+    if (!entry || entry.includes('*')) continue;
+    try {
+      const url = new URL(entry);
+      if (url.protocol === 'https:' && url.pathname === '/' && !url.search && !url.hash) {
+        origins.add(url.origin);
+      }
+    } catch {
+      /* Ignore malformed origin entries. */
+    }
+  }
+  return origins;
+}
+function positiveLimit(name: string, fallback: number) {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
 export function available() {
   if (!process.env.SARVAM_API_KEY?.trim())
     return 'Sarvam is unavailable. Set SARVAM_API_KEY in the server’s .env.local file.';
-  if (process.env.NODE_ENV === 'production')
-    return 'Sarvam is disabled in production. Use the local development server.';
+  if (process.env.NODE_ENV === 'production') {
+    if (!isHosted())
+      return 'Sarvam is disabled in production. Set PUSTAKFLOW_ALLOW_HOSTED=1 and PUSTAKFLOW_ALLOWED_ORIGIN to enable hosted access.';
+    if (allowedOrigins().size === 0)
+      return 'Sarvam hosted mode is misconfigured. Set PUSTAKFLOW_ALLOWED_ORIGIN to one or more exact https:// origins.';
+  }
 }
 export function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
-// Share one local budget across both route handlers, even in separate route bundles.
+// Share one budget across route handlers, even in separate route bundles.
 type Limits = { calls: number[]; running: number; spending: number[] };
 const runtime = globalThis as typeof globalThis & { pustakLimits?: Limits };
 const limits = (runtime.pustakLimits ??= { calls: [], running: 0, spending: [] });
 const { calls, spending } = limits;
-export async function guard(request: Request, action: () => Promise<Response>) {
-  const host = request.headers.get('host'),
-    origin = request.headers.get('origin');
+function isAllowedRequest(request: Request, hosted: boolean) {
   if (
-    !host ||
-    !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) ||
-    origin !== 'http://' + host ||
     request.headers.get('sec-fetch-site') !== 'same-origin' ||
-    request.headers.get('x-pustakflow') !== '1' ||
-    request.headers.has('forwarded') ||
-    request.headers.has('x-vercel-id') ||
-    (request.headers.get('x-forwarded-host') && request.headers.get('x-forwarded-host') !== host) ||
-    !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
+    request.headers.get('x-pustakflow') !== '1'
+  )
+    return false;
+  const host = request.headers.get('host');
+  const origin = request.headers.get('origin');
+  if (!host || !origin) return false;
+  if (hosted) {
+    let originUrl: URL;
+    try {
+      originUrl = new URL(origin);
+    } catch {
+      return false;
+    }
+    const requestHost =
+      request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || host;
+    return (
+      originUrl.protocol === 'https:' &&
+      originUrl.host === requestHost &&
+      allowedOrigins().has(originUrl.origin)
+    );
+  }
+  return (
+    /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) &&
+    origin === 'http://' + host &&
+    !request.headers.has('forwarded') &&
+    !request.headers.has('x-vercel-id') &&
+    (!request.headers.get('x-forwarded-host') || request.headers.get('x-forwarded-host') === host) &&
+    ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
       request.headers.get('x-forwarded-for') ?? '127.0.0.1',
     )
-  )
-    return reply({ error: 'Sarvam requires the local app.' }, 403);
+  );
+}
+export async function guard(request: Request, action: () => Promise<Response>) {
+  const hosted = isHosted();
+  if (!isAllowedRequest(request, hosted))
+    return reply(
+      { error: hosted ? 'Request origin is not allowed.' : 'Sarvam requires the local app.' },
+      403,
+    );
   const message = available();
   if (message) return reply({ error: message }, 503);
   const now = Date.now();
   while (calls.length && now - calls[0] > 60000) calls.shift();
-  if (limits.running >= 2 || calls.length >= 50)
+  const maxConcurrent = positiveLimit('PUSTAKFLOW_MAX_CONCURRENT', 2);
+  const perMinuteLimit = positiveLimit('PUSTAKFLOW_PER_MIN_LIMIT', 50);
+  if (limits.running >= maxConcurrent || calls.length >= perMinuteLimit)
     return reply({ error: 'Too many requests. Please wait a minute.' }, 429);
   calls.push(now);
   limits.running++;
@@ -62,8 +120,14 @@ export async function guard(request: Request, action: () => Promise<Response>) {
 export function charge(units: number) {
   const now = Date.now();
   while (spending.length && now - spending[0] > 3600000) spending.shift();
-  if (spending.length + units > 20)
-    throw new Problem('Local hourly usage limit reached. Try again later.', 429);
+  const hourlyLimit = positiveLimit('PUSTAKFLOW_HOURLY_UNITS', 20);
+  if (spending.length + units > hourlyLimit)
+    throw new Problem(
+      isHosted()
+        ? 'Hourly usage limit reached. Try again later.'
+        : 'Local hourly usage limit reached. Try again later.',
+      429,
+    );
   for (let i = 0; i < units; i++) spending.push(now);
 }
 export async function bounded(message: Request | Response, limit: number) {
@@ -137,7 +201,10 @@ export function owner(request: Request) {
 export function withSession(response: Response, id = randomUUID() as string) {
   response.headers.set(
     'set-cookie',
-    'pf-session=' + id + '; HttpOnly; SameSite=Strict; Path=/api; Max-Age=3600',
+    'pf-session=' +
+      id +
+      '; HttpOnly; SameSite=Strict; Path=/api; Max-Age=3600' +
+      (isHosted() ? '; Secure' : ''),
   );
   return response;
 }

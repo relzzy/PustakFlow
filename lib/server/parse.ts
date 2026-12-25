@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   bounded,
   charge,
@@ -13,8 +13,46 @@ import {
   sarvam,
   withSession,
 } from './sarvam';
-const jobs = new Map<string, { id: string; owner: string; count: number; expires: number }>();
 const jobId = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
+const ticketToken = z
+  .string()
+  .max(512)
+  .regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+const ticketPayload = z
+  .object({
+    job_id: jobId,
+    owner: z.string().uuid(),
+    count: z.number().int().min(1).max(3),
+    exp: z.number().int().positive(),
+  })
+  .strict();
+type TicketPayload = z.infer<typeof ticketPayload>;
+function ticketKey() {
+  return createHmac('sha256', process.env.SARVAM_API_KEY!.trim())
+    .update('pustakflow-parse-ticket-v1')
+    .digest();
+}
+export function signTicket(payload: TicketPayload) {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', ticketKey()).update(body).digest('base64url');
+  return body + '.' + sig;
+}
+export function verifyTicket(token: string): TicketPayload | undefined {
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return;
+  const expected = createHmac('sha256', ticketKey()).update(parts[0]).digest();
+  const actual = Buffer.from(parts[1], 'base64url');
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return;
+  try {
+    const parsed = ticketPayload.safeParse(
+      JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')),
+    );
+    if (!parsed.success || parsed.data.exp <= Date.now()) return;
+    return parsed.data;
+  } catch {
+    return;
+  }
+}
 const submission = z.object({ job_id: jobId });
 const status = z.object({ status: z.string() });
 const block = z.object({
@@ -87,26 +125,24 @@ async function start(req: Request) {
   if (!key.success) throw new Problem('Invalid request identifier.');
   charge(files.length);
   const result = submission.parse(await sarvam('doc-ai/v1/job/parse', req.signal, data, key.data));
-  const session = owner(req) ?? randomUUID(),
-    ticket = randomUUID();
-  jobs.set(ticket, {
-    id: result.job_id,
+  const session = owner(req) ?? randomUUID();
+  const ticket = signTicket({
+    job_id: result.job_id,
     owner: session,
     count: files.length,
-    expires: Date.now() + 900000,
+    exp: Date.now() + 900000,
   });
   return withSession(reply({ ticket }), session);
 }
 export function parseRequest(req: Request) {
   return guard(req, async () => {
-    for (const [key, job] of jobs) if (job.expires < Date.now()) jobs.delete(key);
     if (req.headers.get('content-type')?.startsWith('multipart/form-data')) return start(req);
-    const payload = z.object({ ticket: z.string().uuid() }).safeParse(await json(req, 512));
+    const payload = z.object({ ticket: ticketToken }).safeParse(await json(req, 1024));
     if (!payload.success) throw new Problem('Invalid extraction ticket.');
-    const job = jobs.get(payload.data.ticket);
+    const job = verifyTicket(payload.data.ticket);
     if (!job || owner(req) !== job.owner)
       throw new Problem('Extraction session unavailable or expired.', 403);
-    const prefix = 'doc-ai/v1/job/' + job.id;
+    const prefix = 'doc-ai/v1/job/' + job.job_id;
     const state = status.parse(await sarvam(prefix + '/status', req.signal)).status;
     if (['failed', 'rejected', 'cancelled'].includes(state))
       throw new Problem('Sarvam could not extract these pages. Try a clearer scan.', 422);
