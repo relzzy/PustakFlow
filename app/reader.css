@@ -1,0 +1,332 @@
+.reader {
+  --bar: 4rem;
+  --base: 1.25rem;
+  --gutter: clamp(3.75rem, 7vw, 7.5rem);
+  min-height: 100dvh;
+  padding-bottom: 64px;
+}
+.reader-bar,
+.reader-start,
+.reader-tools,
+.back {
+  display: flex;
+  align-items: center;
+}
+.reader-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--bar);
+  padding: 0 4%;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+  justify-content: space-between;
+  gap: 20px;
+}
+.reader-start {
+  min-width: 0;
+  gap: 22px;
+}
+.back {
+  font-size: 0.95rem;
+  color: var(--primary);
+  gap: 9px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.reader-title {
+  font-size: 0.96rem;
+  font-weight: 500;
+}
+.reader-start:before {
+  content: '';
+  width: 1px;
+  height: 20px;
+  flex-shrink: 0;
+  background: var(--line);
+  order: 1;
+}
+.reader-title {
+  order: 2;
+}
+.reader-tools {
+  gap: 6px;
+}
+.reader-tools .aa {
+  font-size: 1.36rem;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+.reader-tools .more,
+.phone-mark {
+  display: none;
+}
+.reading-sheet {
+  font: calc(var(--base) + var(--offset))/var(--leading) var(--face);
+  width: min(calc(100% - 64px), var(--measure) + var(--gutter) * 2);
+  min-height: calc(100dvh - var(--bar) - 104px);
+  margin: 40px auto 0;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 6px 20px #362b1907;
+  background: var(--sheet);
+  padding: clamp(56px, 7vw, 92px) var(--gutter) 12vh;
+  overflow-wrap: anywhere;
+  animation: rise 0.2s var(--ease);
+}
+.reading-heading {
+  text-align: center;
+}
+.reading-heading button {
+  display: block;
+  margin: 6px auto -12px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 600 0.88rem var(--tools);
+  color: var(--primary);
+}
+.reading-heading button:hover {
+  text-decoration: underline;
+}
+.short-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.reading-sheet h1 {
+  text-align: center;
+  font-size: clamp(2rem, 3.1vw, 2.625rem);
+  line-height: 1.33;
+}
+.flourish {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 30px 0 42px;
+}
+.flourish:before,
+.flourish:after {
+  content: '';
+  height: 1px;
+  background: var(--line);
+  width: 64px;
+}
+.flourish i {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--clay);
+}
+.prose {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  tab-size: 4;
+}
+.mark-track {
+  position: absolute;
+  inset: -1px calc(var(--gutter) * 0.48 - 22px) 0 auto;
+}
+.ribbon.icon-button {
+  position: sticky;
+  top: var(--bar);
+  height: 54px;
+  vertical-align: top;
+  display: flex;
+  align-items: flex-start;
+}
+.ribbon.icon-button:is(:hover, [data-state='open']) {
+  background: transparent;
+}
+.ribbon .cloth {
+  position: relative;
+  width: 25px;
+  height: 48px;
+  right: 0;
+  top: 0;
+  transition: transform 0.2s var(--ease);
+  transform-origin: top;
+  background: var(--recess);
+  border: 0;
+}
+.ribbon .cloth:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    50% 80%,
+    0 100%,
+    0 0,
+    2px 0,
+    2px calc(100% - 3px),
+    50% calc(80% - 3px),
+    calc(100% - 2px) calc(100% - 3px),
+    calc(100% - 2px) 0
+  );
+}
+.ribbon:not(.marked) .cloth:after {
+  border-color: var(--primary);
+}
+.ribbon:hover .cloth {
+  transform: scaleY(1.04);
+}
+.ribbon.marked .cloth {
+  background: var(--primary);
+  transform: scaleY(1.125);
+  animation: unfurl 0.29s var(--ease);
+}
+@keyframes unfurl {
+  from {
+    transform: scaleY(1);
+  }
+  65% {
+    transform: scaleY(1.16);
+  }
+}
+.focused {
+  background: var(--sheet);
+}
+.focused .reader-bar,
+.focused .mark-track {
+  visibility: hidden;
+  position: relative;
+}
+.focused .mark-track {
+  position: absolute;
+}
+.focused .reading-sheet {
+  border-color: transparent;
+  box-shadow: none;
+}
+.exit-focus.icon-button {
+  position: fixed;
+  z-index: 5;
+  right: 20px;
+  top: 10px;
+  background: var(--sheet);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.modal.drawer {
+  top: 0;
+  left: auto;
+  right: 0;
+  translate: none;
+  height: 100dvh;
+  max-height: none;
+  width: min(24rem, 92vw);
+  border-radius: 16px 0 0 16px;
+  animation: slide-in 0.24s var(--ease);
+}
+.drawer p {
+  color: var(--muted);
+  margin-top: 24px;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (max-width: 44rem) {
+  .reader {
+    --base: 1.125rem;
+    --bar: 3.75rem;
+    padding-bottom: 0;
+    background: var(--sheet);
+  }
+  .reader-bar {
+    background: var(--sheet);
+    padding: 0 4px 0 10px;
+    gap: 4px;
+  }
+  .reader-start {
+    gap: 2px;
+  }
+  .back {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .back span,
+  .reader-start:before,
+  .reader-tools .secondary-tool,
+  .mark-track {
+    display: none;
+  }
+  .reader-title {
+    font-size: 0.88rem;
+  }
+  .reader-tools {
+    gap: 0;
+    height: 100%;
+  }
+  .reader-tools .more,
+  .phone-mark {
+    display: flex;
+  }
+  .phone-mark {
+    align-self: flex-start;
+  }
+  .phone-mark .cloth {
+    width: 21px;
+    height: 40px;
+    top: -3px;
+  }
+  .reading-sheet {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    width: 100%;
+    margin: 0 auto;
+    padding: 42px var(--margin) 10vh;
+  }
+  .reading-sheet article {
+    max-width: var(--measure);
+    margin: auto;
+  }
+  .reading-sheet h1 {
+    font-size: 1.86rem;
+  }
+  .flourish {
+    margin: 24px auto 32px;
+  }
+  .focused:before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--bar);
+    background: var(--sheet);
+    z-index: 3;
+  }
+  .focused .exit-focus {
+    top: 8px;
+    right: 10px;
+  }
+  .modal.drawer {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    padding-bottom: calc(44px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    animation-name: slide-up;
+  }
+}

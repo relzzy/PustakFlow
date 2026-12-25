@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+*.log
+.env*
+!/.env.example
+/public/pdfjs/
+
+# Private planning and team setup notes stay local.
+PustakFlow-Phase-0.md
+PustakFlow-Phase-1.md
+PustakFlow-Team-Setup.md

@@ -1,0 +1,252 @@
+'use client';
+import { readingStyle } from '@/lib/reading-style';
+import { useParams } from 'next/navigation';
+import { useEffect, useRef, useState, useLayoutEffect, useMemo } from 'react';
+import { highlight } from '@/components/show-source';
+import { PDFReader } from '@/components/pdf-reader';
+import { usePosition } from '@/lib/use-position';
+import { content } from '@/lib/repository';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { type Entry, useSession, useAppearance } from '@/lib/session';
+import { ReaderToolbar, Ribbon } from '@/components/reader-toolbar';
+import { deriveTitle } from '@/lib/title';
+import { Paper, Heading } from '@/components/paper';
+
+// The document is rendered as one inert text node. A character offset stays
+// valid when the font changes, even for a single very long paragraph.
+function lineTop(range: Range, text: Text, index: number) {
+  range.setStart(text, index);
+  range.setEnd(text, index + 1);
+  return range.getBoundingClientRect().top;
+}
+function findPlace(text: Text, top: number) {
+  const range = document.createRange();
+  let start = 0,
+    end = text.length - 1;
+  while (start < end) {
+    const mid = Math.floor((start + end) / 2);
+    if (lineTop(range, text, mid) < top) start = mid + 1;
+    else end = mid;
+  }
+  return { offset: start, y: lineTop(range, text, start) };
+}
+
+function ReadingTitle({ title }: { title: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [expanded, toggle] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const element = heading.current!;
+    const observer = new ResizeObserver(() => {
+      if (!expanded) setLong(element.scrollHeight > element.clientHeight + 1);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [expanded]);
+  return (
+    <div className="reading-heading">
+      <h1 dir="auto" id="reading-title" className={expanded ? '' : 'short-title'} ref={heading}>
+        {title}
+      </h1>
+      {long && (
+        <button
+          aria-expanded={expanded}
+          aria-controls="reading-title"
+          onClick={() => toggle(!expanded)}
+        >
+          {expanded ? 'Collapse title' : 'Show full title'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Reader({ entry }: { entry: Entry & { text: string } }) {
+  const { settings } = useAppearance();
+  const { update } = useSession();
+  const [focus, setFocus] = useState(false);
+  const save = usePosition(entry.id);
+  const initial = useRef(entry.position?.offset);
+  const prose = useRef<HTMLDivElement>(null);
+  const place = useRef<{ offset: number; y: number } | null>(null);
+  const [notice, announce] = useState('');
+  const saved = entry.mark !== undefined;
+  const openingTitle = useMemo(
+    () => deriveTitle(entry.text.split(/[\r\n]/, 1)[0].trim()),
+    [entry.text],
+  );
+  function readingTop() {
+    return (document.querySelector('.reader-bar')?.clientHeight ?? 0) + 12;
+  }
+  function locate() {
+    return findPlace(prose.current!.firstChild as Text, readingTop());
+  }
+  function jump() {
+    if (entry.mark === undefined) return;
+    if (entry.mark.offset === 0) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    const y = lineTop(document.createRange(), prose.current!.firstChild as Text, entry.mark.offset);
+    window.scrollBy(0, y - readingTop());
+  }
+  useLayoutEffect(() => {
+    const text = prose.current!.firstChild as Text;
+    if (initial.current) {
+      const y = lineTop(document.createRange(), text, initial.current);
+      window.scrollBy(0, y - readingTop());
+      initial.current = undefined;
+    }
+    const anchor = place.current;
+    if (anchor && window.scrollY > 0) {
+      const y = lineTop(document.createRange(), text, anchor.offset);
+      window.scrollBy(0, y - anchor.y);
+    }
+    let frame = 0;
+    function track() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        place.current = window.scrollY > 0 ? findPlace(text, readingTop()) : null;
+        save({ offset: place.current?.offset ?? 0 });
+      });
+    }
+    track();
+    window.addEventListener('scroll', track, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', track);
+      cancelAnimationFrame(frame);
+    };
+  }, [settings, save]);
+  useEffect(
+    () => () => {
+      CSS.highlights?.delete('source');
+    },
+    [],
+  );
+  const ribbon = (
+    <Ribbon
+      marked={saved}
+      jump={jump}
+      mark={() => {
+        update(entry.id, { mark: { offset: locate().offset } });
+        announce(saved ? 'Bookmark moved' : 'Place marked');
+      }}
+      remove={() => {
+        update(entry.id, { mark: undefined });
+        announce('Bookmark removed');
+      }}
+    />
+  );
+  const style = readingStyle(settings);
+  return (
+    <div className={'reader' + (focus ? ' focused' : '')} style={style}>
+      <ReaderToolbar
+        source={{
+          doc: entry.id,
+          notes: entry.text,
+          anchor: () => locate().offset,
+          jump: (ref) => {
+            if (!highlight(prose.current!, ref)) {
+              const y = lineTop(
+                document.createRange(),
+                prose.current!.firstChild as Text,
+                ref.start,
+              );
+              window.scrollBy(0, y - readingTop());
+            }
+          },
+        }}
+        title={entry.title}
+        focus={focus}
+        setFocus={setFocus}
+        ribbon={<div className="phone-mark">{ribbon}</div>}
+      />
+      <span role="status" className="sr-only">
+        {notice}
+      </span>
+      <main id="content" tabIndex={-1} className="reading-sheet">
+        <div className="mark-track">{ribbon}</div>
+        <article>
+          {entry.title === openingTitle ? (
+            <h1 className="sr-only">{entry.title}</h1>
+          ) : (
+            <>
+              <ReadingTitle title={entry.title} />
+              <div className="flourish" aria-hidden="true">
+                <i />
+              </div>
+            </>
+          )}
+          <div className="prose" dir="auto" ref={prose}>
+            {entry.text}
+          </div>
+        </article>
+      </main>
+    </div>
+  );
+}
+
+export default function ReaderPage() {
+  const { id } = useParams<{ id: string }>();
+  const { entries, ready } = useSession();
+  const entry = entries.find((e) => e.id === id);
+  if (!ready) return <main id="content" aria-busy="true" />;
+  if (!entry)
+    return (
+      <main id="content" className="wrap missing" tabIndex={-1}>
+        <Paper className="empty-state">
+          <Heading title="Document unavailable" />
+          <p>
+            This document isn’t available in this browser. Return to your library to add it again.
+          </p>
+          <Link href="/" className="button primary">
+            <ArrowLeft />
+            Back to Library
+          </Link>
+        </Paper>
+      </main>
+    );
+  return <Loaded key={id} entry={entry} />;
+}
+function Loaded({ entry }: { entry: Entry }) {
+  const [data, setData] = useState<Blob | string>();
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    let live = true;
+    content(entry.id)
+      .then(async (value) => {
+        if (!value) throw Error();
+        const data =
+          value instanceof Blob && entry.kind === 'TXT' ? (await value.text()).trim() : value;
+        if (live) setData(data);
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [entry.id, entry.kind]);
+  if (error)
+    return (
+      <main className="wrap desk">
+        Could not load this document. <Link href="/">Back to Library</Link>
+      </main>
+    );
+  if (!data) return <main aria-busy="true" id="content" />;
+  return (
+    <>
+      {entry.temporary && (
+        <p className="storage-warning" role="alert">
+          Temporary reading · This document will be lost on refresh or close.
+        </p>
+      )}
+      {typeof data === 'string' ? (
+        <Reader entry={{ ...entry, text: data }} />
+      ) : (
+        <PDFReader entry={entry} file={data} />
+      )}
+    </>
+  );
+}
