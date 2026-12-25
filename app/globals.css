@@ -1028,3 +1028,165 @@ textarea.input {
     padding-inline: 12px;
   }
 }
+
+/* Dynamic Study Plan (CHE-11) */
+.study-plan-page {
+  display: grid;
+  gap: 28px;
+}
+.plan-controls {
+  padding: 24px 28px;
+  display: grid;
+  gap: 20px;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.plan-emergency-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+.plan-emergency-wrap .button {
+  width: 100%;
+}
+.plan-docs {
+  display: grid;
+  gap: 10px;
+}
+.plan-docs legend {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.plan-doc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.plan-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.plan-days {
+  display: grid;
+  gap: 24px;
+}
+.plan-day {
+  display: grid;
+  gap: 12px;
+}
+.plan-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+.plan-day-head h2 {
+  font-size: 1.35rem;
+}
+.plan-day-head span {
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.plan-blocks {
+  display: grid;
+  gap: 10px;
+}
+.plan-block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition: border-color 0.16s var(--ease), opacity 0.16s var(--ease);
+}
+.plan-block.priority {
+  border-left: 3px solid var(--clay);
+}
+.plan-block.break {
+  background: var(--recess);
+  border-style: dashed;
+}
+.plan-block.done {
+  opacity: 0.62;
+}
+.plan-block.done strong {
+  text-decoration: line-through;
+}
+.plan-check {
+  color: var(--primary);
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+.plan-check:hover {
+  background: var(--recess);
+}
+.plan-break-icon {
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.plan-block-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.plan-block-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+.plan-duration {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--recess);
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.plan-block-body p {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.plan-open {
+  min-height: 40px;
+  padding: 0 14px;
+}
+@media (max-width: 54rem) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 44rem) {
+  .plan-controls {
+    padding: 18px 16px;
+  }
+  .plan-block {
+    padding: 12px 12px;
+    gap: 8px;
+  }
+}

@@ -1,8 +1,5 @@
-import { EmptyState } from '@/components/paper';
+import { StudyPlanClient } from '@/components/study-plan/study-plan-client';
+
 export default function Plan() {
-  return (
-    <EmptyState title="Study plan">
-      Planning your reading and scheduling reviews will be available in a future release.
-    </EmptyState>
-  );
+  return <StudyPlanClient />;
 }
