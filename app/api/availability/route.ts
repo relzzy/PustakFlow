@@ -1,4 +1,4 @@
-import { available, model, maxBytes, reply } from '@/lib/server/sarvam';
+import { available, isHosted, maxBytes, model, reply } from '@/lib/server/sarvam';
 export function GET() {
-  return reply({ model, maxBytes, error: available() });
+  return reply({ model, maxBytes, hosted: isHosted(), error: available() });
 }
