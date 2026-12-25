@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
 import type { Passage } from '@/lib/explanation';
 import {
@@ -21,6 +21,13 @@ export type LessonRequestHandler = (args: {
   signal: AbortSignal;
 }) => Promise<{ supported: false } | { supported: true; lesson: VerifiedLesson }>;
 
+export type LessonCacheLookup = (args: {
+  passage: Passage;
+  mode: LessonMode;
+  language: LessonLanguage;
+  signal: AbortSignal;
+}) => Promise<VerifiedLesson | undefined>;
+
 const modeNames: Record<LessonMode, string> = {
   visual: 'Visual',
   simplified: 'Simple',
@@ -37,10 +44,12 @@ export function LessonPanel({
   passage: p,
   jump,
   requestLesson,
+  loadCachedLesson,
 }: {
   passage: Passage;
   jump: (citation: Citation) => void;
   requestLesson?: LessonRequestHandler;
+  loadCachedLesson?: LessonCacheLookup;
 }) {
   const [mode, setMode] = useState<LessonMode>('visual');
   const [language, setLanguage] = useState<LessonLanguage>('en');
@@ -48,6 +57,19 @@ export function LessonPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const current = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!loadCachedLesson || p.error) return;
+    const controller = new AbortController();
+    loadCachedLesson({ passage: p, mode, language, signal: controller.signal })
+      .then((cached) => {
+        if (!controller.signal.aborted && cached) setLesson(cached);
+      })
+      .catch(() => {
+        /* Cache hydration is best-effort only. */
+      });
+    return () => controller.abort();
+  }, [loadCachedLesson, p, mode, language]);
 
   const location =
     (p.page ? 'Page ' + p.page : 'Notes') +

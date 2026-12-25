@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { BookOpenText } from 'lucide-react';
 import { type Passage, cacheKey, verifyQuote } from '@/lib/explanation';
 import { lessonCacheKey, resolveLessonResponse } from '@/lib/lesson';
@@ -8,7 +8,7 @@ import { answer, cachedLesson, type Answer } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import { Button } from './ui';
 import { ShowSource } from './show-source';
-import { LessonPanel, type LessonRequestHandler } from './lesson/lesson-panel';
+import { LessonPanel, type LessonCacheLookup, type LessonRequestHandler } from './lesson/lesson-panel';
 
 export function Study({
   passage: p,
@@ -94,6 +94,17 @@ export function Study({
       : p.revision === 'local-1' || !p.page
         ? ''
         : ' · Corrected text');
+  const loadCachedLesson: LessonCacheLookup = useCallback(
+    async ({ passage, mode, language, signal }) => {
+      if (!model) return;
+      const hash = await lessonCacheKey(passage, mode, language, model);
+      const saved = await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision);
+      if (signal.aborted || !saved) return;
+      const checked = resolveLessonResponse(passage.parts, { lesson: saved.lesson });
+      return checked.ok ? checked.value : undefined;
+    },
+    [model],
+  );
   const defaultRequestLesson: LessonRequestHandler = async ({
     passage,
     mode,
@@ -155,6 +166,7 @@ export function Study({
           passage={p}
           jump={jump}
           requestLesson={requestLesson ?? defaultRequestLesson}
+          loadCachedLesson={requestLesson ? undefined : loadCachedLesson}
         />
       ) : p.error ? (
         <p>{p.error}</p>

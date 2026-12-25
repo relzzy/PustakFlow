@@ -29,7 +29,7 @@ function LessonNode({ data }: NodeProps<Node<ConceptNodeData>>) {
         type="button"
         dir="auto"
         aria-pressed={data.selected}
-        className={'pf-node' + (data.selected ? ' selected' : '')}
+        className={'pf-node nodrag nopan' + (data.selected ? ' selected' : '')}
         onClick={(e) => {
           e.stopPropagation();
           data.onSelect();
@@ -123,7 +123,7 @@ export function LessonDiagram({
     [layout.edges],
   );
 
-  const canvasHeight = Math.min(400, Math.max(220, layout.height));
+  const canvasHeight = Math.min(440, Math.max(250, layout.height + 24));
   const heading = diagram.kind === 'flowchart' ? 'Concept flow' : 'Concept map';
 
   return (
@@ -138,8 +138,9 @@ export function LessonDiagram({
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={nodeTypes}
+          onNodeClick={(_, node) => setSelectedId(node.id)}
           fitView
-          fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
+          fitViewOptions={{ padding: 0.24, maxZoom: 0.96 }}
           minZoom={0.45}
           maxZoom={1.35}
           nodesDraggable={false}

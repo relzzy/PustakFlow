@@ -1,3 +1,19 @@
+# Progress notes
+
+Phase 1 and Phase 2 (interactive visual lessons) are implemented and verified locally. Phase 3 backend (**CHE-6**, PR #7) is in review; Phase 4 UI helpers (**CHE-9**) and Phase 5A guards (**CHE-10**) + dynamic Study Plan (**CHE-11**) are merged on `main`.
+
+## Phase 2 progress (25 December 2026)
+
+- **Shared contract (`CHE-2`, PR #1)** — Added `lib/lesson.ts` (strict Zod + Sarvam `strict: true` JSON Schema, pure graph & citation validators, `lessonCacheKey`), `tests/lesson-schema.test.ts`, and UI-only `@xyflow/react` `^13.1.0`.
+- **Sarvam lesson API (`CHE-3`, PR #5)** — Added `lib/server/lesson.ts`, `app/api/lesson/route.ts`, and `tests/lesson-server.test.ts`. Live verified against `deepseekv4.1-flash-1214` with `max_tokens: 2400` (`200 OK`, 4.3s, 3 sections, 4 terms, 1 table, 1 eq, 5-node / 4-edge flowchart on first attempt).
+- **Benchmark** — Live 1-call comparison confirmed `deepseekv4.1-flash-1214` (13/13 verbatim quotes) outperforms `sarvam-105b` (3/9 verbatim quotes) for source-grounded lesson generation; `deepseekv4.1-flash-1214` remains default.
+- **Interactive lesson UI (`CHE-4`, PR #2)** — Added `components/lesson/{layout,diagram,lesson-view,lesson-panel}.tsx`, segmented `Explain` / `Visual lesson` tabs in `components/study.tsx`, Paper/Night React Flow styles in `app/reader.css`, and pure layout tests (`tests/lesson-ui.test.ts`).
+- **IndexedDB v2 & wiring (`CHE-5`, PR #6 + diagram polish)** — Upgraded `lib/repository.ts` to IndexedDB v2 (`lessons`, `attempts`, `mastery` stores with atomic `erase()` and correction/OCR invalidation), added `postLesson()` in `lib/cloud.ts`, wired live generation + auto cache hydration in `Study`, and fixed React Flow `light-dark()` background bleed in Paper mode + direct node clicks (`nodrag nopan` + `onNodeClick`) + viewport padding.
+- **Parallel progress merged on `main`** — Production-safe hosted guards & stateless HMAC-SHA256 OCR tickets (`CHE-10`, PR #3), deterministic `/study-plan` with `"My exam is tomorrow"` mode & live `listMastery()` hook (`CHE-11`, PR #4), and reusable Bulbul TTS / Saaras STT Teach-back UI (`CHE-9`).
+- **Checks on `main` (`21a92ea` + `che-5-diagram-polish`)** — Passed `npm run lint` (0 errors, 0 warnings), `npm run typecheck`, `npm test` (35/35), and `npm run build`. Live browser E2E verified Library → Paste → Reader → real Sarvam Visual Lesson → node detail & **Show source** amber highlight → `/study-plan` → Night theme with zero console or hydration errors.
+
+---
+
 # Phase 1 progress
 
 Phase 1 is complete and verified locally. Live Sarvam checks passed on 25 December 2026 with `SARVAM_MODEL=deepseekv4.1-flash-1214`. Phase 2 has not started.
