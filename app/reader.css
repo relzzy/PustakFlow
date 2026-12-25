@@ -337,7 +337,8 @@
   transition: width 0.24s var(--ease);
 }
 @media (min-width: 44.01rem) {
-  .modal.drawer:has(.lesson-view) {
+  .modal.drawer:has(.lesson-view),
+  .modal.drawer:has(.quiz-list) {
     width: min(40rem, 94vw);
   }
 }
@@ -683,4 +684,177 @@
 .teach-encouragement {
   color: var(--muted);
   font-style: italic;
+}
+
+/* Phase 3B / CHE-7: Quiz, Mastery Chips & Adaptive Rewrite */
+.explain-view {
+  display: grid;
+  gap: 12px;
+}
+.lang-strip {
+  max-width: 22rem;
+}
+.quiz-panel,
+.quiz-list {
+  display: grid;
+  gap: 16px;
+}
+.mastery-strip {
+  display: grid;
+  gap: 8px;
+}
+.mastery-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mastery-chip {
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+}
+.mastery-chip.weak {
+  background: color-mix(in srgb, var(--clay) 14%, var(--sheet));
+  border-color: color-mix(in srgb, var(--clay) 42%, transparent);
+  color: var(--clay);
+}
+.mastery-chip.revising {
+  background: color-mix(in srgb, var(--selection) 65%, var(--sheet));
+  border-color: var(--sun);
+  color: var(--ink);
+}
+.mastery-chip.strong {
+  background: color-mix(in srgb, var(--primary) 12%, var(--sheet));
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+  color: var(--primary);
+}
+.quiz-score-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.quiz-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--recess);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.quiz-card h4 {
+  font-family: var(--literary);
+  font-size: 1.08rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.quiz-options {
+  display: grid;
+  gap: 8px;
+}
+.quiz-option {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--outline);
+  background: var(--sheet);
+  color: var(--ink);
+  font: 500 0.92rem/1.4 var(--tools);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition:
+    border-color 0.16s var(--ease),
+    background-color 0.16s var(--ease);
+}
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--sheet));
+}
+.quiz-option:disabled {
+  opacity: 0.92;
+  cursor: default;
+}
+.quiz-option.correct {
+  border: 2px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--sheet));
+  color: var(--primary);
+  font-weight: 600;
+}
+.quiz-option.wrong {
+  border: 2px solid var(--clay);
+  background: color-mix(in srgb, var(--clay) 12%, var(--sheet));
+  color: var(--clay);
+}
+.quiz-option-text {
+  flex: 1;
+  min-width: 0;
+}
+.quiz-feedback {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.quiz-feedback p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.quiz-feedback blockquote {
+  margin: 0;
+  padding: 6px 0 6px 12px;
+  border-left: 3px solid var(--clay);
+  color: var(--muted);
+  font: italic 0.88rem/1.5 var(--literary);
+}
+.adapt-cta {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.adapt-card {
+  border: 1px solid color-mix(in srgb, var(--sun) 65%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--selection) 32%, var(--sheet));
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.adapt-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--clay);
+  font-family: var(--literary);
+  font-size: 1.02rem;
+}
+.adapt-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.adapt-takeaway {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+}
+.lesson-canvas .react-flow__pane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

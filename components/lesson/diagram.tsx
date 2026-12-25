@@ -140,7 +140,7 @@ export function LessonDiagram({
           nodeTypes={nodeTypes}
           onNodeClick={(_, node) => setSelectedId(node.id)}
           fitView
-          fitViewOptions={{ padding: 0.24, maxZoom: 0.96 }}
+          fitViewOptions={{ padding: 0.28, minZoom: 0.55, maxZoom: 1 }}
           minZoom={0.45}
           maxZoom={1.35}
           nodesDraggable={false}
