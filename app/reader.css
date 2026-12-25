@@ -598,3 +598,78 @@
     transition: none;
   }
 }
+
+/* Multilingual Voice & Teach-back controls (Phase 4B / CHE-9) */
+.voice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.teach-back-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--recess);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.teach-back-card h4 {
+  font-family: var(--literary);
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+.teach-back-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.teach-back-result {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.teach-back-result p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.teach-group {
+  display: grid;
+  gap: 4px;
+}
+.teach-group h5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.teach-group.good h5 {
+  color: var(--primary);
+}
+.teach-group.missed h5 {
+  color: var(--clay);
+}
+.teach-group ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.teach-misconception {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--clay) 12%, var(--sheet));
+  border: 1px solid color-mix(in srgb, var(--clay) 35%, transparent);
+}
+.teach-encouragement {
+  color: var(--muted);
+  font-style: italic;
+}

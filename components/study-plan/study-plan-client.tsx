@@ -1,13 +1,15 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, Circle, Coffee, Sparkles } from 'lucide-react';
 import { useSession } from '@/lib/session';
+import { listMastery, type ConceptMastery } from '@/lib/repository';
 import {
   addDaysIso,
   buildStudyPlan,
   formatIsoDay,
   type StudyBlock,
+  type WeakTopicInput,
 } from '@/lib/study-plan';
 import { EmptyState, Heading, Paper } from '../paper';
 
@@ -110,6 +112,21 @@ export function StudyPlanClient() {
   );
   const rawPrefs = useSyncExternalStore(subscribePrefs, readPrefsSnapshot, () => EMPTY_SNAPSHOT);
   const prefs = useMemo(() => parsePrefs(rawPrefs), [rawPrefs]);
+  const [mastery, setMastery] = useState<ConceptMastery[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    listMastery()
+      .then((records) => {
+        if (live) setMastery(records);
+      })
+      .catch(() => {
+        /* Mastery store is optional until quizzes are taken. */
+      });
+    return () => {
+      live = false;
+    };
+  }, [entries]);
 
   function updatePrefs(updater: (prev: SavedPrefs) => SavedPrefs) {
     savePrefs(updater(prefs));
@@ -135,16 +152,30 @@ export function StudyPlanClient() {
     [entries, activeIds],
   );
 
+  const weakTopics: WeakTopicInput[] = useMemo(
+    () =>
+      mastery
+        .filter((m) => m.hits + m.misses > 0)
+        .map((m) => ({
+          docId: m.docId,
+          concept: m.concept,
+          accuracy: m.hits / (m.hits + m.misses),
+        }))
+        .filter((t) => t.accuracy < 0.8),
+    [mastery],
+  );
+
   const plan = useMemo(
     () =>
       buildStudyPlan({
         documents: selectedDocs,
+        weakTopics,
         startDate: todayIso(),
         examDate: prefs.examDate,
         hoursPerDay: prefs.hoursPerDay,
         examTomorrow: prefs.examTomorrow,
       }),
-    [selectedDocs, prefs.examDate, prefs.hoursPerDay, prefs.examTomorrow],
+    [selectedDocs, weakTopics, prefs.examDate, prefs.hoursPerDay, prefs.examTomorrow],
   );
 
   const completedSet = useMemo(() => new Set(prefs.completedIds), [prefs.completedIds]);
@@ -285,6 +316,11 @@ export function StudyPlanClient() {
           <span>
             {completedActionBlocks} of {totalActionBlocks} blocks done
           </span>
+          {weakTopics.length > 0 && (
+            <span>
+              {weakTopics.length} weak {weakTopics.length === 1 ? 'concept' : 'concepts'} prioritized
+            </span>
+          )}
         </div>
       </Paper>
 
