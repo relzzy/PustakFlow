@@ -1,8 +1,35 @@
 # Progress notes
 
-Phase 1 and Phase 2 (interactive visual lessons) are implemented and verified locally. Phase 3 backend (**CHE-6**, PR #7) is in review; Phase 4 UI helpers (**CHE-9**) and Phase 5A guards (**CHE-10**) + dynamic Study Plan (**CHE-11**) are merged on `main`.
+All core phases (**Phase 0 → Phase 5**) are **complete, integrated, and live-verified locally** on 25 December 2026. Remaining: connect live HTTPS hosting (e.g., Vercel) + record the 2-minute submission demo video.
 
-## Phase 2 progress (25 December 2026)
+## Phase 3, 4 & 5 Integration (25 December 2026)
+
+- **Quiz & Adaptive Rewrite APIs (`CHE-6`, PR #7)** — Added `lib/quiz.ts`, `lib/server/quiz.ts`, `app/api/quiz/route.ts`, `app/api/adapt/route.ts`, and `tests/quiz-server.test.ts`. Live verified against `deepseekv4.1-flash-1214` (`POST /api/quiz` 2.5s, `POST /api/adapt` 1.5s).
+- **Multilingual Voice & Kannada OCR APIs (`CHE-8`, PR #9)** — Added `lib/voice.ts`, `lib/server/speech.ts`, opt-in `responseLimit` in `lib/server/sarvam.ts`, `app/api/{translate,tts,stt}/route.ts`, and `tests/speech-server.test.ts`. All 4 live Kannada checks passed: `sarvam-translate:v1` (1.16s), `bulbul:v3` TTS (1.03s, WAV), `saaras:v4` STT (394ms round-trip), and `doc-ai` Kannada OCR (3.04s).
+- **Quiz, Mastery, Adaptive Rewrite & Live Voice Integration (`CHE-7` + `CHE-9` + `CHE-11`)** —
+  - Wired `postQuiz`, `postAdapt`, `postTranslate`, `postTts`, and `postTeachBack` in `lib/cloud.ts`.
+  - Built `components/quiz/{mastery.ts,quiz-panel.tsx}` with real IndexedDB v2 mastery chips (`Weak` / `Revising` / `Strong`), wrong-answer **Adapt this section** card (tailored explanation, everyday analogy, 1-sentence takeaway, **Listen aloud**, and **Show source**), and atomic persistence (`recordAttempt`, `saveAdaptNote`) feeding `/study-plan`.
+  - Upgraded `components/study.tsx` to **3 tabs** (`Explain` · `Visual lesson` · `Quiz`), added one-click `English` / `ಕನ್ನಡ` / `हिन्दी` translation caching on explanations, wired Bulbul **Listen aloud** on explanations, lesson summaries, and adaptive cards, and wired Saaras **Teach it back** voice evaluation with citation re-verification.
+  - Centered narrow vertical flowcharts symmetrically inside the wide desktop drawer (`135.5px` balanced margins).
+  - Updated `README.md` with full architecture diagram, all 5 Sarvam integrations, env vars, and deployment guide.
+- **Checks** — `npm run lint` (0 errors, 0 warnings), `npm run typecheck`, `npm test` (**46/46 passing**), and `npm run build` (all 9 dynamic API routes compiled).
+- **Live Browser E2E Verification (`http://127.0.0.1:3000`)** — Zero console errors, zero hydration errors:
+  - `Explain` → **`ಕನ್ನಡ`** translation (`HTTP 200`, `POST /api/translate`) rendered cleanly with **Listen aloud** & **Teach it back**.
+  - `Visual lesson` → symmetrically centered React Flow flowchart, warm Paper canvas, direct node clicks, auto-hydrated IndexedDB cache, **Show source** amber highlight.
+  - `Quiz` → `POST /api/quiz` (`HTTP 200`) → answered Q1 wrong → clay **`0% (Weak)`** chip appeared → **`Adapt this section`** (`HTTP 200`, `POST /api/adapt`) rendered warm amber tailored explanation + coffee-cup analogy + takeaway + **Listen aloud** + **Show source**.
+  - `/study-plan` → showed **`1 weak concept prioritized`** and placed **`Revise: Direction of spontaneous heat flow`** as **Block #1** on Today's schedule.
+
+### 2-Minute Hackathon Demo Script
+
+1. **0:00–0:20 (Hook):** Show warm Kindle-like Library (`Paper` theme), paste or open a textbook passage/PDF.
+2. **0:20–0:45 (Visual Lesson):** Open Study panel → **Visual lesson** → click a flowchart node directly → click **Show source** to watch the exact line highlight in warm amber.
+3. **0:45–1:15 (Adaptive Hero Moment):** Switch to **Quiz** → generate 3 Qs → **answer one wrong** → point at the red `Weak` mastery chip → click **Adapt this section** → show the tailored explanation + analogy + takeaway + **Show source**.
+4. **1:15–1:40 (Indian Language & Voice):** Switch to **Explain** → click **`ಕನ್ನಡ`** (live `sarvam-translate:v1`) → tap **Listen aloud** (`bulbul:v3`) → point out **Teach it back** (`saaras:v4`).
+5. **1:40–2:00 (Dynamic Plan & Close):** Open **`/study-plan`** → show the exact missed quiz concept prioritized as **Block #1** → toggle **My exam is tomorrow** → flash **Night** theme. Tagline: *PustakFlow — Read. Understand. Remember.*
+
+---
+
+# Phase 2 progress (25 December 2026)
 
 - **Shared contract (`CHE-2`, PR #1)** — Added `lib/lesson.ts` (strict Zod + Sarvam `strict: true` JSON Schema, pure graph & citation validators, `lessonCacheKey`), `tests/lesson-schema.test.ts`, and UI-only `@xyflow/react` `^13.1.0`.
 - **Sarvam lesson API (`CHE-3`, PR #5)** — Added `lib/server/lesson.ts`, `app/api/lesson/route.ts`, and `tests/lesson-server.test.ts`. Live verified against `deepseekv4.1-flash-1214` with `max_tokens: 2400` (`200 OK`, 4.3s, 3 sections, 4 terms, 1 table, 1 eq, 5-node / 4-edge flowchart on first attempt).

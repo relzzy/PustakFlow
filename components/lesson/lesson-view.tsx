@@ -2,6 +2,8 @@
 import type { LessonLanguage, LessonMode, VerifiedLesson, VerifiedQuote } from '@/lib/lesson';
 import type { Citation } from '@/lib/source';
 import { ShowSource } from '../show-source';
+import { ReadAloud } from '../voice/read-aloud';
+import { toVoiceLang, type TtsHandler } from '../voice/types';
 import { LessonDiagram } from './diagram';
 
 const modeLabels: Record<LessonMode, string> = {
@@ -51,6 +53,7 @@ export function LessonView({
   mode,
   language,
   jump,
+  onSpeak,
 }: {
   lesson: VerifiedLesson;
   page?: number;
@@ -58,6 +61,7 @@ export function LessonView({
   mode: LessonMode;
   language: LessonLanguage;
   jump: (citation: Citation) => void;
+  onSpeak?: TtsHandler;
 }) {
   const location = page ? `Page ${page}` : 'Notes';
 
@@ -73,6 +77,13 @@ export function LessonView({
         <p className="lesson-summary" dir="auto">
           {lesson.summary}
         </p>
+        {onSpeak && (
+          <ReadAloud
+            text={`${lesson.title}. ${lesson.summary}`}
+            language={toVoiceLang(language)}
+            onSpeak={onSpeak}
+          />
+        )}
       </header>
 
       <LessonDiagram diagram={lesson.diagram} page={page} revision={revision} jump={jump} />

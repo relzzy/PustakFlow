@@ -12,6 +12,7 @@ import {
 } from '@/lib/lesson';
 import type { Citation } from '@/lib/source';
 import { Button } from '../ui';
+import type { TtsHandler } from '../voice/types';
 import { LessonView } from './lesson-view';
 
 export type LessonRequestHandler = (args: {
@@ -45,11 +46,13 @@ export function LessonPanel({
   jump,
   requestLesson,
   loadCachedLesson,
+  onSpeak,
 }: {
   passage: Passage;
   jump: (citation: Citation) => void;
   requestLesson?: LessonRequestHandler;
   loadCachedLesson?: LessonCacheLookup;
+  onSpeak?: TtsHandler;
 }) {
   const [mode, setMode] = useState<LessonMode>('visual');
   const [language, setLanguage] = useState<LessonLanguage>('en');
@@ -169,6 +172,7 @@ export function LessonPanel({
             mode={mode}
             language={language}
             jump={jump}
+            onSpeak={onSpeak}
           />
           <div className="lesson-actions">
             <Button variant="quiet" onClick={() => setLesson(undefined)}>

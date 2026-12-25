@@ -3,12 +3,30 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { BookOpenText } from 'lucide-react';
 import { type Passage, cacheKey, verifyQuote } from '@/lib/explanation';
 import { lessonCacheKey, resolveLessonResponse } from '@/lib/lesson';
-import { availability, post, postLesson } from '@/lib/cloud';
+import {
+  availability,
+  post,
+  postLesson,
+  postTeachBack,
+  postTranslate,
+  postTts,
+} from '@/lib/cloud';
 import { answer, cachedLesson, type Answer } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import { Button } from './ui';
 import { ShowSource } from './show-source';
 import { LessonPanel, type LessonCacheLookup, type LessonRequestHandler } from './lesson/lesson-panel';
+import { QuizPanel } from './quiz/quiz-panel';
+import { clipTranslateText } from './quiz/mastery';
+import { ReadAloud } from './voice/read-aloud';
+import { TeachBackCard } from './voice/teach-back';
+import {
+  VOICE_LANGUAGES,
+  toVoiceLang,
+  type ShortLangCode,
+  type TeachBackHandler,
+  type TtsHandler,
+} from './voice/types';
 
 export function Study({
   passage: p,
@@ -19,15 +37,21 @@ export function Study({
   jump: (c: Citation) => void;
   requestLesson?: LessonRequestHandler;
 }) {
-  const [tab, setTab] = useState<'explain' | 'lesson'>('explain');
+  const [tab, setTab] = useState<'explain' | 'lesson' | 'quiz'>('explain');
   const [result, setResult] = useState<Answer>(),
     [key, setKey] = useState(''),
     [model, setModel] = useState('');
   const [busy, pending] = useState(false),
     [message, fail] = useState(''),
     [blocked, disable] = useState('');
+  const [explainLang, setExplainLang] = useState<ShortLangCode>('en');
+  const [translations, setTranslations] = useState<Partial<Record<ShortLangCode, string>>>({});
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState('');
   const current = useRef<AbortController | null>(null);
+  const translateAbort = useRef<AbortController | null>(null);
   const page = p.page ?? 0;
+
   useEffect(() => {
     if (p.error) return;
     const controller = new AbortController();
@@ -40,6 +64,9 @@ export function Study({
       setKey(hash);
       setModel(config.model);
       setResult(saved);
+      setTranslations({});
+      setExplainLang('en');
+      setTranslateError('');
       disable(config.error ?? '');
     }
     check().catch(() => {
@@ -48,12 +75,15 @@ export function Study({
     return () => {
       controller.abort();
       current.current?.abort();
+      translateAbort.current?.abort();
     };
   }, [p, page]);
+
   function cancel() {
     current.current?.abort();
     pending(false);
   }
+
   async function explain() {
     if (!key || busy || blocked) return;
     const job = new AbortController();
@@ -75,6 +105,9 @@ export function Study({
       job.signal.throwIfAborted();
       if (!stored) throw Error('The source has changed or was removed. Reopen it to continue.');
       setResult(stored);
+      setTranslations({});
+      setExplainLang('en');
+      setTranslateError('');
     } catch (e) {
       if (!job.signal.aborted)
         fail(e instanceof Error ? e.message : 'Unable to get an explanation.');
@@ -82,6 +115,65 @@ export function Study({
       if (current.current === job) pending(false);
     }
   }
+
+  async function switchExplainLanguage(target: ShortLangCode) {
+    if (!result || translating) return;
+    setTranslateError('');
+    if (target === 'en' || translations[target]) {
+      setExplainLang(target);
+      return;
+    }
+    translateAbort.current?.abort();
+    const job = new AbortController();
+    translateAbort.current = job;
+    setTranslating(true);
+    try {
+      const res = await postTranslate(
+        { text: clipTranslateText(result.explanation), target, source: 'en' },
+        job.signal,
+      );
+      job.signal.throwIfAborted();
+      setTranslations((prev) => ({ ...prev, [target]: res.translatedText }));
+      setExplainLang(target);
+    } catch (e) {
+      if (!job.signal.aborted) {
+        setTranslateError(e instanceof Error ? e.message : 'Could not translate this explanation.');
+      }
+    } finally {
+      if (translateAbort.current === job) setTranslating(false);
+    }
+  }
+
+  const handleSpeak: TtsHandler = useCallback(async ({ text, language, signal }) => {
+    return postTts({ text, language }, signal);
+  }, []);
+
+  const handleTeachBack: TeachBackHandler = useCallback(
+    async ({ audio, language, signal }) => {
+      const res = await postTeachBack(
+        {
+          audio,
+          language,
+          parts: p.parts.map(({ id, text }) => ({ id, text })),
+        },
+        signal,
+      );
+      if (!res.evaluation) {
+        throw Error('Teach-back evaluation was unavailable. Try again.');
+      }
+      const hit = verifyQuote(p.parts, res.evaluation.citation.blockId, res.evaluation.citation.quote);
+      if (!hit) {
+        throw Error('Could not verify the teach-back citation against your passage.');
+      }
+      return {
+        transcript: res.transcript,
+        languageCode: res.languageCode,
+        evaluation: { ...res.evaluation, citation: hit },
+      };
+    },
+    [p.parts],
+  );
+
   const label = p.selection
     ? 'Explain selection'
     : p.page
@@ -94,6 +186,7 @@ export function Study({
       : p.revision === 'local-1' || !p.page
         ? ''
         : ' · Corrected text');
+
   const loadCachedLesson: LessonCacheLookup = useCallback(
     async ({ passage, mode, language, signal }) => {
       if (!model) return;
@@ -105,6 +198,7 @@ export function Study({
     },
     [model],
   );
+
   const defaultRequestLesson: LessonRequestHandler = async ({
     passage,
     mode,
@@ -141,6 +235,12 @@ export function Study({
     });
     return { supported: true, lesson: checked.value };
   };
+
+  const shownExplanation =
+    result && explainLang !== 'en' && translations[explainLang]
+      ? translations[explainLang]!
+      : result?.explanation ?? '';
+
   return (
     <section className="study-content">
       <div className="segments study-tabs" role="tablist" aria-label="Study tools">
@@ -160,29 +260,81 @@ export function Study({
         >
           Visual lesson
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'quiz'}
+          onClick={() => setTab('quiz')}
+        >
+          Quiz
+        </button>
       </div>
+
       {tab === 'lesson' ? (
         <LessonPanel
           passage={p}
           jump={jump}
           requestLesson={requestLesson ?? defaultRequestLesson}
           loadCachedLesson={requestLesson ? undefined : loadCachedLesson}
+          onSpeak={blocked ? undefined : handleSpeak}
+        />
+      ) : tab === 'quiz' ? (
+        <QuizPanel
+          passage={p}
+          blocked={blocked}
+          jump={jump}
+          onSpeak={blocked ? undefined : handleSpeak}
         />
       ) : p.error ? (
         <p>{p.error}</p>
       ) : result ? (
-        <>
+        <div className="explain-view">
           <h3>Explanation</h3>
-          <div dir="auto" className="explanation">
-            {result.explanation}
+          <div className="segments lang-strip" role="group" aria-label="Explanation language">
+            {VOICE_LANGUAGES.map((lang) => (
+              <button
+                key={lang.short}
+                type="button"
+                aria-pressed={explainLang === lang.short}
+                disabled={translating || (!!blocked && lang.short !== 'en')}
+                onClick={() => switchExplainLanguage(lang.short)}
+              >
+                {lang.label}
+              </button>
+            ))}
           </div>
+          {translating && (
+            <p className="lesson-hint" role="status">
+              Translating via Sarvam…
+            </p>
+          )}
+          {translateError && <p role="alert">{translateError}</p>}
+
+          <div dir="auto" className="explanation">
+            {shownExplanation}
+          </div>
+
+          <ReadAloud
+            text={shownExplanation}
+            language={toVoiceLang(explainLang)}
+            onSpeak={blocked ? undefined : handleSpeak}
+          />
+
           <span className="source-label">{location}</span>
           <blockquote dir="auto">{result.quote}</blockquote>
           <ShowSource source={{ ...result, page: p.page, revision: p.revision }} jump={jump} />
           <p className="disclosure">
             The quote matches the source. Check the explanation for accuracy.
           </p>
-        </>
+
+          <TeachBackCard
+            language={toVoiceLang(explainLang)}
+            page={p.page}
+            revision={p.revision}
+            jump={jump}
+            onEvaluate={blocked ? undefined : handleTeachBack}
+          />
+        </div>
       ) : (
         <>
           <span className="source-label">
@@ -208,6 +360,15 @@ export function Study({
             </Button>
           )}
           {(blocked || message) && <p role="alert">{blocked || message}</p>}
+          {!blocked && (
+            <TeachBackCard
+              language={toVoiceLang(explainLang)}
+              page={p.page}
+              revision={p.revision}
+              jump={jump}
+              onEvaluate={handleTeachBack}
+            />
+          )}
         </>
       )}
     </section>
