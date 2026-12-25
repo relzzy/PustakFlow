@@ -1,0 +1,191 @@
+'use client';
+import { useRef, useState } from 'react';
+import { Network } from 'lucide-react';
+import type { Passage } from '@/lib/explanation';
+import {
+  lessonLanguages,
+  lessonModes,
+  resolveLessonResponse,
+  type LessonLanguage,
+  type LessonMode,
+  type VerifiedLesson,
+} from '@/lib/lesson';
+import type { Citation } from '@/lib/source';
+import { Button } from '../ui';
+import { LessonView } from './lesson-view';
+
+export type LessonRequestHandler = (args: {
+  passage: Passage;
+  mode: LessonMode;
+  language: LessonLanguage;
+  signal: AbortSignal;
+}) => Promise<{ supported: false } | { supported: true; lesson: VerifiedLesson }>;
+
+const modeNames: Record<LessonMode, string> = {
+  visual: 'Visual',
+  simplified: 'Simple',
+  exam: 'Exam',
+};
+
+const languageNames: Record<LessonLanguage, string> = {
+  en: 'English',
+  kn: 'ಕನ್ನಡ',
+  hi: 'हिन्दी',
+};
+
+export function LessonPanel({
+  passage: p,
+  jump,
+  requestLesson,
+}: {
+  passage: Passage;
+  jump: (citation: Citation) => void;
+  requestLesson?: LessonRequestHandler;
+}) {
+  const [mode, setMode] = useState<LessonMode>('visual');
+  const [language, setLanguage] = useState<LessonLanguage>('en');
+  const [lesson, setLesson] = useState<VerifiedLesson>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const current = useRef<AbortController | null>(null);
+
+  const location =
+    (p.page ? 'Page ' + p.page : 'Notes') +
+    (p.revision.startsWith('ocr-')
+      ? ' · Sarvam extraction'
+      : p.revision === 'local-1' || !p.page
+        ? ''
+        : ' · Corrected text');
+
+  function cancel() {
+    current.current?.abort();
+    setBusy(false);
+  }
+
+  function changeMode(next: LessonMode) {
+    setMode(next);
+    setLesson(undefined);
+    setMessage('');
+  }
+
+  function changeLanguage(next: LessonLanguage) {
+    setLanguage(next);
+    setLesson(undefined);
+    setMessage('');
+  }
+
+  async function generate() {
+    if (!requestLesson || busy || p.error) return;
+    const job = new AbortController();
+    current.current = job;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await requestLesson({ passage: p, mode, language, signal: job.signal });
+      job.signal.throwIfAborted();
+      if (!result.supported) {
+        setMessage('This passage has insufficient detail for a visual lesson. Select a longer section.');
+        return;
+      }
+      const checked = resolveLessonResponse(p.parts, { lesson: result.lesson });
+      if (!checked.ok) {
+        setMessage('Could not verify every diagram step against your source passage.');
+        return;
+      }
+      setLesson(checked.value);
+    } catch (e) {
+      if (!job.signal.aborted)
+        setMessage(e instanceof Error ? e.message : 'Unable to generate an interactive lesson.');
+    } finally {
+      if (current.current === job) setBusy(false);
+    }
+  }
+
+  if (p.error) return <p>{p.error}</p>;
+
+  return (
+    <section className="lesson-panel">
+      <div className="lesson-controls">
+        <fieldset>
+          <legend>Style</legend>
+          <div className="segments" role="group" aria-label="Lesson style">
+            {lessonModes.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => changeMode(value)}
+              >
+                {modeNames[value]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Language</legend>
+          <div className="segments" role="group" aria-label="Lesson language">
+            {lessonLanguages.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={language === value}
+                onClick={() => changeLanguage(value)}
+              >
+                {languageNames[value]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      {lesson ? (
+        <>
+          <LessonView
+            lesson={lesson}
+            page={p.page}
+            revision={p.revision}
+            mode={mode}
+            language={language}
+            jump={jump}
+          />
+          <div className="lesson-actions">
+            <Button variant="quiet" onClick={() => setLesson(undefined)}>
+              Choose another style
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <span className="source-label">
+            {location}
+            {p.truncated ? ' · Shortened preview' : ''}
+          </span>
+          <blockquote dir="auto">{p.parts.map((part) => part.text).join('\n\n')}</blockquote>
+          <p className="disclosure">
+            Only the text shown above and its block IDs will be sent to Sarvam when you create an
+            interactive lesson.
+          </p>
+          {busy ? (
+            <div role="status">
+              Building interactive lesson…{' '}
+              <Button variant="quiet" onClick={cancel}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={generate} disabled={!requestLesson}>
+              <Network />
+              Create visual lesson
+            </Button>
+          )}
+          {!requestLesson && (
+            <p className="lesson-hint">
+              Lesson generation connects once the backend service (CHE-3) is merged in CHE-5.
+            </p>
+          )}
+          {message && <p role="alert">{message}</p>}
+        </>
+      )}
+    </section>
+  );
+}

@@ -7,8 +7,18 @@ import { answer, type Answer } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import { Button } from './ui';
 import { ShowSource } from './show-source';
+import { LessonPanel, type LessonRequestHandler } from './lesson/lesson-panel';
 
-export function Study({ passage: p, jump }: { passage: Passage; jump: (c: Citation) => void }) {
+export function Study({
+  passage: p,
+  jump,
+  requestLesson,
+}: {
+  passage: Passage;
+  jump: (c: Citation) => void;
+  requestLesson?: LessonRequestHandler;
+}) {
+  const [tab, setTab] = useState<'explain' | 'lesson'>('explain');
   const [result, setResult] = useState<Answer>(),
     [key, setKey] = useState(''),
     [model, setModel] = useState('');
@@ -85,7 +95,27 @@ export function Study({ passage: p, jump }: { passage: Passage; jump: (c: Citati
         : ' · Corrected text');
   return (
     <section className="study-content">
-      {p.error ? (
+      <div className="segments study-tabs" role="tablist" aria-label="Study tools">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'explain'}
+          onClick={() => setTab('explain')}
+        >
+          Explain
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'lesson'}
+          onClick={() => setTab('lesson')}
+        >
+          Visual lesson
+        </button>
+      </div>
+      {tab === 'lesson' ? (
+        <LessonPanel passage={p} jump={jump} requestLesson={requestLesson} />
+      ) : p.error ? (
         <p>{p.error}</p>
       ) : result ? (
         <>
