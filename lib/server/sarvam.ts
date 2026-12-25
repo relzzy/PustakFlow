@@ -164,6 +164,7 @@ export async function sarvam(
   signal: AbortSignal,
   body?: FormData | string,
   idempotency?: string,
+  responseLimit?: number,
 ) {
   const headers = new Headers({ 'api-subscription-key': process.env.SARVAM_API_KEY!.trim() });
   if (typeof body === 'string') headers.set('content-type', 'application/json');
@@ -190,7 +191,8 @@ export async function sarvam(
       status === 429 ? 429 : status >= 500 ? 503 : 422,
     );
   }
-  const result = await bounded(response, path.startsWith('doc-ai') ? 2097152 : 65536);
+  const limit = responseLimit ?? (path.startsWith('doc-ai') ? 2097152 : 65536);
+  const result = await bounded(response, limit);
   return JSON.parse(await result.text()) as unknown;
 }
 export function owner(request: Request) {
