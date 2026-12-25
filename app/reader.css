@@ -421,6 +421,17 @@
   border-radius: 14px;
   background: var(--canvas);
   overflow: hidden;
+  --xy-background-color: var(--canvas);
+  --xy-background-color-default: var(--canvas);
+  --xy-edge-label-background-color: var(--sheet);
+  --xy-edge-label-color: var(--ink);
+  --xy-node-background-color: transparent;
+}
+.lesson-canvas .react-flow {
+  background: var(--canvas);
+}
+.lesson-canvas .react-flow__node {
+  cursor: pointer;
 }
 .pf-node-shell {
   width: 196px;
