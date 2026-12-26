@@ -11,6 +11,8 @@ import {
   type PrivacyResultState,
 } from '@/components/privacy-view';
 import { WeeklyRecapView, buildWeeklyRecap } from '@/components/weekly-recap';
+import { LiveRegion, MotionPreferenceNote } from '@/components/accessibility';
+import { getCopy } from '@/lib/interface-copy';
 import { useAccount, usePrivatePreferences } from '@/lib/auth';
 import {
   DATA_INVENTORY,
@@ -285,6 +287,14 @@ export function PrivacyHost({
       </section>
 
       <WeeklyRecapView recap={weeklyRecap} />
+
+      <LiveRegion politeness="polite">
+        {lastResult?.message ?? ''}
+      </LiveRegion>
+      <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }} lang={preferences.language} dir="auto">
+        {getCopy('profile.localOnlyNote', preferences.language)}
+      </p>
+      <MotionPreferenceNote locale={preferences.language} />
     </div>
   );
 }

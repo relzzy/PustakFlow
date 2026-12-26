@@ -1,5 +1,27 @@
 # Progress notes
 
+## Adult Product Release Audit (CHE-43 · 26 December 2026 · base `a5a9e27`)
+
+- **Approver / Monitoring owner:** Relzzy (no automatic activation or production change; metadata-only logs, zero document content or keys).
+- **Dependency hygiene:** `npm audit --omit=dev` → **0 vulnerabilities** (`info/low/moderate/high/critical: 0`).
+- **Supabase (`pustakflow-dev`, `ap-south-1`):** All 4 migrations applied and verified via rolled-back RLS checks: `accounts_schema` (`RLS_ALL_PASSED`), `usage_limits` (`USAGE_RPC_ALL_PASSED`), `rooms_schema` (`ROOMS_RLS_ALL_PASSED`), and `progress_sync_schema` (`PROGRESS_SYNC_RLS_ALL_PASSED`).
+- **Independent disable / feature switches (all risky surfaces OFF by default):**
+  - Paid Sarvam routes: `PUSTAKFLOW_DISABLE_PAID=1` (immediate kill switch)
+  - Bounded Smriti follow-ups: `SMRITI_FOLLOWUP_ENABLED=true` (off → `503`)
+  - Opt-in allowlisted progress sync: `PUSTAKFLOW_SYNC_ENABLED=1` (off → `503`)
+  - Invite-only adult Live Rooms: `PUSTAKFLOW_ROOMS_ENABLED=1` (off → quiet placeholder & `503`; hidden from `components/masthead.tsx` while **`ROOMS_PILOT_DECISION === 'HOLD'`**)
+  - Cloud personalization for minors: enforced `false` by Postgres CHECK constraint pending review
+  - Managed school cohorts (`CHE-44`): permanently gated OFF pending safety/guardian approval
+- **CHE-39 accessibility & copy integration:** `LiveRegion`, `MotionPreferenceNote`, and `getCopy()` wired into `PrivacyHost`; `auditReleaseReadiness()` verifies 100% `en`/`kn`/`hi` parity and Paper & Night contrast targets. Per-screen host follow-ups remain tracked in `INTERFACE_COPY_AUDIT` (including `CHE-24` reader polish items).
+- **Rollback:** Set `PUSTAKFLOW_DISABLE_PAID=1`, unset any feature env flag independently, redeploy prior `main` SHA, and (if needed) drop `CHE-32` tables per the rollback header in `supabase/migrations/20261226000004_progress_sync_schema.sql`.
+- **Unrun manual checks (must pass before any adult pilot `GO` or production expansion):**
+  - Physical phone selection-handle QA (iOS Safari / Android Chrome) across `en`/`kn`/`hi`
+  - Live Google OAuth two-tab session isolation walkthrough (`A → sign out → B → guest`)
+  - Live two-client Supabase Realtime Rooms + ban-while-connected moderation drill
+  - Live provider-outage / 429 quota-exhaustion rehearsal against staging Sarvam key
+
+---
+
 ## Phase 2 & Release Audit (26 December 2026 · `main` at `737cd87`)
 
 - **Live deployment:** [https://pustak-flow.vercel.app](https://pustak-flow.vercel.app) (**READY** on Vercel production)
