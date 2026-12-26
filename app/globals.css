@@ -226,7 +226,7 @@ h2 {
 }
 .mast-inner nav {
   display: grid;
-  grid-template-columns: repeat(3, 7.85rem);
+  grid-template-columns: repeat(4, 7.85rem);
   height: 100%;
   position: relative;
 }
@@ -255,7 +255,7 @@ nav .lucide {
   position: absolute;
   bottom: -1px;
   height: 3px;
-  width: calc(100% / 3);
+  width: calc(100% / 4);
   display: grid;
   justify-items: center;
   transition: transform 0.18s var(--ease);
@@ -697,7 +697,7 @@ textarea.input {
     width: 91%;
   }
   .mast-inner nav {
-    grid-template-columns: repeat(3, 7rem);
+    grid-template-columns: repeat(4, 7rem);
   }
   .invitation {
     gap: 4%;
@@ -717,7 +717,7 @@ textarea.input {
     width: 32px;
   }
   .mast-inner nav {
-    grid-template-columns: repeat(3, 6.4rem);
+    grid-template-columns: repeat(4, 6.4rem);
   }
   nav a {
     gap: 5px;
@@ -751,7 +751,7 @@ textarea.input {
   .mast-inner nav {
     position: fixed;
     inset: auto 0 0;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     height: auto;
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--sheet);
