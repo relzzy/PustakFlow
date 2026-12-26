@@ -6,14 +6,23 @@ import path from 'node:path';
 import {
   countGraphemes,
   getLanguageLabel,
+  getLevelLabel,
   getProfileControls,
   isProfileLanguage,
+  isProfileLevel,
   MAX_DISPLAY_NAME_CODE_UNITS,
   MAX_DISPLAY_NAME_GRAPHEMES,
+  MAX_GOAL_CODE_UNITS,
+  MAX_GOAL_GRAPHEMES,
+  MAX_PROFILE_GOALS,
   PRIVACY_ITEMS,
   PROFILE_LANGUAGES,
+  PROFILE_LEVELS,
   validateDisplayName,
+  validateGoalText,
   validateProfileDraft,
+  validateProfileGoals,
+  validateProfilePreferences,
 } from '../lib/profile-view';
 import {
   ENGLISH_PROFILE,
@@ -266,4 +275,134 @@ test('ProfileView renders accessible markup across all states via react-dom/serv
     },
   );
   assert.match(output, /all 11 SSR & accessibility suites passed/);
+});
+
+test('ProfilePreferences helpers validate level, Indic goals, and toggles strictly', () => {
+  assert.deepEqual(
+    PROFILE_LEVELS.map((l) => l.code),
+    ['simple', 'standard', 'deep'],
+  );
+  assert.equal(isProfileLevel('simple'), true);
+  assert.equal(isProfileLevel('standard'), true);
+  assert.equal(isProfileLevel('deep'), true);
+  assert.equal(isProfileLevel('expert'), false);
+  assert.equal(getLevelLabel('deep'), 'Deep');
+
+  const okGoal = validateGoalText('  ಕನ್ನಡ\u200cಕಥೆಗಳನ್ನು ಓದು  ');
+  assert.equal(okGoal.ok, true);
+  if (okGoal.ok) assert.equal(okGoal.value, 'ಕನ್ನಡ\u200cಕಥೆಗಳನ್ನು ಓದು');
+
+  const emptyGoal = validateGoalText('');
+  assert.equal(emptyGoal.ok, false);
+  if (!emptyGoal.ok) assert.equal(emptyGoal.code, 'empty');
+
+  const ctrlGoal = validateGoalText('Read\u202Efast');
+  assert.equal(ctrlGoal.ok, false);
+  if (!ctrlGoal.ok) assert.equal(ctrlGoal.code, 'control-chars');
+
+  const longGoal = validateGoalText('क'.repeat(MAX_GOAL_GRAPHEMES + 1));
+  assert.equal(longGoal.ok, false);
+  if (!longGoal.ok) assert.equal(longGoal.code, 'too-long');
+
+  const floodGoal = validateGoalText('a' + '\u0301'.repeat(MAX_GOAL_CODE_UNITS + 5));
+  assert.equal(floodGoal.ok, false);
+  if (!floodGoal.ok) assert.equal(floodGoal.code, 'too-long');
+
+  const tooMany = validateProfileGoals(
+    Array.from({ length: MAX_PROFILE_GOALS + 1 }, (_, i) => `Goal ${i + 1}`),
+  );
+  assert.equal(tooMany.ok, false);
+  if (!tooMany.ok) assert.equal(tooMany.code, 'too-many');
+
+  const dup = validateProfileGoals(['Daily chapter', 'daily chapter']);
+  assert.equal(dup.ok, false);
+  if (!dup.ok) assert.equal(dup.code, 'duplicate');
+
+  const validPrefs = validateProfilePreferences({
+    interfaceLanguage: 'kn',
+    explanationLanguage: 'hi',
+    level: 'standard',
+    goals: ['Finish chapter 3', 'ಅಧ್ಯಾಯ 4'],
+    temporaryReading: true,
+    clearOnSignOut: false,
+    optInProgressSync: true,
+  });
+  assert.equal(validPrefs.ok, true);
+
+  const badPrefs = validateProfilePreferences({
+    interfaceLanguage: 'fr' as 'en',
+    level: 'ultra' as 'simple',
+    goals: ['   '],
+  });
+  assert.equal(badPrefs.ok, false);
+  if (!badPrefs.ok) {
+    assert.ok(badPrefs.errors.interfaceLanguage);
+    assert.ok(badPrefs.errors.level);
+    assert.ok(badPrefs.errors.goals);
+  }
+});
+
+test('ProfileView optional privacy slot renders when signed-in/guest and stays hidden while pending', () => {
+  const loaderUrl = path.join(repoRoot, 'tests/fixtures/profile-view/css-module-loader.mjs');
+  const script = `
+    import assert from 'node:assert/strict';
+    import React from 'react';
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { ProfileView } from './components/profile-view/index.ts';
+    import { PrivacyView } from './components/privacy-view/index.ts';
+
+    const noop = () => {};
+    const base = {
+      value: { displayName: 'Ananya', language: 'kn' },
+      onChange: noop,
+      paths: React.createElement('div', null, 'Exam path'),
+      saving: false,
+      dirty: false,
+      onSave: noop,
+      onSignIn: noop,
+      onSignOut: noop,
+      onReplay: noop,
+      onContinue: noop,
+    };
+
+    const withoutPrivacy = renderToStaticMarkup(
+      React.createElement(ProfileView, { ...base, state: 'signed-in' }),
+    );
+    assert.equal(withoutPrivacy.includes('privacySlot'), false);
+    assert.equal(withoutPrivacy.includes('What Smriti remembers'), false);
+
+    const privacyNode = React.createElement(PrivacyView, {
+      state: 'signed-in',
+      scopeKey: 'user-a',
+      capabilities: { memory: true, localExport: true },
+      memoryItems: [{ id: 'm1', label: 'Focus', value: 'Kannada poetry' }],
+      onExportLocal: noop,
+    });
+
+    const withPrivacy = renderToStaticMarkup(
+      React.createElement(ProfileView, { ...base, state: 'signed-in', privacy: privacyNode }),
+    );
+    assert.equal(withPrivacy.includes('privacySlot'), true);
+    assert.equal(withPrivacy.includes('What Smriti remembers'), true);
+    assert.equal(withPrivacy.includes('Kannada poetry'), true);
+
+    const pendingWithPrivacy = renderToStaticMarkup(
+      React.createElement(ProfileView, { ...base, state: 'pending', privacy: privacyNode }),
+    );
+    assert.equal(pendingWithPrivacy.includes('privacySlot'), false);
+    assert.equal(pendingWithPrivacy.includes('Kannada poetry'), false);
+    assert.equal(pendingWithPrivacy.includes('What Smriti remembers'), false);
+
+    console.log('profile-privacy-slot: passed');
+  `;
+
+  const output = execFileSync(
+    process.execPath,
+    ['--import', 'tsx', '--import', loaderUrl, '--input-type=module', '-e', script],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    },
+  );
+  assert.match(output, /profile-privacy-slot: passed/);
 });
