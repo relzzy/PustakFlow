@@ -17,6 +17,10 @@ export type CatalogOption = {
   aliases?: string[];
   note?: string;
   group?: OptionGroup;
+  /** Younger or guardian-related paths stay gated until a separate approval flow exists. */
+  gated?: boolean;
+  /** Family-guided paths are self-descriptions only and never grant access. */
+  familyGuided?: boolean;
 };
 
 export type CatalogNode = {

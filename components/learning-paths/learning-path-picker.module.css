@@ -461,6 +461,14 @@
   overflow-wrap: anywhere;
 }
 
+.gatedNote {
+  margin: 0.35rem 0 0;
+  color: var(--clay);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .notice {
   min-height: 1.25rem;
   margin: 0;
