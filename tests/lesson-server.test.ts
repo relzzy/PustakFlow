@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { lessonPromptVersion, type LessonModelOutput } from '../lib/lesson';
+import { lessonPromptVersion, resolveLessonResponse, type LessonModelOutput } from '../lib/lesson';
 import { lessonRequest } from '../lib/server/lesson';
 
 type Limits = { calls: number[]; running: number; spending: number[] };
@@ -80,7 +80,7 @@ const sampleParts = [
   },
 ];
 
-function validLesson(): LessonModelOutput {
+function validLesson() {
   return {
     supported: true,
     title: 'Heat Transfer Basics',
@@ -89,15 +89,14 @@ function validLesson(): LessonModelOutput {
       {
         heading: 'Conduction',
         explanation: 'Energy passes from particle to particle inside solids.',
-        citations: [{ blockId: 'p1-b0', quote: 'direct collisions between neighboring particles' }],
+        citations: [{ sourceId: 's1' }],
       },
     ],
     terms: [
       {
         term: 'Convection',
         definition: 'Heat transport through moving fluids.',
-        blockId: 'p1-b1',
-        quote: 'warmer fluid rises',
+        sourceId: 's2',
       },
     ],
     table: null,
@@ -106,21 +105,19 @@ function validLesson(): LessonModelOutput {
       kind: 'concept_map',
       nodes: [
         {
-          id: 'cond',
+          id: 'n1',
           label: 'Conduction',
           summary: 'Particle collisions in solids.',
-          blockId: 'p1-b0',
-          quote: 'Conduction transfers heat',
+          sourceId: 's1',
         },
         {
-          id: 'conv',
+          id: 'n2',
           label: 'Convection',
           summary: 'Warm fluid rises; cool sinks.',
-          blockId: 'p1-b1',
-          quote: 'Convection moves heat',
+          sourceId: 's2',
         },
       ],
-      edges: [{ id: 'e1', from: 'cond', to: 'conv', label: 'contrast' }],
+      edges: [{ id: 'e1', from: 'n1', to: 'n2', label: 'contrast' }],
     },
   };
 }
@@ -187,7 +184,9 @@ test('returns verified lesson, uses strict schema with max_tokens=2400, and coal
   assert.equal(json.lesson.diagram.edges.length, 1);
 
   // Different mode must NOT coalesce with the previous key.
-  const other = await lessonRequest(request({ parts: sampleParts, mode: 'visual', language: 'en' }));
+  const other = await lessonRequest(
+    request({ parts: sampleParts, mode: 'visual', language: 'en' }),
+  );
   assert.equal(other.status, 200);
   assert.equal(calls, 2);
 });
@@ -210,7 +209,7 @@ test('retries once on bad JSON or bad quote and succeeds when retry fixes output
     attempt++;
     if (attempt === 1) {
       const bad = validLesson();
-      bad.terms[0].quote = 'Fabricated quote absent from passage';
+      Object.assign(bad.terms[0], { quote: 'Fabricated quote absent from passage' });
       return completion(bad);
     }
     return completion(validLesson());
@@ -220,10 +219,10 @@ test('retries once on bad JSON or bad quote and succeeds when retry fixes output
   assert.equal(attempt, 2);
 });
 
-test('rejects invented blockId, dangling edges, and self-loops after one bounded retry', async (t) => {
+test('rejects unknown source ID, dangling edges, and self-loops after one bounded retry', async (t) => {
   configure(t);
   const badBlock = validLesson();
-  badBlock.diagram.nodes[0].blockId = 'p99-b0';
+  badBlock.diagram.nodes[0].sourceId = 's99';
 
   const mock = t.mock.method(globalThis, 'fetch', async () => completion(badBlock));
   assert.equal((await lessonRequest(request({ parts: sampleParts }))).status, 422);
@@ -232,19 +231,13 @@ test('rejects invented blockId, dangling edges, and self-loops after one bounded
   const dangling = validLesson();
   dangling.diagram.edges[0].to = 'missing-node';
   mock.mock.mockImplementation(async () => completion(dangling));
-  assert.equal(
-    (await lessonRequest(request({ parts: sampleParts, mode: 'exam' }))).status,
-    422,
-  );
+  assert.equal((await lessonRequest(request({ parts: sampleParts, mode: 'exam' }))).status, 422);
   assert.equal(mock.mock.callCount(), 4);
 
   const selfLoop = validLesson();
   selfLoop.diagram.edges[0].to = selfLoop.diagram.edges[0].from;
   mock.mock.mockImplementation(async () => completion(selfLoop));
-  assert.equal(
-    (await lessonRequest(request({ parts: sampleParts, language: 'hi' }))).status,
-    422,
-  );
+  assert.equal((await lessonRequest(request({ parts: sampleParts, language: 'hi' }))).status, 422);
   assert.equal(mock.mock.callCount(), 6);
 });
 
@@ -270,4 +263,214 @@ test('honors supported=false without retrying and sanitizes provider errors', as
   const limited = await lessonRequest(request({ parts: sampleParts, mode: 'exam' }));
   assert.equal(limited.status, 429);
   assert.doesNotMatch(await limited.text(), /secret upstream/);
+});
+
+for (const [language, word] of [
+  ['kn', 'ಶಾಖ'],
+  ['hi', 'ऊष्मा'],
+] as const) {
+  test(
+    language + ' translates verified display fields and preserves evidence and graph',
+    async (t) => {
+      configure(t);
+      const draft = {
+        ...validLesson(),
+        table: {
+          sourceId: 's2',
+          caption: 'Heat modes',
+          headers: ['Type', 'Temperature'],
+          rows: [
+            ['Convection', '35'],
+            ['Conduction', ''],
+          ],
+        },
+        equations: [
+          { sourceId: 's1', expression: 'Q = mcΔT', label: 'Heat', explanation: 'Heat absorbed.' },
+        ],
+      };
+      const seen = new Map<string, string>();
+      const calls: string[] = [];
+      t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+        const body = JSON.parse(String(options.body));
+        calls.push(url);
+        if (url.endsWith('/completions')) {
+          assert.match(body.messages[0].content, /clear English/);
+          assert.deepEqual(JSON.parse(body.messages[1].content).sources, [
+            { sourceId: 's1', text: sampleParts[0].text },
+            { sourceId: 's2', text: sampleParts[1].text },
+          ]);
+          const node = body.response_format.json_schema.schema.properties.diagram.properties.nodes;
+          assert.deepEqual(node.items.properties.sourceId.enum, ['s1', 's2']);
+          assert.equal(node.items.properties.quote, undefined);
+          return completion(draft);
+        }
+        assert.equal(body.model, 'sarvam-translate:v1');
+        assert.equal(body.source_language_code, 'en-IN');
+        assert.equal(body.target_language_code, language + '-IN');
+        assert.doesNotMatch(body.input, /Q = mcΔT|p1-b|neighboring particles|denser fluid|\bn1\b/);
+        const lines = body.input.split('\n').map((line: string, index: number) => {
+          const text = line.replace(/^\[\d+\] /, '');
+          assert.ok(!seen.has(text));
+          seen.set(text, word + index);
+          return '[' + (index + 1) + '] ' + word + index;
+        });
+        return Response.json({ translated_text: lines.join('\n') });
+      });
+      const result = await lessonRequest(request({ parts: sampleParts, language }));
+      assert.equal(result.status, 200);
+      assert.deepEqual(calls, [
+        'https://api.sarvam.ai/v2/chat/completions',
+        'https://api.sarvam.ai/translate',
+      ]);
+      const data = await result.json();
+      assert.equal(data.language, language);
+      const checked = resolveLessonResponse(
+        sampleParts.map((p, i) => ({ ...p, start: 120 + i * 200 })),
+        data,
+      );
+      assert.ok(checked.ok);
+      const lesson = checked.value;
+      assert.equal(lesson.title, seen.get(draft.title));
+      assert.equal(lesson.sections[0].explanation, seen.get(draft.sections[0].explanation));
+      assert.equal(lesson.terms[0].definition, seen.get(draft.terms[0].definition));
+      assert.deepEqual(lesson.table?.rows, [
+        [seen.get('Convection'), '35'],
+        [seen.get('Conduction'), ''],
+      ]);
+      assert.equal(lesson.table?.blockId, 'p1-b1');
+      assert.equal(lesson.equations[0].expression, 'Q = mcΔT');
+      assert.equal(lesson.equations[0].label, seen.get('Heat'));
+      assert.equal(lesson.diagram.nodes[0].label, seen.get('Conduction'));
+      assert.deepEqual(lesson.diagram.edges[0], {
+        ...draft.diagram.edges[0],
+        label: seen.get('contrast'),
+      });
+      assert.deepEqual(lesson.diagram.nodes[1].citation, {
+        blockId: 'p1-b1',
+        quote: sampleParts[1].text,
+        start: 320,
+        end: 320 + sampleParts[1].text.length,
+      });
+      assert.deepEqual(lesson.terms[0].citation, lesson.diagram.nodes[1].citation);
+      assert.deepEqual(lesson.sections[0].citations[0], lesson.diagram.nodes[0].citation);
+    },
+  );
+}
+
+test('missing, reordered and untranslated fields fail closed without a second generation', async (t) => {
+  configure(t);
+  let generations = 0;
+  let translations = 0;
+  const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    if (url.endsWith('/completions')) {
+      generations++;
+      return completion(validLesson());
+    }
+    const { input } = JSON.parse(String(options.body));
+    const lines = input.split('\n').map((_: string, i: number) => '[' + (i + 1) + '] ಹನಿ');
+    const invalid = [lines.slice(1).join('\n'), lines.reverse().join('\n'), input];
+    return Response.json({ translated_text: invalid[translations++] });
+  });
+  for (let i = 0; i < 3; i++) {
+    const response = await lessonRequest(request({ parts: sampleParts, language: 'kn' }));
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /translation/);
+  }
+  assert.equal(generations, 3);
+  assert.equal(mock.mock.callCount(), 6);
+});
+
+test('over-budget translation batches are split and a rate limit never returns a partial lesson', async (t) => {
+  configure(t);
+  const draft = validLesson();
+  draft.sections[0].explanation = 'A'.repeat(1100);
+  draft.sections.push({ ...draft.sections[0], explanation: 'B'.repeat(1100) });
+  let count = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    if (url.endsWith('/completions')) return completion(draft);
+    const { input } = JSON.parse(String(options.body));
+    assert.ok(input.length <= 2000);
+    if (++count === 2) return new Response('private provider body', { status: 429 });
+    return Response.json({ translated_text: input.replace(/[a-zA-Z]/g, 'क') });
+  });
+  const result = await lessonRequest(request({ parts: sampleParts, language: 'hi' }));
+  assert.equal(count, 2);
+  assert.equal(result.status, 429);
+  assert.doesNotMatch(await result.text(), /private provider body|diagram/);
+});
+
+test('a second sentence in the same block resolves to exact local offsets, including Indic text', async (t) => {
+  configure(t);
+  const first = 'ನೀರು ಆವಿಯಾಗುತ್ತದೆ. ';
+  const second = 'बादलों से वर्षा होती है।';
+  const part = { id: 'p2-b0', text: first + second };
+  const mock = t.mock.method(globalThis, 'fetch', async () => completion(validLesson()));
+  const response = await lessonRequest(request({ parts: [part], language: 'en' }));
+  assert.equal(response.status, 200);
+  const checked = resolveLessonResponse([{ ...part, start: 100 }], await response.json());
+  assert.ok(checked.ok);
+  assert.deepEqual(checked.value.diagram.nodes[1].citation, {
+    blockId: part.id,
+    quote: second,
+    start: 100 + first.length,
+    end: 100 + part.text.length,
+  });
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('a cancelled lesson stops before sending any translation', async (t) => {
+  configure(t);
+  const controller = new AbortController();
+  const req = new Request(request({ parts: sampleParts, language: 'hi' }), {
+    signal: controller.signal,
+  });
+  const mock = t.mock.method(globalThis, 'fetch', async () => {
+    controller.abort();
+    return completion(validLesson());
+  });
+  assert.equal((await lessonRequest(req)).ok, false);
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('all batches use their own checked numbering and a failed batch cannot pollute the retry', async (t) => {
+  configure(t);
+  const draft = validLesson();
+  draft.sections[0].explanation = 'First line\n' + 'a'.repeat(1050);
+  draft.sections.push({ ...draft.sections[0], explanation: 'b'.repeat(1050) });
+  let call = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    if (url.endsWith('/completions')) return completion(draft);
+    const { input } = JSON.parse(String(options.body));
+    assert.ok(input.length <= 2000);
+    assert.match(input, /^\[1\] /);
+    call++;
+    if (call === 2) return Response.json({ translated_text: '' });
+    const translated_text = input
+      .split('\n')
+      .map((_: string, i: number) => '[' + (i + 1) + '] हिंदी ' + call + '-' + i)
+      .join('\n');
+    return Response.json({ translated_text });
+  });
+  const body = { parts: sampleParts, language: 'hi' };
+  assert.equal((await lessonRequest(request(body))).status, 502);
+  const retry = await lessonRequest(request(body));
+  assert.equal(retry.status, 200);
+  const { lesson } = await retry.json();
+  assert.match(lesson.sections[0].explanation, /^हिंदी 3-/);
+  assert.match(lesson.sections[1].explanation, /^हिंदी 4-/);
+  assert.equal(call, 4);
+});
+
+test('long unbroken inputs do not split a Kannada grapheme at the quote limit', async (t) => {
+  configure(t);
+  const prefix = 'a'.repeat(599);
+  const suffix = 'ಕಾ'.repeat(10);
+  const part = { id: 'p1-b0', text: prefix + suffix };
+  t.mock.method(globalThis, 'fetch', async () => completion(validLesson()));
+  const result = await lessonRequest(request({ parts: [part] }));
+  assert.equal(result.status, 200);
+  const { lesson } = await result.json();
+  assert.equal(lesson.diagram.nodes[0].citation.quote, prefix);
+  assert.equal(lesson.diagram.nodes[1].citation.quote, suffix);
+  assert.equal(lesson.diagram.nodes[1].citation.start, prefix.length);
 });
