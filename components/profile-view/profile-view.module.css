@@ -569,6 +569,10 @@
   overflow-wrap: anywhere;
 }
 
+.privacySlot {
+  min-width: 0;
+}
+
 .privacyList {
   display: grid;
   gap: 14px;

@@ -41,6 +41,7 @@ export type ProfileProps = {
   onSignOut: () => void;
   onReplay: () => void;
   onContinue: () => void;
+  privacy?: ReactNode;
 };
 
 function joinClasses(...names: Array<string | false | undefined>): string {
@@ -60,6 +61,7 @@ export function ProfileView({
   onSignOut,
   onReplay,
   onContinue,
+  privacy,
 }: ProfileProps) {
   const idPrefix = useId();
   const displayNameId = `${idPrefix}-display-name`;
@@ -445,6 +447,10 @@ export function ProfileView({
           </section>
         </div>
       </div>
+
+      {privacy && !controls.isPending ? (
+        <div className={styles.privacySlot}>{privacy}</div>
+      ) : null}
     </div>
   );
 }
