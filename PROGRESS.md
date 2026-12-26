@@ -1,5 +1,31 @@
 # Progress notes
 
+## Phase 2 & Release Audit (26 December 2026 · `main` at `737cd87`)
+
+- **Live deployment:** [https://pustak-flow.vercel.app](https://pustak-flow.vercel.app) (**READY** on Vercel production)
+  - Smoke check (`HTTP 200`): `/`, `/today`, `/profile`, `/study-plan`, `/auth`, `/read`
+  - `GET /api/availability` → `{"model":"deepseekv4.1-flash-1214","maxBytes":4194304,"hosted":true}` (`HTTP 200`)
+- **Automated checks (verified cleanly on `737cd87`):**
+  - `npm test`: **325/325 passed** (7 `todo`, 0 failed)
+  - `npm run typecheck`: passed
+  - `npm run lint`: passed (0 errors, 0 warnings)
+  - `npm run build`: passed (24/24 static/dynamic pages, 11 API routes, `/auth*`, `proxy.ts`)
+- **Supabase (`pustakflow-dev`, `ap-south-1`):**
+  - Applied `accounts_schema` (`CHE-13`), `usage_limits` (`CHE-23`), and `rooms_schema` (`CHE-37`) migrations.
+  - Live rolled-back transactional verification passed: `RLS_ALL_PASSED`, `USAGE_RPC_ALL_PASSED`, and `ROOMS_RLS_ALL_PASSED`.
+  - Security advisor reported **0 warnings/errors** (2 expected `INFO` notices for intentionally policy-free `service_role`-only usage tables).
+- **Shipped modules merged to `main`:**
+  - Accounts, OAuth & per-account IndexedDB isolation (`CHE-13`, PR #21), learning-path picker & nationwide Indian curriculum catalog (`CHE-15` PR #15, `CHE-28` PR #30), interactive `en`/`kn`/`hi` reader tutorial (`CHE-14` PR #27), Today & Profile views (`CHE-16` PR #13, `CHE-17` PR #14), and live wiring (`CHE-18` PR #28).
+  - Local recall scheduler & delayed recall stats (`CHE-19` PR #17), offline ReviewSession & shared `projectReviewPlan` (`CHE-21` PR #22), Library polish (`CHE-22` PR #16), Ask Smriti guided & conversation UI (`CHE-20` PR #26, `CHE-29` PR #31), grounded Smriti API (`CHE-26` PR #18), opt-in compare/weekly recap (`CHE-30` PR #33), privacy controls (`CHE-27` PR #25), progress sync allowlist (`CHE-31` PR #36), and end-to-end learning loop (`CHE-25`, PR #39).
+  - Hosted Sarvam usage guards & rollback switch (`CHE-23` PR #23), reader regression suite (`CHE-24` PR #24), and gated Rooms/cohort foundations (`CHE-33` #20, `CHE-34` #37, `CHE-35` #19, `CHE-36` #32, `CHE-37` #29, `CHE-38` #34, `CHE-41` #35, `CHE-42` #38).
+- **Manual closeout remaining for submission:**
+  - Merge parallel integration PRs (`CHE-32`, `CHE-39`, `CHE-40`), then run final release/cohort sign-offs (`CHE-43`, `CHE-44`).
+  - Complete Google OAuth live two-tab browser test (`A → sign out → B → guest`).
+  - Physical phone selection-handle check (iOS Safari / Android Chrome).
+  - Record final 2-minute demo video and submit via the official Sarvam hackathon form.
+
+---
+
 All core phases (**Phase 0 → Phase 5**) are **complete, integrated, and live-verified locally** on 25 December 2026. Remaining: connect live HTTPS hosting (e.g., Vercel) + record the 2-minute submission demo video.
 
 ## Phase 3, 4 & 5 Integration (25 December 2026)
