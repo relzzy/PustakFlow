@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import {
   INITIAL_TOUR_CHECKPOINT,
   TOUR_STEPS,
@@ -13,9 +15,16 @@ import {
 import { TOUR_COPY, getTourCopy } from '../lib/reader-tour/copy';
 import { LOCAL_FINISH_ANCHOR, TOUR_HOST_ANCHORS } from '../lib/reader-tour/anchors';
 import {
+  TOUR_REPLAY_EXTENSIONS,
+  buildLocalOnlyReplayNote,
+  getTourReplayExtensions,
+} from '../components/reader-tour/replay-extensions';
+import {
   DECLINED_CLOUD_EVENTS,
   FULL_COMPLETION_EVENTS,
 } from './fixtures/reader-tour/scenarios';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
 
 test('first run advances strictly on real completion events to complete', () => {
   let state: TourCheckpoint = INITIAL_TOUR_CHECKPOINT;
@@ -131,4 +140,101 @@ test('host anchor map covers every active step plus local bookmark finish', () =
     assert.ok(anchor.hostFile.length > 0);
   }
   assert.equal(LOCAL_FINISH_ANCHOR.event, 'bookmarked');
+});
+
+test('replay extensions cover due review and optional room preview in en, kn, and hi', () => {
+  for (const lang of ['en', 'kn', 'hi'] as const) {
+    const ext = getTourReplayExtensions(lang);
+    assert.strictEqual(ext, TOUR_REPLAY_EXTENSIONS[lang]);
+    assert.ok(ext.heading.trim().length > 0);
+    assert.ok(ext.localOnlySummary.trim().length > 0);
+    assert.equal(buildLocalOnlyReplayNote(lang), ext.localOnlySummary);
+    assert.deepEqual(
+      ext.items.map((item) => item.id),
+      ['due-review', 'optional-room-preview'],
+    );
+    for (const item of ext.items) {
+      assert.ok(item.title.trim().length > 0);
+      assert.ok(item.body.trim().length > 0);
+      assert.ok(item.optionalNote.trim().length > 0);
+    }
+  }
+
+  // English explicitly states optional / offline without requiring cloud use.
+  const en = getTourReplayExtensions('en');
+  assert.match(en.localOnlySummary, /optional/i);
+  assert.match(en.localOnlySummary, /offline/i);
+  assert.match(en.items[0].body, /before revealing/i);
+  assert.match(en.items[1].optionalNote, /optional/i);
+
+  // Unknown locale falls back safely to English.
+  assert.strictEqual(getTourReplayExtensions('ta-IN'), TOUR_REPLAY_EXTENSIONS.en);
+});
+
+test('ReaderTour renders replay extensions on skipped/complete and keeps active card focused', () => {
+  const script = `
+    import { createRequire } from 'node:module';
+    import assert from 'node:assert/strict';
+    import React from 'react';
+    import { renderToStaticMarkup } from 'react-dom/server';
+
+    const require = createRequire(import.meta.url);
+    require.extensions['.css'] = (mod) => {
+      const proxy = new Proxy({}, { get: (_, k) => String(k) });
+      mod.exports = { __esModule: true, default: proxy };
+    };
+
+    const { ReaderTour } = await import('./components/reader-tour/index.ts');
+
+    const completeHtml = renderToStaticMarkup(
+      React.createElement(ReaderTour, {
+        checkpoint: { version: 1, step: 'complete', status: 'complete' },
+        language: 'en',
+        onEvent: () => {},
+      }),
+    );
+    assert.ok(completeHtml.includes('data-tour-replay-extensions="true"'));
+    assert.ok(completeHtml.includes('data-tour-extension="due-review"'));
+    assert.ok(completeHtml.includes('data-tour-extension="optional-room-preview"'));
+    assert.ok(completeHtml.includes('optional'));
+
+    const skippedKnHtml = renderToStaticMarkup(
+      React.createElement(ReaderTour, {
+        checkpoint: { version: 1, step: 'select', status: 'skipped' },
+        language: 'kn',
+        inline: true,
+        onEvent: () => {},
+      }),
+    );
+    assert.ok(skippedKnHtml.includes('data-tour-replay-extensions="true"'));
+    assert.ok(skippedKnHtml.includes('lang="kn"'));
+    assert.ok(skippedKnHtml.includes('dir="auto"'));
+
+    const compactCompleteHtml = renderToStaticMarkup(
+      React.createElement(ReaderTour, {
+        checkpoint: { version: 1, step: 'complete', status: 'complete' },
+        language: 'hi',
+        showReplayExtensions: false,
+        onEvent: () => {},
+      }),
+    );
+    assert.ok(!compactCompleteHtml.includes('data-tour-replay-extensions="true"'));
+
+    const activeHtml = renderToStaticMarkup(
+      React.createElement(ReaderTour, {
+        checkpoint: { version: 1, step: 'select', status: 'active' },
+        language: 'hi',
+        onEvent: () => {},
+      }),
+    );
+    assert.ok(activeHtml.includes('data-tour-status="active"'));
+    assert.ok(!activeHtml.includes('data-tour-replay-extensions="true"'));
+    console.log('OK');
+  `;
+
+  const out = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(out.trim(), 'OK');
 });

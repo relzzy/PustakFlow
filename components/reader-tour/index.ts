@@ -1,5 +1,12 @@
 export { ReaderTour, type ReaderTourProps } from './reader-tour';
 export {
+  TOUR_REPLAY_EXTENSIONS,
+  getTourReplayExtensions,
+  buildLocalOnlyReplayNote,
+  type TourReplayExtensionItem,
+  type TourReplayExtensionsCopy,
+} from './replay-extensions';
+export {
   TOUR_VERSION,
   TOUR_STEPS,
   INITIAL_TOUR_CHECKPOINT,
