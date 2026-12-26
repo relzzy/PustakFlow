@@ -94,7 +94,9 @@ export function extract(items: TextItem[], width: number, n: number, label?: str
           .at(-1) ?? '';
       const continuing =
         dy > h * 0.78 &&
-        dy <= h * 1.55 &&
+        // Some textbooks use 1.6–1.8 line spacing. Preserve paragraph
+        // breaks after punctuation while joining mid-sentence continuations.
+        (dy <= h * 1.55 || (dy <= h * 1.8 && !/[.!?।:]$/u.test(lastLine))) &&
         Math.abs(item.height - previous.height) < h * 0.15 &&
         lastLine.length >= 28 &&
         !/[=∑∫±≤≥]/u.test(lastLine) &&

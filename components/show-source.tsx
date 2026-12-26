@@ -1,7 +1,7 @@
 'use client';
 import { BookOpen } from 'lucide-react';
 import { Button } from './ui';
-import { locate, type Citation } from '@/lib/source';
+import { mapTextRange, type Citation } from '@/lib/source';
 
 export function ShowSource({
   source,
@@ -25,7 +25,7 @@ export function ShowSource({
   );
 }
 // Highlight only an unambiguous text-layer match, never inferred image coordinates.
-export function highlight(root: HTMLElement, citation: Citation) {
+export function highlight(root: HTMLElement, citation: Citation, original?: string) {
   if (!CSS.highlights) return false;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   const nodes: { node: Text; at: number }[] = [];
@@ -38,11 +38,11 @@ export function highlight(root: HTMLElement, citation: Citation) {
       text += node.data;
     }
   }
-  const hit = locate(text, citation.quote);
+  const source = original ?? text;
+  if (source.slice(citation.start, citation.end) !== citation.quote) return false;
+  const hit = mapTextRange(source, text, citation.start, citation.end);
   if (!hit) return false;
-  const exact = text.slice(citation.start, citation.end) === citation.quote;
-  if ((!exact || root.classList.contains('textLayer')) && !hit.unique) return false;
-  const { start, end } = exact ? citation : hit;
+  const { start, end } = hit;
   const range = document.createRange();
 
   for (const { node, at } of nodes) {
