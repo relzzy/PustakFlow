@@ -318,19 +318,22 @@ export function Study({
       ) : result ? (
         <div className="explain-view">
           <h3>Explanation</h3>
-          <div className="segments lang-strip" role="group" aria-label="Explanation language">
-            {VOICE_LANGUAGES.map((lang) => (
-              <button
-                key={lang.short}
-                type="button"
-                aria-pressed={explainLang === lang.short}
-                disabled={translating || (!!blocked && lang.short !== 'en')}
-                onClick={() => switchExplainLanguage(lang.short)}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
+          <label className="field lang-strip">
+            Explanation language
+            <select
+              className="input"
+              aria-label="Explanation language"
+              value={explainLang}
+              disabled={translating || !!blocked}
+              onChange={(e) => switchExplainLanguage(e.target.value as ShortLangCode)}
+            >
+              {VOICE_LANGUAGES.map((lang) => (
+                <option key={lang.short} value={lang.short}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+          </label>
           {translating && (
             <p className="lesson-hint" role="status">
               Translating via Sarvam…

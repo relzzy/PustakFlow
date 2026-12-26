@@ -1,5 +1,11 @@
 'use client';
-import type { LessonLanguage, LessonMode, VerifiedLesson, VerifiedQuote } from '@/lib/lesson';
+import {
+  LESSON_LANGUAGE_LABELS,
+  type LessonLanguage,
+  type LessonMode,
+  type VerifiedLesson,
+  type VerifiedQuote,
+} from '@/lib/lesson';
 import type { Citation } from '@/lib/source';
 import { ShowSource } from '../show-source';
 import { ReadAloud } from '../voice/read-aloud';
@@ -12,11 +18,7 @@ const modeLabels: Record<LessonMode, string> = {
   exam: 'Exam prep',
 };
 
-const languageLabels: Record<LessonLanguage, string> = {
-  en: 'English',
-  kn: 'ಕನ್ನಡ',
-  hi: 'हिन्दी',
-};
+const languageLabels: Record<LessonLanguage, string> = LESSON_LANGUAGE_LABELS;
 
 function EvidenceCite({
   citation,

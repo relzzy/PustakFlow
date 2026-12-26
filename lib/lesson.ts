@@ -9,8 +9,34 @@ export const lessonBlockIdPattern = /^[ps]\d+-b\d+$/;
 export const lessonModes = ['visual', 'simplified', 'exam'] as const;
 export type LessonMode = (typeof lessonModes)[number];
 
-export const lessonLanguages = ['en', 'kn', 'hi'] as const;
+export const lessonLanguages = [
+  'en',
+  'kn',
+  'hi',
+  'ta',
+  'te',
+  'ml',
+  'bn',
+  'mr',
+  'gu',
+  'pa',
+  'od',
+] as const;
 export type LessonLanguage = (typeof lessonLanguages)[number];
+
+export const LESSON_LANGUAGE_LABELS: Record<LessonLanguage, string> = {
+  en: 'English',
+  kn: 'ಕನ್ನಡ',
+  hi: 'हिन्दी',
+  ta: 'தமிழ்',
+  te: 'తెలుగు',
+  ml: 'മലയാളം',
+  bn: 'বাংলা',
+  mr: 'मराठी',
+  gu: 'ગુજરાતી',
+  pa: 'ਪੰਜਾਬੀ',
+  od: 'ଓଡ଼ିଆ',
+};
 
 export const lessonDiagramKinds = ['flowchart', 'concept_map'] as const;
 export type LessonDiagramKind = (typeof lessonDiagramKinds)[number];

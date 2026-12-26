@@ -10,13 +10,37 @@ export const maxVoiceInput = maxInput;
 export const maxVoiceBlocks = 24;
 export const voiceBlockIdPattern = /^[ps]\d+-b\d+$/;
 
-export const shortLanguages = ['en', 'kn', 'hi'] as const;
+export const shortLanguages = [
+  'en',
+  'kn',
+  'hi',
+  'ta',
+  'te',
+  'ml',
+  'bn',
+  'mr',
+  'gu',
+  'pa',
+  'od',
+] as const;
 export type ShortLanguage = (typeof shortLanguages)[number];
 
-export const voiceLanguages = ['en-IN', 'kn-IN', 'hi-IN'] as const;
+export const voiceLanguages = [
+  'en-IN',
+  'kn-IN',
+  'hi-IN',
+  'ta-IN',
+  'te-IN',
+  'ml-IN',
+  'bn-IN',
+  'mr-IN',
+  'gu-IN',
+  'pa-IN',
+  'od-IN',
+] as const;
 export type VoiceLanguage = (typeof voiceLanguages)[number];
 
-export const sttLanguages = ['en-IN', 'kn-IN', 'hi-IN', 'unknown'] as const;
+export const sttLanguages = [...voiceLanguages, 'unknown'] as const;
 export type SttLanguage = (typeof sttLanguages)[number];
 
 export const sttModes = ['transcribe', 'teach_back'] as const;
@@ -35,9 +59,7 @@ export const allowedAudioTypes = new Map<string, string>([
 ]);
 
 export function toSarvamLanguage(code: ShortLanguage): VoiceLanguage {
-  if (code === 'kn') return 'kn-IN';
-  if (code === 'hi') return 'hi-IN';
-  return 'en-IN';
+  return `${code}-IN` as VoiceLanguage;
 }
 
 export const translateRequestSchema = z
