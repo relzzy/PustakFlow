@@ -6,11 +6,19 @@ import {
   useEffect,
   useCallback,
   useLayoutEffect,
+  useRef,
   useSyncExternalStore,
 } from 'react';
 
 import * as repo from './repository';
 import type { Entry } from './repository';
+import {
+  appearanceKeyForScope,
+  changeSignalKey,
+  getScopeSignal,
+  subscribeScopeSignal,
+} from './auth/scope';
+
 export type { Entry } from './repository';
 export type Appearance = {
   theme: 'paper' | 'night';
@@ -26,18 +34,26 @@ export const defaults: Appearance = {
   spacing: 'Regular',
   width: 'Medium',
 };
-const key = 'pustakflow.appearance';
-let appearance = defaults;
+
+let appearanceScope = getScopeSignal();
+let appearance: Appearance = defaults;
 const listeners = new Set<() => void>();
+
+function notifyAppearance() {
+  listeners.forEach((fn) => fn());
+}
+
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
   };
 }
-function load() {
+
+function parseAppearance(raw: string | null): Appearance {
+  if (!raw) return defaults;
   try {
-    const a = JSON.parse(localStorage.getItem(key) ?? 'null');
+    const a = JSON.parse(raw);
     if (
       a &&
       ['night', 'paper'].includes(a.theme) &&
@@ -48,22 +64,53 @@ function load() {
       ['Tight', 'Regular', 'Loose'].includes(a.spacing) &&
       ['Narrow', 'Medium', 'Wide'].includes(a.width)
     ) {
-      appearance = a;
+      return a as Appearance;
     }
   } catch {
     /* Private browsing can block storage. */
   }
+  return defaults;
 }
-if (typeof window !== 'undefined') load();
+
+function loadAppearanceForScope(scope: string) {
+  appearanceScope = scope;
+  try {
+    appearance = parseAppearance(localStorage.getItem(appearanceKeyForScope(scope)));
+  } catch {
+    appearance = defaults;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  loadAppearanceForScope(getScopeSignal());
+  subscribeScopeSignal((nextScope) => {
+    if (nextScope !== appearanceScope) {
+      loadAppearanceForScope(nextScope);
+      notifyAppearance();
+    }
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === appearanceKeyForScope(appearanceScope)) {
+      loadAppearanceForScope(appearanceScope);
+      notifyAppearance();
+    }
+  });
+}
+
 function change(patch: Partial<Appearance>) {
+  const scope = getScopeSignal();
+  if (scope !== appearanceScope) {
+    loadAppearanceForScope(scope);
+  }
   appearance = { ...appearance, ...patch };
   try {
-    localStorage.setItem(key, JSON.stringify(appearance));
+    localStorage.setItem(appearanceKeyForScope(scope), JSON.stringify(appearance));
   } catch {
     /* Preferences remain in memory. */
   }
-  listeners.forEach((fn) => fn());
+  notifyAppearance();
 }
+
 export function useAppearance() {
   const settings = useSyncExternalStore(
     subscribe,
@@ -77,58 +124,152 @@ export function useAppearance() {
 }
 
 function useEntries() {
-  const [entries, set] = useState<Entry[]>([]);
-  const [ready, setReady] = useState(false);
-  const [unavailable, fail] = useState(false);
-  const [warning, warn] = useState('');
-  const refresh = useCallback(async () => {
+  const scope = useSyncExternalStore(subscribeScopeSignal, getScopeSignal, () => 'guest');
+  const scopeRef = useRef(scope);
+  const runIdRef = useRef(0);
+  const [state, setState] = useState<{
+    scope: string;
+    entries: Entry[];
+    ready: boolean;
+    unavailable: boolean;
+    warning: string;
+  }>({
+    scope,
+    entries: [],
+    ready: false,
+    unavailable: false,
+    warning: '',
+  });
+
+  // Immediately hide previous identity's entries if scope changes mid-render.
+  const entries = state.scope === scope ? state.entries : [];
+  const ready = state.scope === scope ? state.ready : false;
+  const unavailable = state.scope === scope ? state.unavailable : false;
+  const warning = state.scope === scope ? state.warning : '';
+
+  const refresh = useCallback(async (targetScope?: string) => {
+    const active = targetScope ?? scopeRef.current;
+    const runId = ++runIdRef.current;
     try {
-      const stored = await repo.list();
-      set((items) => [...items.filter((i) => i.temporary), ...stored]);
-    } catch {
-      fail(true);
-    } finally {
-      setReady(true);
+      const stored = await repo.list(active);
+      if (runIdRef.current !== runId || scopeRef.current !== active) return;
+      setState((prev) => {
+        const base = prev.scope === active ? prev : { scope: active, entries: [], ready: false, unavailable: false, warning: '' };
+        return {
+          ...base,
+          scope: active,
+          entries: [...base.entries.filter((i) => i.temporary), ...stored],
+          ready: true,
+          unavailable: false,
+        };
+      });
+    } catch (error) {
+      if (error instanceof repo.ScopeChangedError) return;
+      if (runIdRef.current !== runId || scopeRef.current !== active) return;
+      setState({
+        scope: active,
+        entries: [],
+        ready: true,
+        unavailable: true,
+        warning: '',
+      });
     }
   }, []);
+
   useEffect(() => {
-    void Promise.resolve().then(refresh);
-    const sync = (e: StorageEvent) => {
-      if (e.key === 'pustakflow.change') void refresh();
+    scopeRef.current = scope;
+    repo.setActiveScope(scope);
+    void Promise.resolve().then(() => {
+      if (scopeRef.current === scope) return refresh(scope);
+    });
+    const signalKey = changeSignalKey(scope);
+    const syncListener = (e: StorageEvent) => {
+      if (e.key === signalKey) void refresh(scope);
     };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [refresh]);
-  function sync() {
+    window.addEventListener('storage', syncListener);
+    return () => {
+      window.removeEventListener('storage', syncListener);
+      runIdRef.current += 1;
+    };
+  }, [scope, refresh]);
+
+  const emitSync = useCallback((activeScope: string) => {
     try {
-      localStorage.setItem('pustakflow.change', String(Date.now()));
+      localStorage.setItem(changeSignalKey(activeScope), String(Date.now()));
     } catch {}
-  }
-  async function add(entry: Entry, data: Blob | string, signal: AbortSignal) {
-    await repo.insert(entry, data, signal);
-    set((items) => [entry, ...items]);
-    sync();
-  }
-  const update = useCallback((id: string, values: Partial<Entry>) => {
-    set((items) => items.map((item) => (item.id === id ? { ...item, ...values } : item)));
-    return repo
-      .patch(id, values)
-      .then(() => {
-        if (values.title) sync();
-      })
-      .catch(() => warn('Changes could not be saved. Check your browser storage.'));
   }, []);
-  async function remove(id: string) {
-    try {
-      await repo.erase(id);
-      set((items) => items.filter((item) => item.id !== id));
-      sync();
-    } catch {
-      warn('Could not remove this document. Check your browser storage.');
-    }
-  }
-  return { entries, ready, unavailable, warning, add, update, remove, refresh };
+
+  const add = useCallback(
+    async (entry: Entry, data: Blob | string, signal: AbortSignal) => {
+      const opScope = scopeRef.current;
+      await repo.insert(entry, data, signal, opScope);
+      if (scopeRef.current !== opScope) return;
+      setState((prev) => {
+        if (prev.scope !== opScope) return prev;
+        return { ...prev, entries: [entry, ...prev.entries] };
+      });
+      emitSync(opScope);
+    },
+    [emitSync],
+  );
+
+  const update = useCallback(
+    (id: string, values: Partial<Entry>, expectedScope?: string) => {
+      const opScope = expectedScope ?? scopeRef.current;
+      if (scopeRef.current !== opScope) return Promise.resolve();
+      setState((prev) => {
+        if (prev.scope !== opScope) return prev;
+        return {
+          ...prev,
+          entries: prev.entries.map((item) => (item.id === id ? { ...item, ...values } : item)),
+        };
+      });
+      return repo
+        .patch(id, values, opScope)
+        .then(() => {
+          if (values.title && scopeRef.current === opScope) emitSync(opScope);
+        })
+        .catch(() => {
+          if (scopeRef.current !== opScope) return;
+          setState((prev) =>
+            prev.scope === opScope
+              ? { ...prev, warning: 'Changes could not be saved. Check your browser storage.' }
+              : prev,
+          );
+        });
+    },
+    [emitSync],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      const opScope = scopeRef.current;
+      try {
+        await repo.erase(id, opScope);
+        if (scopeRef.current !== opScope) return;
+        setState((prev) =>
+          prev.scope === opScope
+            ? { ...prev, entries: prev.entries.filter((item) => item.id !== id) }
+            : prev,
+        );
+        emitSync(opScope);
+      } catch {
+        if (scopeRef.current !== opScope) return;
+        setState((prev) =>
+          prev.scope === opScope
+            ? { ...prev, warning: 'Could not remove this document. Check your browser storage.' }
+            : prev,
+        );
+      }
+    },
+    [emitSync],
+  );
+
+  const refreshActive = useCallback(() => refresh(scopeRef.current), [refresh]);
+
+  return { entries, ready, unavailable, warning, add, update, remove, refresh: refreshActive };
 }
+
 const Session = createContext<ReturnType<typeof useEntries> | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const session = useEntries();
