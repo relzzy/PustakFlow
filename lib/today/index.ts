@@ -1,3 +1,9 @@
+import {
+  dueCards as selectDueRecallCards,
+  recallStats as computeRecallStats,
+  type RecallStats,
+  type ReviewCard,
+} from '@/lib/recall';
 import type { ConceptMastery, Entry } from '@/lib/repository';
 import type { StudyBlock } from '@/lib/study-plan';
 
@@ -81,6 +87,87 @@ export type TodayDerivedView = {
   weakConcepts: WeakConceptSummary;
 };
 
+export type StaleCardReason = 'removed-document' | 'revision-mismatch' | 'invalid-card';
+
+export type StaleReviewCard = {
+  card: ReviewCard;
+  reason: StaleCardReason;
+  activeRevision?: string;
+};
+
+export type HonestRecallSummary = {
+  stats: RecallStats;
+  /** Delayed recall ratio in [0, 1], or null when delayedAttempts === 0. */
+  delayedAccuracy: number | null;
+  /** Count string with explicit denominator. Never shows 0% with zero evidence. */
+  delayedLabel: string;
+  /** First unaided delayed pass count with denominator over reviewedCards. */
+  firstDelayedLabel: string;
+  /** True only when at least one delayed attempt exists. */
+  hasDelayedEvidence: boolean;
+  /** Separate summary for immediate retries so they are never mixed into delayed recall. */
+  immediateRetryLabel: string;
+};
+
+export type ProjectedPlanItemKind = 'due-card' | 'weak-concept' | 'study-block';
+
+export type ProjectedPlanPriority =
+  | 'exam-tomorrow'
+  | 'due-recall'
+  | 'weak-concept'
+  | 'scheduled-block';
+
+export type ProjectedPlanItem = {
+  id: string;
+  dedupeKey: string;
+  kind: ProjectedPlanItemKind;
+  title: string;
+  detail: string;
+  docId?: string;
+  docTitle?: string;
+  examTomorrow: boolean;
+  priority: ProjectedPlanPriority;
+  card?: ReviewCard;
+  weakConcept?: WeakConceptItem;
+  block?: StudyBlock;
+  hasValidDoc: boolean;
+  isBreak: boolean;
+  minutes: number | null;
+};
+
+export type ReviewPlanProjectionInput = {
+  entries: Entry[];
+  mastery: ConceptMastery[];
+  cards?: ReviewCard[];
+  blocks?: StudyBlock[];
+  /** Optional active revision map keyed by `${documentId}:${page}` or `documentId`. */
+  activeRevisions?: Record<string, string>;
+  /** Injectable clock matching @/lib/recall (UTC epoch ms) or ISO date-time string. */
+  now?: number | string;
+  /** Optional max unique scheduled items for the day. Non-positive/non-finite means uncapped. */
+  dailyCapacity?: number;
+  /** Document IDs whose exam is tomorrow; prioritized ahead of normal items. */
+  examTomorrowDocIds?: string[];
+};
+
+export type ReviewPlanProjection = {
+  now: number;
+  dailyCapacity: number | null;
+  examTomorrowDocIds: string[];
+  scheduledItems: ProjectedPlanItem[];
+  overflowItems: ProjectedPlanItem[];
+  totalUniqueCount: number;
+  overflowCount: number;
+  deduplicatedCount: number;
+  dueCards: ReviewCard[];
+  staleCards: StaleReviewCard[];
+  staleCardCount: number;
+  excludedStaleMasteryCount: number;
+  excludedStaleBlockCount: number;
+  weakConcepts: WeakConceptSummary;
+  recall: HonestRecallSummary;
+};
+
 function toNonNegativeInt(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.floor(value);
@@ -88,6 +175,29 @@ function toNonNegativeInt(value: number): number {
 
 function toTimestamp(value: number): number {
   return Number.isFinite(value) ? value : -Infinity;
+}
+
+export function resolveClockMs(now?: number | string): number {
+  if (typeof now === 'number' && Number.isFinite(now)) return now;
+  if (typeof now === 'string') {
+    const parsed = Date.parse(now);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return Date.now();
+}
+
+function normalizeCapacity(value?: number): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const floored = Math.floor(value);
+  return floored > 0 ? floored : null;
+}
+
+function normalizeTopicKey(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function stripBlockPrefix(label: string): string {
+  return label.replace(/^(revise|review|recall|rapid recap|study)\s*:\s*/i, '').trim();
 }
 
 function graphemeLength(text: string): string[] {
@@ -215,15 +325,13 @@ export function deriveCurrentReading(
   };
 }
 
-/**
- * Summarizes weak concepts strictly from real quiz attempt counts belonging to
- * documents currently present in `entries`. Stale mastery for removed documents
- * and zero-attempt records are excluded.
- */
-export function deriveWeakConcepts(
+function collectWeakConcepts(
   entries: Entry[],
   mastery: ConceptMastery[],
-): WeakConceptSummary {
+): {
+  summary: WeakConceptSummary;
+  allSortedWeak: WeakConceptItem[];
+} {
   const entryMap = new Map(entries.map((entry) => [entry.id, entry]));
   let excludedStaleCount = 0;
 
@@ -232,13 +340,16 @@ export function deriveWeakConcepts(
       if (!entryMap.has(record.docId)) excludedStaleCount++;
     }
     return {
-      state: 'no-books',
-      items: [],
-      hiddenCount: 0,
-      totalWeakCount: 0,
-      attemptedConceptCount: 0,
-      totalQuizAnswers: 0,
-      excludedStaleCount,
+      summary: {
+        state: 'no-books',
+        items: [],
+        hiddenCount: 0,
+        totalWeakCount: 0,
+        attemptedConceptCount: 0,
+        totalQuizAnswers: 0,
+        excludedStaleCount,
+      },
+      allSortedWeak: [],
     };
   }
 
@@ -301,14 +412,29 @@ export function deriveWeakConcepts(
         : 'has-weak';
 
   return {
-    state,
-    items: sortedItems.slice(0, MAX_VISIBLE_WEAK_CONCEPTS),
-    hiddenCount: Math.max(0, sortedItems.length - MAX_VISIBLE_WEAK_CONCEPTS),
-    totalWeakCount: sortedItems.length,
-    attemptedConceptCount,
-    totalQuizAnswers,
-    excludedStaleCount,
+    allSortedWeak: sortedItems,
+    summary: {
+      state,
+      items: sortedItems.slice(0, MAX_VISIBLE_WEAK_CONCEPTS),
+      hiddenCount: Math.max(0, sortedItems.length - MAX_VISIBLE_WEAK_CONCEPTS),
+      totalWeakCount: sortedItems.length,
+      attemptedConceptCount,
+      totalQuizAnswers,
+      excludedStaleCount,
+    },
   };
+}
+
+/**
+ * Summarizes weak concepts strictly from real quiz attempt counts belonging to
+ * documents currently present in `entries`. Stale mastery for removed documents
+ * and zero-attempt records are excluded.
+ */
+export function deriveWeakConcepts(
+  entries: Entry[],
+  mastery: ConceptMastery[],
+): WeakConceptSummary {
+  return collectWeakConcepts(entries, mastery).summary;
 }
 
 /**
@@ -356,5 +482,346 @@ export function deriveTodayView(input: TodayDerivationInput): TodayDerivedView {
     currentReading: deriveCurrentReading(input.entries, input.lastOpenedId),
     plan: deriveStudyPlanSummary(input.entries, input.blocks),
     weakConcepts: deriveWeakConcepts(input.entries, input.mastery),
+  };
+}
+
+/**
+ * Formats RecallStats honestly with explicit denominators. Never emits "0%"
+ * or any invented percentage when `delayedAttempts === 0`.
+ */
+export function summarizeHonestRecall(stats: RecallStats): HonestRecallSummary {
+  const delayedAttempts = toNonNegativeInt(stats.delayedAttempts);
+  const delayedCorrect = Math.min(delayedAttempts, toNonNegativeInt(stats.delayedCorrect));
+  const reviewedCards = toNonNegativeInt(stats.reviewedCards);
+  const firstDelayedCorrect = Math.min(reviewedCards, toNonNegativeInt(stats.firstDelayedCorrect));
+  const immediateRetries = toNonNegativeInt(stats.immediateRetries);
+  const immediateCorrect = Math.min(immediateRetries, toNonNegativeInt(stats.immediateCorrect));
+
+  const hasDelayedEvidence = delayedAttempts > 0;
+  const delayedAccuracy = hasDelayedEvidence ? delayedCorrect / delayedAttempts : null;
+  const delayedLabel = hasDelayedEvidence
+    ? `${delayedCorrect} / ${delayedAttempts} delayed recall ${
+        delayedAttempts === 1 ? 'answer' : 'answers'
+      } correct`
+    : 'No delayed recall attempts yet';
+
+  const firstDelayedLabel =
+    reviewedCards > 0
+      ? `${firstDelayedCorrect} / ${reviewedCards} ${
+          reviewedCards === 1 ? 'card' : 'cards'
+        } right on first delayed try`
+      : 'No reviewed cards yet';
+
+  const immediateRetryLabel =
+    immediateRetries === 0
+      ? '0 immediate retries'
+      : `${immediateCorrect} / ${immediateRetries} immediate ${
+          immediateRetries === 1 ? 'retry' : 'retries'
+        } (separate from delayed recall)`;
+
+  return {
+    stats: {
+      ...stats,
+      delayedAttempts,
+      delayedCorrect,
+      reviewedCards,
+      firstDelayedCorrect,
+      immediateRetries,
+      immediateCorrect,
+    },
+    delayedAccuracy,
+    delayedLabel,
+    firstDelayedLabel,
+    hasDelayedEvidence,
+    immediateRetryLabel,
+  };
+}
+
+function classifyCardStaleness(
+  card: ReviewCard,
+  entryMap: Map<string, Entry>,
+  activeRevisions?: Record<string, string>,
+): { reason: StaleCardReason; activeRevision?: string } | null {
+  if (
+    !card ||
+    typeof card !== 'object' ||
+    typeof card.id !== 'string' ||
+    card.id.trim().length === 0 ||
+    typeof card.documentId !== 'string' ||
+    card.documentId.trim().length === 0 ||
+    typeof card.prompt !== 'string' ||
+    card.prompt.trim().length === 0 ||
+    typeof card.answer !== 'string' ||
+    card.answer.trim().length === 0 ||
+    typeof card.dueAt !== 'number' ||
+    !Number.isFinite(card.dueAt) ||
+    typeof card.page !== 'number' ||
+    !Number.isInteger(card.page) ||
+    card.page < 0
+  ) {
+    return { reason: 'invalid-card' };
+  }
+
+  if (!entryMap.has(card.documentId)) {
+    return { reason: 'removed-document' };
+  }
+
+  if (activeRevisions) {
+    const pageKey = `${card.documentId}:${card.page}`;
+    const expected = Object.hasOwn(activeRevisions, pageKey)
+      ? activeRevisions[pageKey]
+      : Object.hasOwn(activeRevisions, card.documentId)
+        ? activeRevisions[card.documentId]
+        : undefined;
+    if (typeof expected === 'string' && expected.length > 0 && expected !== card.revision) {
+      return { reason: 'revision-mismatch', activeRevision: expected };
+    }
+  }
+
+  return null;
+}
+
+function makeCardPlanItem(
+  card: ReviewCard,
+  entryMap: Map<string, Entry>,
+  examTomorrowSet: Set<string>,
+  nowMs: number,
+): ProjectedPlanItem {
+  const entry = entryMap.get(card.documentId);
+  const examTomorrow = examTomorrowSet.has(card.documentId);
+  const overdueMs = Math.max(0, nowMs - card.dueAt);
+  const overdueDays = Math.floor(overdueMs / 86_400_000);
+  const dueStatus =
+    overdueDays >= 1
+      ? `Overdue by ${overdueDays} ${overdueDays === 1 ? 'day' : 'days'}`
+      : 'Due now';
+  const pageLabel = card.page > 0 ? `Page ${card.page}` : 'Document';
+
+  return {
+    id: `plan-card:${card.id}`,
+    dedupeKey: `question:${card.documentId}:${card.questionId}`,
+    kind: 'due-card',
+    title: cleanExcerpt(card.prompt, 120) ?? card.prompt,
+    detail: `${entry?.title ?? 'Source document'} · ${pageLabel} · ${dueStatus}`,
+    docId: card.documentId,
+    docTitle: entry?.title,
+    examTomorrow,
+    priority: examTomorrow ? 'exam-tomorrow' : 'due-recall',
+    card,
+    hasValidDoc: Boolean(entry),
+    isBreak: false,
+    minutes: null,
+  };
+}
+
+function makeWeakPlanItem(
+  item: WeakConceptItem,
+  examTomorrowSet: Set<string>,
+): ProjectedPlanItem {
+  const examTomorrow = examTomorrowSet.has(item.docId);
+  return {
+    id: `plan-weak:${item.docId}:${normalizeTopicKey(item.concept)}`,
+    dedupeKey: `concept:${item.docId}:${normalizeTopicKey(item.concept)}`,
+    kind: 'weak-concept',
+    title: `Revise: ${item.concept}`,
+    detail: `${item.docTitle} · ${item.reason}`,
+    docId: item.docId,
+    docTitle: item.docTitle,
+    examTomorrow,
+    priority: examTomorrow ? 'exam-tomorrow' : 'weak-concept',
+    weakConcept: item,
+    hasValidDoc: true,
+    isBreak: false,
+    minutes: null,
+  };
+}
+
+function makeBlockPlanItem(
+  block: StudyBlock,
+  entryMap: Map<string, Entry>,
+  examTomorrowSet: Set<string>,
+): ProjectedPlanItem {
+  const isBreak = block.kind === 'break';
+  const entry = block.docId ? entryMap.get(block.docId) : undefined;
+  const examTomorrow = Boolean(!isBreak && block.docId && examTomorrowSet.has(block.docId));
+  const minutes =
+    typeof block.minutes === 'number' && Number.isFinite(block.minutes) && block.minutes > 0
+      ? Math.round(block.minutes)
+      : null;
+
+  const strippedTopic = normalizeTopicKey(stripBlockPrefix(block.label));
+  const dedupeKey = isBreak
+    ? `break:${block.id}`
+    : block.docId && strippedTopic
+      ? `block:${block.docId}:${block.kind}:${strippedTopic}`
+      : `block:${block.id}`;
+
+  return {
+    id: `plan-block:${block.id}`,
+    dedupeKey,
+    kind: 'study-block',
+    title: block.label,
+    detail: block.detail,
+    docId: block.docId,
+    docTitle: entry?.title ?? block.docTitle,
+    examTomorrow,
+    priority: examTomorrow ? 'exam-tomorrow' : 'scheduled-block',
+    block,
+    hasValidDoc: Boolean(entry),
+    isBreak,
+    minutes,
+  };
+}
+
+/**
+ * Pure single projection driving both Today and Study plan:
+ * - Filters stale cards and stale mastery belonging to removed documents or outdated revisions
+ * - Wraps `recallStats` and `dueCards` from `@/lib/recall` without fabricating percentages
+ * - Prioritizes exam-tomorrow docs first, then due recall cards, then weak concepts, then study blocks
+ * - Deduplicates scheduled work so the same question/concept/block is never scheduled twice
+ * - Enforces optional `dailyCapacity` and reports `overflowCount` honestly
+ */
+export function projectReviewPlan(input: ReviewPlanProjectionInput): ReviewPlanProjection {
+  const now = resolveClockMs(input.now);
+  const dailyCapacity = normalizeCapacity(input.dailyCapacity);
+  const entries = input.entries;
+  const entryMap = new Map(entries.map((entry) => [entry.id, entry]));
+  const examTomorrowDocIds = Array.from(
+    new Set((input.examTomorrowDocIds ?? []).filter((id) => entryMap.has(id))),
+  );
+  const examTomorrowSet = new Set(examTomorrowDocIds);
+
+  const cards = input.cards ?? [];
+  const validCards: ReviewCard[] = [];
+  const staleCards: StaleReviewCard[] = [];
+
+  for (const card of cards) {
+    const stale = classifyCardStaleness(card, entryMap, input.activeRevisions);
+    if (stale) {
+      staleCards.push({ card, reason: stale.reason, activeRevision: stale.activeRevision });
+    } else {
+      validCards.push(card);
+    }
+  }
+
+  const rawDue = selectDueRecallCards(validCards, now);
+  const orderedDueCards = [...rawDue].sort((a, b) => {
+    const aExam = examTomorrowSet.has(a.documentId) ? 0 : 1;
+    const bExam = examTomorrowSet.has(b.documentId) ? 0 : 1;
+    if (aExam !== bExam) return aExam - bExam;
+    if (a.dueAt !== b.dueAt) return a.dueAt - b.dueAt;
+    return a.id.localeCompare(b.id);
+  });
+
+  const stats = computeRecallStats(validCards, now);
+  const recall = summarizeHonestRecall(stats);
+
+  const { summary: weakConcepts, allSortedWeak } = collectWeakConcepts(entries, input.mastery);
+
+  const rawBlocks = input.blocks ?? [];
+  const validBlocks: StudyBlock[] = [];
+  let excludedStaleBlockCount = 0;
+
+  for (const block of rawBlocks) {
+    if (block.kind !== 'break' && block.docId && !entryMap.has(block.docId)) {
+      excludedStaleBlockCount++;
+      continue;
+    }
+    validBlocks.push(block);
+  }
+
+  // Bucket candidates into exam-tomorrow first, then due recall, weak concepts, and remaining blocks.
+  const examDue: ProjectedPlanItem[] = [];
+  const normalDue: ProjectedPlanItem[] = [];
+  for (const card of orderedDueCards) {
+    const item = makeCardPlanItem(card, entryMap, examTomorrowSet, now);
+    if (item.examTomorrow) examDue.push(item);
+    else normalDue.push(item);
+  }
+
+  const examWeak: ProjectedPlanItem[] = [];
+  const normalWeak: ProjectedPlanItem[] = [];
+  for (const weak of allSortedWeak) {
+    const item = makeWeakPlanItem(weak, examTomorrowSet);
+    if (item.examTomorrow) examWeak.push(item);
+    else normalWeak.push(item);
+  }
+
+  const examBlocks: ProjectedPlanItem[] = [];
+  const normalBlocks: ProjectedPlanItem[] = [];
+  for (const block of validBlocks) {
+    const item = makeBlockPlanItem(block, entryMap, examTomorrowSet);
+    if (item.examTomorrow) examBlocks.push(item);
+    else normalBlocks.push(item);
+  }
+
+  const candidates = [
+    ...examDue,
+    ...examWeak,
+    ...examBlocks,
+    ...normalDue,
+    ...normalWeak,
+    ...normalBlocks,
+  ];
+
+  const seenKeys = new Set<string>();
+  const scheduledConceptTopics = new Set<string>();
+  const scheduledCardPrompts = new Set<string>();
+  const uniqueItems: ProjectedPlanItem[] = [];
+  let deduplicatedCount = 0;
+
+  for (const item of candidates) {
+    if (seenKeys.has(item.dedupeKey)) {
+      deduplicatedCount++;
+      continue;
+    }
+
+    if (item.kind === 'study-block' && !item.isBreak && item.docId && item.block) {
+      const normalizedTopic = normalizeTopicKey(stripBlockPrefix(item.block.label));
+      const conceptAlias = `${item.docId}::${normalizedTopic}`;
+      if (normalizedTopic && scheduledConceptTopics.has(conceptAlias)) {
+        deduplicatedCount++;
+        continue;
+      }
+      if (normalizedTopic && scheduledCardPrompts.has(conceptAlias)) {
+        deduplicatedCount++;
+        continue;
+      }
+    }
+
+    seenKeys.add(item.dedupeKey);
+    if (item.kind === 'weak-concept' && item.weakConcept) {
+      scheduledConceptTopics.add(
+        `${item.weakConcept.docId}::${normalizeTopicKey(item.weakConcept.concept)}`,
+      );
+    } else if (item.kind === 'due-card' && item.card) {
+      scheduledCardPrompts.add(`${item.card.documentId}::${normalizeTopicKey(item.card.prompt)}`);
+      scheduledCardPrompts.add(
+        `${item.card.documentId}::${normalizeTopicKey(item.card.questionId)}`,
+      );
+    }
+    uniqueItems.push(item);
+  }
+
+  const scheduledItems =
+    dailyCapacity === null ? uniqueItems : uniqueItems.slice(0, dailyCapacity);
+  const overflowItems = dailyCapacity === null ? [] : uniqueItems.slice(dailyCapacity);
+
+  return {
+    now,
+    dailyCapacity,
+    examTomorrowDocIds,
+    scheduledItems,
+    overflowItems,
+    totalUniqueCount: uniqueItems.length,
+    overflowCount: overflowItems.length,
+    deduplicatedCount,
+    dueCards: orderedDueCards,
+    staleCards,
+    staleCardCount: staleCards.length,
+    excludedStaleMasteryCount: weakConcepts.excludedStaleCount,
+    excludedStaleBlockCount,
+    weakConcepts,
+    recall,
   };
 }

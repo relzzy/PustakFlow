@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DAY_MS, createReviewCard, type ReviewCard } from '@/lib/recall';
 import type { ConceptMastery, Entry } from '@/lib/repository';
 import {
   cleanExcerpt,
@@ -10,6 +11,9 @@ import {
   deriveWeakConcepts,
   MAX_VISIBLE_BLOCKS,
   MAX_VISIBLE_WEAK_CONCEPTS,
+  projectReviewPlan,
+  resolveClockMs,
+  summarizeHonestRecall,
 } from '@/lib/today';
 import {
   buildLargeLibrary,
@@ -244,4 +248,204 @@ test('deriveTodayView scales cleanly for large mixed-language libraries', () => 
   assert.equal(view.currentReading?.statusLabel, 'Recently added');
   assert.equal(view.plan.visibleBlocks.length, MAX_VISIBLE_BLOCKS);
   assert.equal(view.weakConcepts.items.length, MAX_VISIBLE_WEAK_CONCEPTS);
+});
+
+const CLOCK_BASE = Date.UTC(2026, 11, 26, 9, 0, 0);
+const CLOCK_DUE = CLOCK_BASE + DAY_MS;
+
+function makeTestCard(
+  overrides: Partial<{
+    questionId: string;
+    prompt: string;
+    answer: string;
+    documentId: string;
+    page: number;
+    revision: string;
+  }> = {},
+  createdAt = CLOCK_BASE,
+): ReviewCard {
+  return createReviewCard(
+    {
+      questionId: overrides.questionId ?? 'q1',
+      prompt: overrides.prompt ?? 'What drives spontaneous heat flow?',
+      answer: overrides.answer ?? 'Temperature difference from hotter to colder body.',
+      evidence: {
+        blockId: 'b1',
+        quote: 'Heat flows spontaneously from a hotter body to a colder body.',
+        start: 0,
+        end: 64,
+      },
+      documentId: overrides.documentId ?? pdfWithProgress.id,
+      page: overrides.page ?? 12,
+      revision: overrides.revision ?? 'rev-1',
+    },
+    createdAt,
+  );
+}
+
+test('resolveClockMs supports epoch ms and ISO strings deterministically', () => {
+  assert.equal(resolveClockMs(CLOCK_DUE), CLOCK_DUE);
+  assert.equal(resolveClockMs(new Date(CLOCK_DUE).toISOString()), CLOCK_DUE);
+});
+
+test('projectReviewPlan handles empty data and zero recall evidence without fake percentages', () => {
+  const result = projectReviewPlan({
+    entries: [],
+    mastery: [],
+    cards: [],
+    blocks: [],
+    now: CLOCK_DUE,
+  });
+
+  assert.equal(result.totalUniqueCount, 0);
+  assert.equal(result.overflowCount, 0);
+  assert.equal(result.staleCardCount, 0);
+  assert.equal(result.recall.delayedAccuracy, null);
+  assert.equal(result.recall.hasDelayedEvidence, false);
+  assert.equal(result.recall.delayedLabel, 'No delayed recall attempts yet');
+  assert.equal(result.recall.delayedLabel.includes('%'), false);
+  assert.equal(result.recall.firstDelayedLabel, 'No reviewed cards yet');
+});
+
+test('projectReviewPlan filters stale cards, removed-doc mastery, and removed-doc blocks', () => {
+  const validCard = makeTestCard({ questionId: 'q-valid', documentId: pdfWithProgress.id, page: 12, revision: 'rev-1' });
+  const removedDocCard = makeTestCard({ questionId: 'q-removed', documentId: 'doc-removed-999' });
+  const outdatedRevCard = makeTestCard({ questionId: 'q-old-rev', documentId: pdfWithProgress.id, page: 12, revision: 'rev-old' });
+  const invalidCard = { id: '', prompt: '', answer: '', documentId: pdfWithProgress.id, page: -1, dueAt: NaN } as unknown as ReviewCard;
+
+  const result = projectReviewPlan({
+    entries: [pdfWithProgress, notesEntry],
+    mastery: validMastery,
+    cards: [validCard, removedDocCard, outdatedRevCard, invalidCard],
+    blocks: orderedBlocks,
+    activeRevisions: { [`${pdfWithProgress.id}:12`]: 'rev-1' },
+    now: CLOCK_DUE,
+  });
+
+  assert.equal(result.dueCards.length, 1);
+  assert.equal(result.dueCards[0].id, validCard.id);
+  assert.equal(result.staleCardCount, 3);
+  assert.deepEqual(
+    result.staleCards.map((item) => item.reason).sort(),
+    ['invalid-card', 'removed-document', 'revision-mismatch'],
+  );
+  // validMastery has 2 records whose docId is not in [pdfWithProgress, notesEntry]: doc-pdf-2 and doc-removed-999
+  assert.equal(result.excludedStaleMasteryCount, 2);
+  // orderedBlocks has b-kannada (doc-pdf-2 not in entries) and b-deleted-doc (doc-removed-999)
+  assert.equal(result.excludedStaleBlockCount, 2);
+});
+
+test('projectReviewPlan orders exam-tomorrow items first, then due recall, weak concepts, and remaining blocks', () => {
+  const normalDue = makeTestCard({ questionId: 'q-normal', documentId: pdfWithProgress.id, prompt: 'Normal card' }, CLOCK_BASE - DAY_MS);
+  const examDue = makeTestCard({ questionId: 'q-exam', documentId: notesEntry.id, prompt: 'Exam card' }, CLOCK_BASE);
+
+  const result = projectReviewPlan({
+    entries: [pdfWithProgress, notesEntry],
+    mastery: validMastery,
+    cards: [normalDue, examDue],
+    blocks: [
+      {
+        id: 'blk-normal',
+        dayIndex: 0,
+        date: '2026-12-26',
+        label: 'Read chapter 3',
+        docId: pdfWithProgress.id,
+        kind: 'reading',
+        minutes: 30,
+        detail: 'Normal reading',
+        priority: 'normal',
+      },
+      {
+        id: 'blk-exam',
+        dayIndex: 0,
+        date: '2026-12-26',
+        label: 'Rapid recap notes',
+        docId: notesEntry.id,
+        kind: 'recall',
+        minutes: 20,
+        detail: 'Exam tomorrow recap',
+        priority: 'high',
+      },
+      {
+        id: 'blk-break',
+        dayIndex: 0,
+        date: '2026-12-26',
+        label: 'Short break',
+        kind: 'break',
+        minutes: 10,
+        detail: 'Stretch',
+        priority: 'normal',
+      },
+    ],
+    now: CLOCK_DUE,
+    examTomorrowDocIds: [notesEntry.id],
+  });
+
+  const order = result.scheduledItems.map((item) => `${item.priority}:${item.kind}:${item.title}`);
+  assert.equal(order[0], 'exam-tomorrow:due-card:Exam card');
+  assert.equal(order[1], 'exam-tomorrow:weak-concept:Revise: ऊष्मा संतुलन');
+  assert.equal(order[2], 'exam-tomorrow:study-block:Rapid recap notes');
+  assert.equal(order[3], 'due-recall:due-card:Normal card');
+  assert.equal(order[4], 'weak-concept:weak-concept:Revise: Entropy production');
+  assert.equal(order[5], 'scheduled-block:study-block:Read chapter 3');
+  assert.equal(order[6], 'scheduled-block:study-block:Short break');
+});
+
+test('projectReviewPlan deduplicates duplicate cards/weak topics and enforces dailyCapacity with overflowCount', () => {
+  const card1 = makeTestCard({ questionId: 'q-dup', documentId: pdfWithProgress.id, revision: 'rev-1', prompt: 'Unique question 1' });
+  const card1Dup = makeTestCard({ questionId: 'q-dup', documentId: pdfWithProgress.id, revision: 'rev-2', prompt: 'Unique question 1' });
+  const card2 = makeTestCard({ questionId: 'q-2', documentId: pdfWithProgress.id, prompt: 'Unique question 2' });
+  const cardsSnapshot = [card1, card1Dup, card2];
+
+  const dupBlock = {
+    id: 'b-dup-weak',
+    dayIndex: 0,
+    date: '2026-12-26',
+    label: 'Revise: Entropy production',
+    docId: pdfWithProgress.id,
+    kind: 'review' as const,
+    minutes: 25,
+    detail: 'Duplicates weak concept',
+    priority: 'high' as const,
+  };
+
+  const result = projectReviewPlan({
+    entries: [pdfWithProgress],
+    mastery: validMastery.filter((m) => m.docId === pdfWithProgress.id),
+    cards: cardsSnapshot,
+    blocks: [dupBlock],
+    now: CLOCK_DUE,
+    dailyCapacity: 2,
+  });
+
+  // 2 unique cards + 1 weak concept = 3 unique total (card1Dup & dupBlock collapsed)
+  assert.equal(result.deduplicatedCount, 2);
+  assert.equal(result.totalUniqueCount, 3);
+  assert.equal(result.dailyCapacity, 2);
+  assert.equal(result.scheduledItems.length, 2);
+  assert.equal(result.overflowCount, 1);
+  assert.equal(result.overflowItems.length, 1);
+  assert.equal(result.overflowItems[0].kind, 'weak-concept');
+  assert.equal(cardsSnapshot.length, 3);
+});
+
+test('summarizeHonestRecall computes accurate counts and separates immediate retries', () => {
+  const summary = summarizeHonestRecall({
+    totalCards: 4,
+    dueCards: 1,
+    newCards: 1,
+    reviewedCards: 3,
+    lapsedCards: 1,
+    delayedAttempts: 4,
+    delayedCorrect: 3,
+    firstDelayedCorrect: 2,
+    immediateRetries: 2,
+    immediateCorrect: 2,
+  });
+
+  assert.equal(summary.hasDelayedEvidence, true);
+  assert.equal(summary.delayedAccuracy, 0.75);
+  assert.equal(summary.delayedLabel, '3 / 4 delayed recall answers correct');
+  assert.equal(summary.firstDelayedLabel, '2 / 3 cards right on first delayed try');
+  assert.equal(summary.immediateRetryLabel, '2 / 2 immediate retries (separate from delayed recall)');
 });

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import Module from 'node:module';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { Fragment, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { DAY_MS, createReviewCard, recallStats } from '@/lib/recall';
 import type { TodayProps } from '@/components/today';
 import {
   longHindiTitle,
@@ -33,10 +37,39 @@ const originalLoad = moduleLoader._load;
 
 let TodayView: (props: TodayProps) => ReactElement;
 
+let hookStates: unknown[] = [];
+let hookCursor = 0;
+
+function resetHooks() {
+  hookStates = [];
+  hookCursor = 0;
+}
+
 before(async () => {
+  const reactMod = await import('react');
+  const stubReact = new Proxy(reactMod, {
+    get(target, prop, receiver) {
+      if (prop === 'useState') {
+        return <S,>(initial: S | (() => S)) => {
+          const idx = hookCursor++;
+          if (!(idx in hookStates)) {
+            hookStates[idx] = typeof initial === 'function' ? (initial as () => S)() : initial;
+          }
+          const setter = (next: S | ((prev: S) => S)) => {
+            hookStates[idx] =
+              typeof next === 'function' ? (next as (prev: S) => S)(hookStates[idx] as S) : next;
+          };
+          return [hookStates[idx] as S, setter];
+        };
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+
   moduleLoader._load = function stubbedLoad(request, parent, isMain) {
     if (request.endsWith('.module.css')) return cssModuleStub;
     if (request === 'lucide-react') return iconStub;
+    if (request === 'react') return stubReact;
     return originalLoad.call(this, request, parent, isMain);
   };
   const mod = await import('@/components/today');
@@ -257,4 +290,199 @@ test('TodayView wires onImport, onResume, onPlan, and onTutorial callbacks accur
   assert.equal(importCalls, 2);
   assert.equal(planCalls, 2);
   assert.equal(tutorialCalls, 2);
+});
+
+test('TodayView renders inline ReviewSession, honest recall stats, stale card removal, and capacity overflow when optional props are supplied', () => {
+  const BASE = Date.UTC(2026, 11, 26, 9, 0, 0);
+  const NOW = BASE + DAY_MS;
+
+  const validCard = createReviewCard(
+    {
+      questionId: 'q1',
+      prompt: 'State the direction of spontaneous heat transfer.',
+      answer: 'From hotter body to colder body.',
+      evidence: {
+        blockId: 'p12-b0',
+        quote: 'Heat flows spontaneously from a hotter body to a colder body.',
+        start: 0,
+        end: 64,
+      },
+      documentId: pdfWithProgress.id,
+      page: 12,
+      revision: 'rev-1',
+    },
+    BASE,
+  );
+  const staleCard = createReviewCard(
+    {
+      questionId: 'q-stale',
+      prompt: 'Deleted doc question',
+      answer: 'Deleted doc answer',
+      evidence: { blockId: 'b0', quote: 'Old quote', start: 0, end: 9 },
+      documentId: 'doc-removed-999',
+      page: 1,
+      revision: 'rev-1',
+    },
+    BASE,
+  );
+
+  const dismissed: string[] = [];
+  resetHooks();
+  const html = renderNode(
+    TodayView(
+      baseProps({
+        entries: [pdfWithProgress, notesEntry],
+        mastery: validMastery,
+        blocks: orderedBlocks,
+        lastOpenedId: pdfWithProgress.id,
+        reviewCards: [validCard, staleCard],
+        recallStats: recallStats([validCard], NOW),
+        dailyCapacity: 1,
+        now: NOW,
+        examTomorrowDocIds: [pdfWithProgress.id],
+        scopeKey: 'user-1',
+        onRecordReview: () => {},
+        onOpenReviewSource: () => {},
+        onDismissStaleCard: (id) => dismissed.push(id),
+      }),
+    ),
+  );
+
+  assert.match(html, /Recall review/);
+  assert.match(html, /No delayed recall attempts yet/);
+  assert.equal(html.includes('0% delayed'), false);
+  assert.match(html, /1 stale review card was excluded/);
+  assert.match(html, /Exam tomorrow/);
+  assert.match(html, /4 additional unique items queued beyond today/);
+  assert.match(html, /State the direction of spontaneous heat transfer\./);
+  assert.equal(html.includes('Deleted doc question'), false);
+
+  resetHooks();
+  const buttons = collectButtons(
+    TodayView(
+      baseProps({
+        entries: [pdfWithProgress, notesEntry],
+        mastery: validMastery,
+        blocks: orderedBlocks,
+        reviewCards: [validCard, staleCard],
+        dailyCapacity: 1,
+        now: NOW,
+        onDismissStaleCard: (id) => dismissed.push(id),
+      }),
+    ),
+  );
+  const staleBtn = buttons.find((b) => String(b.props['aria-label'] ?? '').includes('Remove stale card'));
+  assert.ok(staleBtn);
+  (staleBtn.props.onClick as () => void)();
+  assert.deepEqual(dismissed, [staleCard.id]);
+});
+
+test('TodayView and lib/today stay free of network, AI, Supabase, and storage calls', () => {
+  const files = [
+    path.resolve(process.cwd(), 'components/today/today-view.tsx'),
+    path.resolve(process.cwd(), 'lib/today/index.ts'),
+  ];
+  for (const file of files) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.equal(/\bfetch\s*\(/.test(content), false, file);
+    assert.equal(/supabase/i.test(content), false, file);
+    assert.equal(/localStorage|sessionStorage|indexedDB/i.test(content), false, file);
+    assert.equal(/\/api\//.test(content), false, file);
+  }
+});
+
+test('TodayView renders cleanly via real React renderToStaticMarkup SSR with and without review props', () => {
+  const cwd = path.resolve(process.cwd());
+  const script = String.raw`
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const STUB_URL = 'virtual:pustakflow-css-module';
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.endsWith('.module.css')) {
+      return { url: STUB_URL, format: 'module', shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === STUB_URL) {
+      return {
+        format: 'module',
+        source: 'export default new Proxy({}, { get: (_, prop) => String(prop) });',
+        shortCircuit: true,
+      };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { TodayView } = await import('./components/today/index.ts');
+const { DAY_MS, createReviewCard, recallStats } = await import('./lib/recall/index.ts');
+const BASE = Date.UTC(2026, 11, 26, 9, 0, 0);
+const NOW = BASE + DAY_MS;
+const entry = {
+  id: 'doc-1',
+  hash: 'h1',
+  title: 'Thermodynamics Primer',
+  kind: 'PDF',
+  created: BASE,
+  count: 40,
+  position: { page: 12, offset: 0.4 },
+};
+const card = createReviewCard({
+  questionId: 'q1',
+  prompt: 'Heat flows from ___ to ___.',
+  answer: 'hot to cold',
+  evidence: { blockId: 'b1', quote: 'Heat flows from hot to cold.', start: 0, end: 28 },
+  documentId: 'doc-1',
+  page: 12,
+  revision: 'rev-1',
+}, BASE);
+
+const legacyHtml = renderToStaticMarkup(React.createElement(TodayView, {
+  ready: true,
+  guest: false,
+  unavailable: false,
+  entries: [entry],
+  mastery: [],
+  blocks: [],
+  lastOpenedId: 'doc-1',
+  onImport: () => {},
+  onResume: () => {},
+  onPlan: () => {},
+  onTutorial: () => {},
+}));
+assert.equal(/Recall review/i.test(legacyHtml), false);
+assert.equal(/due card/i.test(legacyHtml), false);
+
+const extendedHtml = renderToStaticMarkup(React.createElement(TodayView, {
+  ready: true,
+  guest: false,
+  unavailable: false,
+  entries: [entry],
+  mastery: [],
+  blocks: [],
+  lastOpenedId: 'doc-1',
+  reviewCards: [card],
+  recallStats: recallStats([card], NOW),
+  now: NOW,
+  onImport: () => {},
+  onResume: () => {},
+  onPlan: () => {},
+  onTutorial: () => {},
+}));
+assert.match(extendedHtml, /Recall review/);
+assert.match(extendedHtml, /No delayed recall attempts yet/);
+assert.match(extendedHtml, /Heat flows from ___ to ___\./);
+assert.equal(extendedHtml.includes('hot to cold'), false);
+console.log('TODAY_SSR_OK');
+`;
+  const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+    cwd,
+    encoding: 'utf8',
+  });
+  assert.match(output, /TODAY_SSR_OK/);
 });

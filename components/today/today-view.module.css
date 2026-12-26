@@ -240,6 +240,42 @@
   margin: 0;
 }
 
+.recallSection {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.staleCardNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--clay) 10%, var(--sheet));
+  border: 1px solid color-mix(in srgb, var(--clay) 35%, var(--line));
+  color: var(--clay);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.staleCardCopy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.staleCardCopy svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.staleCardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
