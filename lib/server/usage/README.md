@@ -5,7 +5,7 @@
 | Variable | Purpose | Default |
 |---|---|---|
 | `SARVAM_API_KEY` | Server-only Sarvam API subscription key | *(required for paid routes)* |
-| `SARVAM_MODEL` | Chat completions model ID | `deepseekv4.1-flash-1214` |
+| `SARVAM_MODEL` | Chat completions model ID | `sarvam-105b` |
 | `PUSTAKFLOW_REQUEST_LIMIT` | Max upload payload in bytes (hard cap 4 MiB) | `4194304` |
 | `PUSTAKFLOW_ALLOW_HOSTED` | Set to `1` to allow hosted paid routes in production | *(unset = disabled)* |
 | `PUSTAKFLOW_ALLOWED_ORIGIN` | Comma-separated exact `https://` origins | *(required when hosted)* |
