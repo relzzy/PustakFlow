@@ -6,6 +6,11 @@ import { useSession } from '@/lib/session';
 import { listMastery, type ConceptMastery } from '@/lib/repository';
 import { getScopeSignal, studyPlanKeyForScope, subscribeScopeSignal } from '@/lib/auth/scope';
 import {
+  buildSharedDueProjection,
+  openScopedReviewStore,
+} from '@/lib/integration/review-store';
+import type { ReviewCard } from '@/lib/recall';
+import {
   addDaysIso,
   buildStudyPlan,
   formatIsoDay,
@@ -122,23 +127,37 @@ export function StudyPlanClient() {
     scope,
     records: [],
   });
+  const [reviewState, setReviewState] = useState<{
+    scope: string;
+    cards: ReviewCard[];
+    now: number;
+  }>({
+    scope,
+    cards: [],
+    now: 0,
+  });
   const mastery = useMemo(
     () => (masteryState.scope === scope ? masteryState.records : []),
     [masteryState, scope],
+  );
+  const reviewCards = useMemo(
+    () => (reviewState.scope === scope ? reviewState.cards : []),
+    [reviewState, scope],
   );
 
   useEffect(() => {
     let live = true;
     const active = scope;
-    listMastery(undefined, active)
-      .then((records) => {
-        if (live && getScopeSignal() === active) {
-          setMasteryState({ scope: active, records });
-        }
-      })
-      .catch(() => {
-        /* Mastery store is optional until quizzes are taken. */
-      });
+    const store = openScopedReviewStore(active);
+    Promise.all([
+      listMastery(undefined, active).catch(() => []),
+      store.listAll().catch(() => []),
+    ]).then(([records, cards]) => {
+      if (live && getScopeSignal() === active) {
+        setMasteryState({ scope: active, records });
+        setReviewState({ scope: active, cards, now: Date.now() });
+      }
+    });
     return () => {
       live = false;
     };
@@ -193,6 +212,18 @@ export function StudyPlanClient() {
       }),
     [selectedDocs, weakTopics, prefs.examDate, prefs.hoursPerDay, prefs.examTomorrow],
   );
+
+  const sharedDueCount = useMemo(() => {
+    if (reviewState.scope !== scope || reviewState.now === 0) return 0;
+    const projected = buildSharedDueProjection({
+      entries,
+      mastery,
+      blocks: plan.days[0]?.blocks ?? [],
+      cards: reviewCards,
+      now: reviewState.now,
+    });
+    return projected.dueCards.length;
+  }, [entries, mastery, plan.days, reviewCards, reviewState, scope]);
 
   const completedSet = useMemo(() => new Set(prefs.completedIds), [prefs.completedIds]);
 
@@ -336,6 +367,11 @@ export function StudyPlanClient() {
             <span>
               {weakTopics.length} weak {weakTopics.length === 1 ? 'concept' : 'concepts'} prioritized
             </span>
+          )}
+          {sharedDueCount > 0 && (
+            <Link href="/today">
+              {sharedDueCount} {sharedDueCount === 1 ? 'card' : 'cards'} due for recall
+            </Link>
           )}
         </div>
       </Paper>
