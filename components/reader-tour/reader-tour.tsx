@@ -1,0 +1,158 @@
+'use client';
+import { getTourCopy } from '@/lib/reader-tour/copy';
+import {
+  TOUR_STEPS,
+  normalizeCheckpoint,
+  stepIndex,
+  type TourCheckpoint,
+  type TourEvent,
+  type TourLanguage,
+  type TourStepId,
+} from '@/lib/reader-tour/steps';
+import styles from './reader-tour.module.css';
+
+export type ReaderTourProps = {
+  checkpoint: TourCheckpoint;
+  language: TourLanguage;
+  onEvent: (event: TourEvent) => void;
+  inline?: boolean;
+  /** Optional host signal when the target control is currently offscreen or absent. */
+  targetAvailable?: boolean;
+};
+
+/**
+ * Controlled, non-blocking tutorial card in English, Kannada, and Hindi.
+ * Never intercepts pointer events on targets, never runs timers, never writes storage.
+ */
+export function ReaderTour({
+  checkpoint,
+  language,
+  onEvent,
+  inline = false,
+  targetAvailable = true,
+}: ReaderTourProps) {
+  const current = normalizeCheckpoint(checkpoint);
+  const copy = getTourCopy(language);
+  const stepId = current.step as TourStepId;
+  const stepCopy = copy.steps[stepId] ?? copy.steps.import;
+  const containerClass = inline ? `${styles.tour} ${styles.inline}` : styles.tour;
+
+  if (current.status === 'skipped') {
+    return (
+      <section
+        className={containerClass}
+        role="region"
+        aria-label={copy.regionLabel}
+        data-tour-status="skipped"
+        data-tour-step={current.step}
+      >
+        <h3 className={styles.title} dir="auto">
+          {copy.skippedTitle}
+        </h3>
+        <p className={styles.body} dir="auto">
+          {copy.skippedBody}
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={`${styles.actionBtn} ${styles.primaryBtn}`}
+            onClick={() => onEvent('replay')}
+          >
+            {copy.actions.replay}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (current.status === 'complete' || stepId === 'complete') {
+    return (
+      <section
+        className={containerClass}
+        role="region"
+        aria-label={copy.regionLabel}
+        data-tour-status="complete"
+        data-tour-step="complete"
+      >
+        <h3 className={styles.title} dir="auto">
+          {copy.steps.complete.title}
+        </h3>
+        <p className={styles.body} dir="auto">
+          {copy.steps.complete.body}
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={() => onEvent('replay')}
+          >
+            {copy.actions.replay}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const position = stepIndex(stepId);
+  const canGoBack = position > 1;
+  const supportsLocalFinish = stepId !== 'import';
+
+  return (
+    <section
+      className={containerClass}
+      role="region"
+      aria-label={copy.regionLabel}
+      aria-live="polite"
+      data-tour-status="active"
+      data-tour-step={stepId}
+      data-tour-target={targetAvailable ? 'present' : 'absent'}
+    >
+      <div className={styles.header}>
+        <p className={styles.meta} dir="auto">
+          {copy.progressLabel(position, TOUR_STEPS.length)}
+        </p>
+      </div>
+
+      <h3 className={styles.title} dir="auto">
+        {stepCopy.title}
+      </h3>
+      <p className={styles.body} dir="auto">
+        {targetAvailable ? stepCopy.body : stepCopy.fallback}
+      </p>
+
+      {stepCopy.localFinishHint && (
+        <p className={styles.hint} dir="auto">
+          {stepCopy.localFinishHint}
+        </p>
+      )}
+
+      <div className={styles.actions}>
+        {canGoBack && (
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={() => onEvent('back')}
+          >
+            {copy.actions.back}
+          </button>
+        )}
+        {supportsLocalFinish && (
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={() => onEvent('bookmarked')}
+          >
+            {copy.actions.localBookmark}
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${styles.actionBtn} ${styles.quietBtn}`}
+          onClick={() => onEvent('skip')}
+        >
+          {copy.actions.skip}
+        </button>
+      </div>
+    </section>
+  );
+}
