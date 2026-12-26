@@ -1,8 +1,20 @@
 'use client';
 
+import {
+  ReviewSession,
+  type ReviewFeedback,
+  type ReviewResultIntent,
+} from '@/components/review-session';
+import type { RecallStats, ReviewCard } from '@/lib/recall';
 import type { ConceptMastery, Entry } from '@/lib/repository';
 import type { StudyBlock } from '@/lib/study-plan';
-import { deriveTodayView } from '@/lib/today';
+import {
+  deriveTodayView,
+  projectReviewPlan,
+  summarizeHonestRecall,
+  type ProjectedPlanItem,
+  type ReviewPlanProjection,
+} from '@/lib/today';
 import {
   AlertTriangle,
   ArrowRight,
@@ -15,6 +27,7 @@ import {
   Plus,
   Sparkles,
   Target,
+  Trash2,
   Upload,
   UserCheck,
   UserRound,
@@ -33,6 +46,18 @@ export type TodayProps = {
   onResume: (docId: string) => void;
   onPlan: () => void;
   onTutorial: () => void;
+  reviewCards?: ReviewCard[];
+  recallStats?: RecallStats;
+  reviewProjection?: ReviewPlanProjection;
+  dailyCapacity?: number;
+  now?: number | string;
+  examTomorrowDocIds?: string[];
+  activeRevisions?: Record<string, string>;
+  scopeKey?: string;
+  lastReviewFeedback?: ReviewFeedback | null;
+  onRecordReview?: (intent: ReviewResultIntent) => void;
+  onOpenReviewSource?: (card: ReviewCard) => void;
+  onDismissStaleCard?: (cardId: string) => void;
 };
 
 function EntryKindIcon({ kind }: { kind: Entry['kind'] }) {
@@ -45,6 +70,21 @@ function BlockKindIcon({ kind }: { kind: StudyBlock['kind'] }) {
   if (kind === 'break') return <Coffee size={15} aria-hidden="true" />;
   if (kind === 'recall') return <Sparkles size={15} aria-hidden="true" />;
   return <BookOpen size={15} aria-hidden="true" />;
+}
+
+function ProjectedItemIcon({ item }: { item: ProjectedPlanItem }) {
+  if (item.kind === 'due-card') return <Sparkles size={15} aria-hidden="true" />;
+  if (item.kind === 'weak-concept') return <Target size={15} aria-hidden="true" />;
+  if (item.isBreak) return <Coffee size={15} aria-hidden="true" />;
+  if (item.block?.kind === 'recall') return <Sparkles size={15} aria-hidden="true" />;
+  return <BookOpen size={15} aria-hidden="true" />;
+}
+
+function priorityChipLabel(priority: ProjectedPlanItem['priority']): string | null {
+  if (priority === 'exam-tomorrow') return 'Exam tomorrow';
+  if (priority === 'due-recall') return 'Due recall';
+  if (priority === 'weak-concept') return 'Weak concept';
+  return null;
 }
 
 function BookmarkGlyph() {
@@ -62,6 +102,8 @@ function BookmarkGlyph() {
   );
 }
 
+const noopRecordReview = () => {};
+
 export function TodayView({
   ready,
   guest,
@@ -74,6 +116,18 @@ export function TodayView({
   onResume,
   onPlan,
   onTutorial,
+  reviewCards,
+  recallStats,
+  reviewProjection,
+  dailyCapacity,
+  now,
+  examTomorrowDocIds,
+  activeRevisions,
+  scopeKey,
+  lastReviewFeedback,
+  onRecordReview,
+  onOpenReviewSource,
+  onDismissStaleCard,
 }: TodayProps) {
   if (!ready) {
     return (
@@ -110,6 +164,34 @@ export function TodayView({
 
   const view = deriveTodayView({ entries, mastery, blocks, lastOpenedId });
   const { currentReading, plan, weakConcepts } = view;
+
+  const hasReviewProps =
+    reviewCards !== undefined ||
+    recallStats !== undefined ||
+    reviewProjection !== undefined ||
+    onRecordReview !== undefined;
+
+  const projection = hasReviewProps
+    ? (reviewProjection ??
+      projectReviewPlan({
+        entries,
+        mastery,
+        cards: reviewCards ?? [],
+        blocks,
+        activeRevisions,
+        now,
+        dailyCapacity,
+        examTomorrowDocIds,
+      }))
+    : null;
+
+  const honestRecall = projection
+    ? summarizeHonestRecall(recallStats ?? projection.recall.stats)
+    : null;
+
+  const documentTitles = hasReviewProps
+    ? Object.fromEntries(entries.map((entry) => [entry.id, entry.title]))
+    : undefined;
 
   const sessionNote = guest
     ? 'Guest session · Stored only in this browser'
@@ -149,6 +231,11 @@ export function TodayView({
         {view.hasBooks && (
           <span className={styles.sessionBadge}>
             {view.documentCount} {view.documentCount === 1 ? 'document' : 'documents'} in library
+          </span>
+        )}
+        {honestRecall && (
+          <span className={styles.sessionBadge}>
+            {honestRecall.delayedLabel}
           </span>
         )}
       </div>
@@ -248,6 +335,56 @@ export function TodayView({
         </section>
       )}
 
+      {projection && honestRecall && (
+        <div className={styles.recallSection}>
+          {projection.staleCardCount > 0 && (
+            <div className={styles.staleCardNotice} role="alert">
+              <div className={styles.staleCardCopy}>
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>
+                  {projection.staleCardCount} stale review{' '}
+                  {projection.staleCardCount === 1 ? 'card was' : 'cards were'} excluded because
+                  the source document was removed or updated.
+                </span>
+              </div>
+              {onDismissStaleCard && (
+                <div className={styles.staleCardActions}>
+                  {projection.staleCards.slice(0, 3).map(({ card }, index) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={styles.outlineButton}
+                      aria-label={
+                        projection.staleCards.length === 1
+                          ? 'Remove stale card'
+                          : `Remove stale card ${index + 1}`
+                      }
+                      onClick={() => onDismissStaleCard(card.id)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Remove stale card
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <ReviewSession
+            cards={projection.dueCards}
+            stats={honestRecall.stats}
+            documentTitles={documentTitles}
+            activeRevisions={activeRevisions}
+            now={projection.now}
+            scopeKey={scopeKey}
+            lastFeedback={lastReviewFeedback}
+            onRecordResult={onRecordReview ?? noopRecordReview}
+            onOpenSource={onOpenReviewSource}
+            onDismissStale={onDismissStaleCard}
+          />
+        </div>
+      )}
+
       <div className={styles.grid}>
         <section className={styles.card} aria-labelledby="today-plan-heading">
           <div className={styles.cardHeader}>
@@ -257,23 +394,113 @@ export function TodayView({
                 Study plan
               </h2>
               <p className={styles.cardMeta}>
-                {plan.totalCount === 0
-                  ? 'No study blocks scheduled yet.'
-                  : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
-                      plan.breakBlockCount > 0
-                        ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
-                        : ''
-                    }`}
+                {projection
+                  ? projection.totalUniqueCount === 0
+                    ? 'No study items scheduled yet.'
+                    : `${projection.scheduledItems.length} of ${projection.totalUniqueCount} unique ${
+                        projection.totalUniqueCount === 1 ? 'item' : 'items'
+                      } scheduled today.`
+                  : plan.totalCount === 0
+                    ? 'No study blocks scheduled yet.'
+                    : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
+                        plan.breakBlockCount > 0
+                          ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
+                          : ''
+                      }`}
               </p>
             </div>
-            {plan.totalCount > 0 && (
+            {(projection ? projection.totalUniqueCount > 0 : plan.totalCount > 0) && (
               <button type="button" className={styles.quietButton} onClick={onPlan}>
                 View full plan
               </button>
             )}
           </div>
 
-          {plan.totalCount === 0 ? (
+          {projection ? (
+            projection.scheduledItems.length === 0 ? (
+              <div className={styles.cardEmpty}>
+                <p>
+                  {view.hasBooks
+                    ? 'Build a schedule from your imported reading and quiz history.'
+                    : 'Once you add a document, build a schedule around your target exam date.'}
+                </p>
+                <button type="button" className={styles.outlineButton} onClick={onPlan}>
+                  <CalendarDays size={17} aria-hidden="true" />
+                  {view.hasBooks ? 'Build study plan' : 'Open study plan'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <ol className={styles.list}>
+                  {projection.scheduledItems.map((item) => {
+                    const chipLabel = priorityChipLabel(item.priority);
+                    return (
+                      <li
+                        key={item.id}
+                        className={`${styles.blockRow} ${item.isBreak ? styles.blockBreak : ''} ${
+                          item.priority === 'exam-tomorrow' || item.priority === 'due-recall'
+                            ? styles.blockPriority
+                            : ''
+                        }`}
+                      >
+                        <span className={styles.blockIcon}>
+                          <ProjectedItemIcon item={item} />
+                        </span>
+                        <div className={styles.blockBody}>
+                          <div className={styles.blockTop}>
+                            <span className={styles.blockLabel} dir="auto">
+                              {item.title}
+                            </span>
+                            {item.minutes !== null && (
+                              <span className={styles.chip}>{item.minutes} min</span>
+                            )}
+                            {chipLabel && (
+                              <span
+                                className={`${styles.chip} ${
+                                  item.priority === 'exam-tomorrow'
+                                    ? styles.chipClay
+                                    : styles.chipPrimary
+                                }`}
+                              >
+                                {chipLabel}
+                              </span>
+                            )}
+                          </div>
+                          {item.detail && (
+                            <p className={styles.blockDetail} dir="auto">
+                              {item.detail}
+                            </p>
+                          )}
+                        </div>
+                        {!item.isBreak && item.hasValidDoc && item.docId && (
+                          <button
+                            type="button"
+                            className={`${styles.quietButton} ${styles.rowAction}`}
+                            aria-label={`Open ${item.title}`}
+                            onClick={() =>
+                              item.card && onOpenReviewSource
+                                ? onOpenReviewSource(item.card)
+                                : onResume(item.docId!)
+                            }
+                          >
+                            Open
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {projection.overflowCount > 0 && (
+                  <p className={styles.overflowNote}>
+                    {projection.overflowCount} additional unique{' '}
+                    {projection.overflowCount === 1 ? 'item' : 'items'} queued beyond today&apos;s
+                    capacity
+                    {projection.dailyCapacity !== null ? ` (${projection.dailyCapacity})` : ''}.
+                  </p>
+                )}
+              </>
+            )
+          ) : plan.totalCount === 0 ? (
             <div className={styles.cardEmpty}>
               <p>
                 {view.hasBooks
@@ -288,44 +515,48 @@ export function TodayView({
           ) : (
             <>
               <ol className={styles.list}>
-                {plan.visibleBlocks.map(({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => (
-                  <li
-                    key={block.id}
-                    className={`${styles.blockRow} ${isBreak ? styles.blockBreak : ''} ${
-                      isPriority ? styles.blockPriority : ''
-                    }`}
-                  >
-                    <span className={styles.blockIcon}>
-                      <BlockKindIcon kind={block.kind} />
-                    </span>
-                    <div className={styles.blockBody}>
-                      <div className={styles.blockTop}>
-                        <span className={styles.blockLabel} dir="auto">
-                          {block.label}
-                        </span>
-                        {displayMinutes !== null && (
-                          <span className={styles.chip}>{displayMinutes} min</span>
+                {plan.visibleBlocks.map(
+                  ({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => (
+                    <li
+                      key={block.id}
+                      className={`${styles.blockRow} ${isBreak ? styles.blockBreak : ''} ${
+                        isPriority ? styles.blockPriority : ''
+                      }`}
+                    >
+                      <span className={styles.blockIcon}>
+                        <BlockKindIcon kind={block.kind} />
+                      </span>
+                      <div className={styles.blockBody}>
+                        <div className={styles.blockTop}>
+                          <span className={styles.blockLabel} dir="auto">
+                            {block.label}
+                          </span>
+                          {displayMinutes !== null && (
+                            <span className={styles.chip}>{displayMinutes} min</span>
+                          )}
+                          {isPriority && (
+                            <span className={`${styles.chip} ${styles.chipClay}`}>Priority</span>
+                          )}
+                        </div>
+                        {block.detail && (
+                          <p className={styles.blockDetail} dir="auto">
+                            {block.detail}
+                          </p>
                         )}
-                        {isPriority && <span className={`${styles.chip} ${styles.chipClay}`}>Priority</span>}
                       </div>
-                      {block.detail && (
-                        <p className={styles.blockDetail} dir="auto">
-                          {block.detail}
-                        </p>
+                      {!isBreak && hasValidDoc && block.docId && (
+                        <button
+                          type="button"
+                          className={`${styles.quietButton} ${styles.rowAction}`}
+                          aria-label={`Open ${block.label}`}
+                          onClick={() => onResume(block.docId!)}
+                        >
+                          Open
+                        </button>
                       )}
-                    </div>
-                    {!isBreak && hasValidDoc && block.docId && (
-                      <button
-                        type="button"
-                        className={`${styles.quietButton} ${styles.rowAction}`}
-                        aria-label={`Open ${block.label}`}
-                        onClick={() => onResume(block.docId!)}
-                      >
-                        Open
-                      </button>
-                    )}
-                  </li>
-                ))}
+                    </li>
+                  ),
+                )}
               </ol>
               {plan.hiddenCount > 0 && (
                 <p className={styles.overflowNote}>
