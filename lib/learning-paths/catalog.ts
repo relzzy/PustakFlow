@@ -1,6 +1,6 @@
 import type { CatalogNode, CatalogOption, CatalogSource, Shortcut } from './types';
 
-export const CATALOG_VERSION = '2026.12.1';
+export const CATALOG_VERSION = '2026.12.2';
 export const CATALOG_REVIEWED = '2026-12-26';
 
 export const CATALOG_SOURCES: CatalogSource[] = [
@@ -51,11 +51,47 @@ function opt(
 }
 
 export const ROLE_OPTIONS: CatalogOption[] = [
-  opt('student', 'Student', ['school student', 'college student', 'learner']),
-  opt('working_professional', 'Working professional', ['professional', 'worker', 'job']),
-  opt('exam_aspirant', 'Exam aspirant', ['exam', 'competitive exam', 'aspirant']),
-  opt('educator', 'Educator', ['teacher', 'professor', 'tutor']),
-  opt('independent_reader', 'Independent reader', ['reader', 'self learner', 'independent learner']),
+  opt('student', 'Student', ['school student', 'college student', 'learner', 'ವಿದ್ಯಾರ್ಥಿ', 'छात्र']),
+  opt('working_professional', 'Working professional', [
+    'professional',
+    'worker',
+    'job',
+    'ಉದ್ಯೋಗಿ',
+    'कामकाजी पेशेवर',
+  ]),
+  opt('exam_aspirant', 'Exam aspirant', [
+    'exam',
+    'competitive exam',
+    'aspirant',
+    'ಪರೀಕ್ಷಾ ಆಕಾಂಕ್ಷಿ',
+    'परीक्षा अभ्यर्थी',
+  ]),
+  opt('educator', 'Educator', ['teacher', 'professor', 'tutor', 'ಶಿಕ್ಷಕ', 'शिक्षक']),
+  opt('independent_reader', 'Independent reader', [
+    'reader',
+    'self learner',
+    'independent learner',
+    'ಸ್ವತಂತ್ರ ಓದುಗ',
+    'स्वतंत्र पाठक',
+  ]),
+  opt('book_club', 'Reader / book club', [
+    'book club',
+    'reading group',
+    'club',
+    'ಪುಸ್ತಕ ಕ್ಲಬ್',
+    'पुस्तक क्लब',
+  ]),
+  opt('parent_guardian', 'Parent or guardian', [
+    'parent',
+    'guardian',
+    'family',
+    'ಪೋಷಕರು',
+    'अभिभावक',
+  ], {
+    gated: true,
+    familyGuided: true,
+    note: 'Self-description only. Guardian privileges and student rooms require separate approval.',
+  }),
 ];
 
 const STUDENT_SETTING_OPTIONS: CatalogOption[] = [
@@ -68,9 +104,12 @@ const STUDENT_SETTING_OPTIONS: CatalogOption[] = [
 ];
 
 const BOARD_OPTIONS: CatalogOption[] = [
-  opt('board_cbse', 'CBSE', ['central board of secondary education', 'central board', 'cbse'], {
-    note: 'Central Board of Secondary Education',
-  }),
+  opt(
+    'board_cbse',
+    'CBSE',
+    ['central board of secondary education', 'central board', 'cbse', 'सीबीएसई', 'ಸಿಬಿಎಸ್‌ಇ'],
+    { note: 'Central Board of Secondary Education' },
+  ),
   opt(
     'board_cisce',
     'CISCE (ICSE / ISC)',
@@ -81,25 +120,76 @@ const BOARD_OPTIONS: CatalogOption[] = [
       'council for the indian school certificate examinations',
       'icse class 10',
       'isc class 12',
+      'सीआईएससीई',
+      'ಸಿಐಎಸ್‌ಸಿಇ',
     ],
     { note: 'Council for the Indian School Certificate Examinations' },
   ),
-  opt('board_state', 'State or UT board', ['state board', 'state', 'ut', 'state or ut'], {
-    note: 'Board varies by state or union territory',
-  }),
+  opt(
+    'board_state',
+    'State or UT board',
+    ['state board', 'state', 'ut', 'state or ut', 'राज्य बोर्ड', 'ರಾಜ್ಯ ಮಂಡಳಿ'],
+    { note: 'Board varies by state or union territory' },
+  ),
   opt(
     'board_nios',
     'NIOS / open schooling',
-    ['nios', 'open school', 'open schooling', 'national institute of open schooling', 'obe'],
+    [
+      'nios',
+      'open school',
+      'open schooling',
+      'national institute of open schooling',
+      'obe',
+      'एनआईओएस',
+      'ನೈಓಎಸ್',
+    ],
     { note: 'National Institute of Open Schooling' },
   ),
   opt(
     'board_international',
     'International',
-    ['ib', 'international baccalaureate', 'cambridge', 'igcse', 'a level', 'as level', 'caie'],
+    [
+      'ib',
+      'international baccalaureate',
+      'cambridge',
+      'igcse',
+      'a level',
+      'as level',
+      'caie',
+      'अंतरराष्ट्रीय',
+      'ಅಂತಾರಾಷ್ಟ್ರೀಯ',
+    ],
     { note: 'IB and Cambridge programmes keep their own names and years' },
   ),
+  opt(
+    'board_specialist',
+    'Specialist or other recognised pathway',
+    ['specialist', 'sanskrit', 'vedic', 'madrasa', 'vocational', 'institution', 'संस्कृत', 'ಮದರಸಾ'],
+    { note: 'Sanskrit, Vedic, madrasa, vocational and institution-specific pathways' },
+  ),
   opt('board_other', "Other / I'm not sure", ['other', 'unsure', 'not sure', 'unknown']),
+];
+
+const SPECIALIST_OPTIONS: CatalogOption[] = [
+  opt(
+    'specialist_msrvssb',
+    'Maharshi Sandipani Rashtriya Veda Sanskrit Shiksha Board',
+    ['msrvssb', 'veda', 'vedic', 'sanskrit', 'संस्कृत', 'ವೇದ'],
+    { note: 'Specialist Sanskrit/Vedic pathway; verify current affiliation' },
+  ),
+  opt('specialist_bsb', 'Bhartiya Shiksha Board', ['bsb', 'bhartiya shiksha board'], {
+    note: 'Specialist pathway; verify current affiliation',
+  }),
+  opt('specialist_madrasa', 'Madrasa board or programme', ['madrasa', 'madrasah', 'मदरसा'], {
+    note: 'State madrasa boards vary; choose Other / Unsure if unsure',
+  }),
+  opt('specialist_vocational', 'Vocational or skill pathway', ['vocational', 'skill', 'iti'], {
+    note: 'Vocational and skill pathways vary by state',
+  }),
+  opt('specialist_institution', 'Institution-specific pathway', ['institution', 'school specific'], {
+    note: 'Use only when the institution publishes its own recognised pathway',
+  }),
+  opt('specialist_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const STATE_OPTIONS: CatalogOption[] = [
@@ -222,6 +312,50 @@ const STATE_OPTIONS: CatalogOption[] = [
   ]),
 ];
 
+const STATE_LOCAL_ALIASES: Record<string, string[]> = {
+  state_andhra_pradesh: ['ఆంధ్ర ప్రదేశ్', 'आंध्र प्रदेश', 'ಆಂಧ್ರ ಪ್ರದೇಶ'],
+  state_arunachal_pradesh: ['अरुणाचल प्रदेश', 'ಅರುಣಾಚಲ ಪ್ರದೇಶ'],
+  state_assam: ['অসম', 'असम', 'ಅಸ್ಸಾಂ'],
+  state_bihar: ['बिहार', 'ಬಿಹಾರ'],
+  state_chhattisgarh: ['छत्तीसगढ़', 'ಛತ್ತೀಸ್‌ಗಢ'],
+  state_goa: ['गोवा', 'ಗೋವಾ'],
+  state_gujarat: ['ગુજરાત', 'गुजरात', 'ಗುಜರಾತ್'],
+  state_haryana: ['हरियाणा', 'ಹರಿಯಾಣ'],
+  state_himachal_pradesh: ['हिमाचल प्रदेश', 'ಹಿಮಾಚಲ ಪ್ರದೇಶ'],
+  state_jharkhand: ['झारखंड', 'ಜಾರ್ಖಂಡ್'],
+  state_karnataka: ['ಕರ್ನಾಟಕ', 'कर्नाटक'],
+  state_kerala: ['കേരളം', 'केरल', 'ಕೇರಳ'],
+  state_madhya_pradesh: ['मध्य प्रदेश', 'ಮಧ್ಯ ಪ್ರದೇಶ'],
+  state_maharashtra: ['महाराष्ट्र', 'ಮಹಾರಾಷ್ಟ್ರ'],
+  state_manipur: ['মণিপুর', 'मणिपुर', 'ಮಣಿಪುರ'],
+  state_meghalaya: ['मेघालय', 'ಮೇಘಾಲಯ'],
+  state_mizoram: ['मिज़ोरम', 'ಮಿಜೋರಾಂ'],
+  state_nagaland: ['नागालैंड', 'ನಾಗಾಲ್ಯಾಂಡ್'],
+  state_odisha: ['ଓଡ଼ିଶା', 'ओडिशा', 'ಒಡಿಶಾ'],
+  state_punjab: ['ਪੰਜਾਬ', 'पंजाब', 'ಪಂಜಾಬ್'],
+  state_rajasthan: ['राजस्थान', 'ರಾಜಸ್ಥಾನ'],
+  state_sikkim: ['सिक्किम', 'ಸಿಕ್ಕಿಂ'],
+  state_tamil_nadu: ['தமிழ்நாடு', 'तमिलनाडु', 'ತಮಿಳುನಾಡು'],
+  state_telangana: ['తెలంగాణ', 'तेलंगाना', 'ತೆಲಂಗಾಣ'],
+  state_tripura: ['ত্রিপুরা', 'त्रिपुरा', 'ತ್ರಿಪುರ'],
+  state_uttar_pradesh: ['उत्तर प्रदेश', 'ಉತ್ತರ ಪ್ರದೇಶ'],
+  state_uttarakhand: ['उत्तराखंड', 'ಉತ್ತರಾಖಂಡ'],
+  state_west_bengal: ['পশ্চিমবঙ্গ', 'पश्चिम बंगाल', 'ಪಶ್ಚಿಮ ಬಂಗಾಳ'],
+  state_andaman_nicobar: ['अंडमान और निकोबार', 'ಅಂಡಮಾನ್ ಮತ್ತು ನಿಕೋಬಾರ್'],
+  state_chandigarh: ['चंडीगढ़', 'ಚಂಡೀಗಢ'],
+  state_dnh_dd: ['दादरा और नगर हवेली', 'ದಾದ್ರಾ ಮತ್ತು ನಗರ ಹವೇಲಿ'],
+  state_delhi: ['दिल्ली', 'ದೆಹಲಿ'],
+  state_jammu_kashmir: ['जम्मू और कश्मीर', 'ಜಮ್ಮು ಮತ್ತು ಕಾಶ್ಮೀರ'],
+  state_ladakh: ['लद्दाख', 'ಲಡಾಖ್'],
+  state_lakshadweep: ['लक्षद्वीप', 'ಲಕ್ಷದ್ವೀಪ'],
+  state_puducherry: ['पुदुचेरी', 'ಪುದುಚೇರಿ'],
+};
+
+for (const option of STATE_OPTIONS) {
+  const extra = STATE_LOCAL_ALIASES[option.id];
+  if (extra) option.aliases = [...(option.aliases ?? []), ...extra];
+}
+
 function classAliases(grade: number): string[] {
   const aliases = [`class ${grade}`, `${grade}th`, `grade ${grade}`, `std ${grade}`];
   if (grade === 10) aliases.push('secondary', 'matric', 'sslc', 'ssc', 'hslc');
@@ -256,7 +390,20 @@ function classOptions(style: 'cbse' | 'cisce' | 'state' | 'generic', stateId?: s
     }
     if (style === 'cbse' && grade === 10) aliases.unshift('aisse');
     if (style === 'cbse' && grade === 12) aliases.unshift('aissce');
-    options.push(opt(`class_${grade}`, label, aliases));
+    options.push(
+      opt(
+        `class_${grade}`,
+        label,
+        aliases,
+        grade <= 8
+          ? {
+              familyGuided: true,
+              gated: true,
+              note: 'Family-guided path; younger learner access stays gated.',
+            }
+          : {},
+      ),
+    );
   }
   options.push(opt('class_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']));
   return options;
@@ -454,6 +601,70 @@ const A_LEVEL_SUBJECTS: CatalogOption[] = [
   subject('other', "Other / I'm not sure", 'general', ['other', 'unsure', 'not sure']),
 ];
 
+const SPECIALIST_SUBJECTS: CatalogOption[] = [
+  subject('veda', 'Veda', 'humanities', ['vedic studies', 'ವೇದ', 'वेद']),
+  subject('sanskrit_grammar', 'Sanskrit grammar', 'languages', ['vyakarana', 'ವ್ಯಾಕರಣ', 'व्याकरण']),
+  subject('sanskrit_literature', 'Sanskrit literature', 'languages', ['sahitya', 'ಸಾಹಿತ್ಯ', 'साहित्य']),
+  subject('philosophy', 'Philosophy', 'humanities', ['ದರ್ಶನ', 'दर्शन']),
+  subject('arabic', 'Arabic', 'languages', ['अरबी', 'ಅರಬಿಕ್']),
+  subject('urdu', 'Urdu', 'languages', ['اردو', 'उर्दू', 'ಉರ್ದು']),
+  subject('mathematics', 'Mathematics', 'science', ['maths', 'math', 'ಗಣಿತ', 'गणित']),
+  subject('science', 'Science', 'science', ['ವಿಜ್ಞಾನ', 'विज्ञान']),
+  subject('social_science', 'Social Science', 'humanities', ['social studies', 'sst', 'ಸಮಾಜ ವಿಜ್ಞಾನ', 'सामाजिक विज्ञान']),
+  subject('english', 'English', 'languages', ['ಇಂಗ್ಲಿಷ್', 'अंग्रेज़ी', 'अंग्रेजी']),
+  subject('hindi', 'Hindi', 'languages', ['हिंदी', 'ಹಿಂದಿ']),
+  subject('other', "Other / I'm not sure", 'general', ['other', 'unsure', 'not sure']),
+];
+
+const SUBJECT_LOCAL_ALIASES: Record<string, string[]> = {
+  subject_mathematics: ['ಗಣಿತ', 'गणित'],
+  subject_science: ['ವಿಜ್ಞಾನ', 'विज्ञान'],
+  subject_social_science: ['ಸಮಾಜ ವಿಜ್ಞಾನ', 'सामाजिक विज्ञान'],
+  subject_english: ['ಇಂಗ್ಲಿಷ್', 'अंग्रेज़ी', 'अंग्रेजी'],
+  subject_hindi: ['हिंदी', 'ಹಿಂದಿ'],
+  subject_kannada: ['ಕನ್ನಡ', 'कन्नड़'],
+  subject_sanskrit: ['ಸಂಸ್ಕೃತ', 'संस्कृत'],
+  subject_physics: ['ಭೌತಶಾಸ್ತ್ರ', 'भौतिकी', 'भौतिक विज्ञान'],
+  subject_chemistry: ['ರಸಾಯನಶಾಸ್ತ್ರ', 'रसायन विज्ञान'],
+  subject_biology: ['ಜೀವಶಾಸ್ತ್ರ', 'जीव विज्ञान'],
+  subject_computer_science: ['ಕಂಪ್ಯೂಟರ್ ಸೈನ್ಸ್', 'कंप्यूटर विज्ञान'],
+  subject_accountancy: ['ಲೆಕ್ಕಶಾಸ್ತ್ರ', 'लेखाशास्त्र'],
+  subject_business_studies: ['ವ್ಯಾಪಾರ ಅಧ್ಯಯನ', 'व्यवसाय अध्ययन'],
+  subject_economics: ['ಅರ್ಥಶಾಸ್ತ್ರ', 'अर्थशास्त्र'],
+  subject_history: ['ಇತಿಹಾಸ', 'इतिहास'],
+  subject_political_science: ['ರಾಜ್ಯಶಾಸ್ತ್ರ', 'राजनीति विज्ञान'],
+  subject_geography: ['ಭೂಗೋಳಶಾಸ್ತ್ರ', 'भूगोल'],
+  subject_psychology: ['ಮನೋವಿಜ್ಞಾನ', 'मनोविज्ञान'],
+  subject_sociology: ['ಸಮಾಜಶಾಸ್ತ್ರ', 'समाजशास्त्र'],
+  subject_environmental_studies: ['ಪರಿಸರ ಅಧ್ಯಯನ', 'पर्यावरण अध्ययन'],
+  subject_entrepreneurship: ['ಉದ್ಯಮಶೀಲತೆ', 'उद्यमिता'],
+  subject_informatics_practices: ['ಇನ್ಫರ್ಮ್ಯಾಟಿಕ್ಸ್', 'सूचना विज्ञान'],
+  subject_retail: ['ಚಿಲ್ಲರೆ ವ್ಯಾಪಾರ', 'खुदरा'],
+  subject_information_technology: ['ಮಾಹಿತಿ ತಂತ್ರಜ್ಞಾನ', 'सूचना प्रौद्योगिकी'],
+  subject_healthcare: ['ಆರೋಗ್ಯ ರಕ್ಷಣೆ', 'स्वास्थ्य सेवा'],
+  subject_agriculture: ['ಕೃಷಿ', 'कृषि'],
+  subject_tourism_hospitality: ['ಪ್ರವಾಸೋದ್ಯಮ', 'पर्यटन'],
+  subject_beauty_wellness: ['ಸೌಂದರ್ಯ', 'सौंदर्य'],
+};
+
+for (const list of [
+  JUNIOR_SUBJECTS,
+  SECONDARY_SUBJECTS,
+  SENIOR_SUBJECTS,
+  OBE_SUBJECTS,
+  VOCATIONAL_SUBJECTS,
+  PYP_SUBJECTS,
+  MYP_SUBJECTS,
+  DP_SUBJECTS,
+  IGCSE_SUBJECTS,
+  A_LEVEL_SUBJECTS,
+]) {
+  for (const option of list) {
+    const extra = SUBJECT_LOCAL_ALIASES[option.id];
+    if (extra) option.aliases = [...(option.aliases ?? []), ...extra];
+  }
+}
+
 function withKannada(options: CatalogOption[], stateId?: string): CatalogOption[] {
   if (stateId !== 'state_karnataka') return options;
   const next = [...options];
@@ -474,9 +685,9 @@ const COLLEGE_LEVEL_OPTIONS: CatalogOption[] = [
 ];
 
 const UG_DEGREE_OPTIONS: CatalogOption[] = [
-  opt('ug_ba', 'BA', ['b.a.', 'bachelor of arts']),
-  opt('ug_bcom', 'B.Com', ['b.com', 'bcom', 'bachelor of commerce']),
-  opt('ug_bsc', 'B.Sc', ['b.sc', 'bsc', 'bachelor of science']),
+  opt('ug_ba', 'BA', ['b.a.', 'bachelor of arts', 'ಸ್ನಾತಕ ಕಲೆ', 'कला स्नातक']),
+  opt('ug_bcom', 'B.Com', ['b.com', 'bcom', 'bachelor of commerce', 'ವಾಣಿಜ್ಯ ಸ್ನಾತಕ', 'वाणिज्य स्नातक']),
+  opt('ug_bsc', 'B.Sc', ['b.sc', 'bsc', 'bachelor of science', 'ವಿಜ್ಞಾನ ಸ್ನಾತಕ', 'विज्ञान स्नातक']),
   opt('ug_bca', 'BCA', ['bca', 'bachelor of computer applications']),
   opt('ug_be_btech', 'BE / B.Tech', [
     'be',
@@ -485,19 +696,28 @@ const UG_DEGREE_OPTIONS: CatalogOption[] = [
     'b.tech',
     'bachelor of engineering',
     'bachelor of technology',
+    'ಎಂಜಿನಿಯರಿಂಗ್',
+    'इंजीनियरिंग',
   ]),
-  opt('ug_mbbs', 'MBBS', ['mbbs', 'medicine', 'bachelor of medicine']),
+  opt('ug_mbbs', 'MBBS', ['mbbs', 'medicine', 'bachelor of medicine', 'ವೈದ್ಯಕೀಯ', 'चिकित्सा']),
   opt('ug_bba', 'BBA', ['bba', 'bachelor of business administration']),
   opt('ug_bed', 'B.Ed', ['b.ed', 'bed', 'bachelor of education']),
-  opt('ug_llb', 'LLB', ['llb', 'bachelor of laws', 'law']),
+  opt('ug_llb', 'LLB', ['llb', 'bachelor of laws', 'law', 'ಕಾನೂನು', 'कानून']),
   opt('ug_bdes', 'B.Des', ['b.des', 'bdes', 'bachelor of design', 'design']),
   opt('ug_bnursing', 'B.Sc Nursing', ['b.sc nursing', 'bsc nursing', 'nursing']),
+  opt('ug_bpharm', 'B.Pharm', ['b.pharm', 'bpharm', 'bachelor of pharmacy', 'pharmacy']),
+  opt('ug_barch', 'B.Arch', ['b.arch', 'barch', 'bachelor of architecture', 'architecture']),
+  opt('ug_bvoc', 'B.Voc', ['b.voc', 'bvoc', 'bachelor of vocation']),
+  opt('ug_bsw', 'BSW', ['bsw', 'bachelor of social work', 'social work']),
+  opt('ug_bhm', 'BHM', ['bhm', 'bachelor of hotel management', 'hotel management']),
+  opt('ug_bsc_agri', 'B.Sc Agriculture', ['b.sc agriculture', 'bsc agriculture', 'agriculture']),
+  opt('ug_bpt', 'BPT', ['bpt', 'bachelor of physiotherapy', 'physiotherapy']),
   opt('ug_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const PG_DEGREE_OPTIONS: CatalogOption[] = [
-  opt('pg_ma', 'MA', ['m.a.', 'master of arts']),
-  opt('pg_msc', 'M.Sc', ['m.sc', 'msc', 'master of science']),
+  opt('pg_ma', 'MA', ['m.a.', 'master of arts', 'ಸ್ನಾತಕೋತ್ತರ ಕಲೆ', 'कला स्नातकोत्तर']),
+  opt('pg_msc', 'M.Sc', ['m.sc', 'msc', 'master of science', 'ವಿಜ್ಞಾನ ಸ್ನಾತಕೋತ್ತರ', 'विज्ञान स्नातकोत्तर']),
   opt('pg_mcom', 'M.Com', ['m.com', 'mcom', 'master of commerce']),
   opt('pg_mca', 'MCA', ['mca', 'master of computer applications']),
   opt('pg_me_mtech', 'ME / M.Tech', [
@@ -508,10 +728,15 @@ const PG_DEGREE_OPTIONS: CatalogOption[] = [
     'master of engineering',
     'master of technology',
   ]),
-  opt('pg_mba', 'MBA', ['mba', 'master of business administration']),
+  opt('pg_mba', 'MBA', ['mba', 'master of business administration', 'ನಿರ್ವಹಣೆ', 'प्रबंधन']),
   opt('pg_md_ms', 'MD / MS', ['md', 'ms', 'doctor of medicine', 'master of surgery']),
   opt('pg_llm', 'LLM', ['llm', 'master of laws']),
   opt('pg_med', 'M.Ed', ['m.ed', 'med', 'master of education']),
+  opt('pg_mpharm', 'M.Pharm', ['m.pharm', 'mpharm', 'master of pharmacy']),
+  opt('pg_march', 'M.Arch', ['m.arch', 'march', 'master of architecture']),
+  opt('pg_mped', 'M.P.Ed', ['m.p.ed', 'mped', 'master of physical education']),
+  opt('pg_msw', 'MSW', ['msw', 'master of social work']),
+  opt('pg_mha', 'MHA', ['mha', 'master of hospital administration']),
   opt('pg_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -524,20 +749,34 @@ const DIPLOMA_QUALIFICATION_OPTIONS: CatalogOption[] = [
 const INTEGRATED_PROGRAMME_OPTIONS: CatalogOption[] = [
   opt('integrated_ba_llb', 'BA LLB', ['ba llb', 'ballb', 'law']),
   opt('integrated_bba_llb', 'BBA LLB', ['bba llb', 'bballb', 'law']),
+  opt('integrated_bcom_llb', 'B.Com LLB', ['bcom llb', 'b.com llb', 'law']),
   opt('integrated_bsc_msc', 'B.Sc + M.Sc', ['bsc msc', 'b.sc + m.sc', 'science integrated']),
   opt('integrated_btech_mtech', 'B.Tech + M.Tech', ['btech mtech', 'b.tech + m.tech']),
   opt('integrated_bs_ms', 'BS + MS', ['bs ms', 'bs + ms']),
+  opt('integrated_ba_bed', 'B.A. B.Ed', ['ba bed', 'b.a. b.ed', 'education integrated']),
+  opt('integrated_bsc_bed', 'B.Sc B.Ed', ['bsc bed', 'b.sc b.ed', 'education integrated']),
   opt('integrated_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const RESEARCH_FIELD_OPTIONS: CatalogOption[] = [
-  opt('research_cs', 'Computer Science', ['cs', 'computing']),
-  opt('research_physics', 'Physics'),
-  opt('research_chemistry', 'Chemistry'),
-  opt('research_mathematics', 'Mathematics', ['maths', 'math']),
-  opt('research_biology', 'Biology'),
-  opt('research_economics', 'Economics', ['eco']),
-  opt('research_engineering', 'Engineering'),
+  opt('research_cs', 'Computer Science', ['cs', 'computing', 'ಕಂಪ್ಯೂಟರ್ ವಿಜ್ಞಾನ', 'कंप्यूटर विज्ञान']),
+  opt('research_physics', 'Physics', ['ಭೌತಶಾಸ್ತ್ರ', 'भौतिकी']),
+  opt('research_chemistry', 'Chemistry', ['ರಸಾಯನಶಾಸ್ತ್ರ', 'रसायन विज्ञान']),
+  opt('research_mathematics', 'Mathematics', ['maths', 'math', 'ಗಣಿತ', 'गणित']),
+  opt('research_biology', 'Biology', ['ಜೀವಶಾಸ್ತ್ರ', 'जीव विज्ञान']),
+  opt('research_economics', 'Economics', ['eco', 'ಅರ್ಥಶಾಸ್ತ್ರ', 'अर्थशास्त्र']),
+  opt('research_engineering', 'Engineering', ['ಎಂಜಿನಿಯರಿಂಗ್', 'इंजीनियरिंग']),
+  opt('research_medicine', 'Medicine', ['medical', 'ವೈದ್ಯಕೀಯ', 'चिकित्सा']),
+  opt('research_law', 'Law', ['legal', 'ಕಾನೂನು', 'कानून']),
+  opt('research_management', 'Management', ['business', 'ನಿರ್ವಹಣೆ', 'प्रबंधन']),
+  opt('research_education', 'Education', ['ಶಿಕ್ಷಣ', 'शिक्षा']),
+  opt('research_agriculture', 'Agriculture', ['ಕೃಷಿ', 'कृषि']),
+  opt('research_environmental_science', 'Environmental Science', ['environment', 'ಪರಿಸರ ವಿಜ್ಞಾನ', 'पर्यावरण विज्ञान']),
+  opt('research_social_sciences', 'Social Sciences', ['social science', 'ಸಮಾಜ ವಿಜ್ಞಾನ', 'सामाजिक विज्ञान']),
+  opt('research_humanities', 'Humanities', ['humanities', 'ಮಾನವಿಕ', 'मानविकी']),
+  opt('research_arts', 'Arts', ['fine arts', 'ಕಲೆ', 'कला']),
+  opt('research_design', 'Design', ['design', 'ವಿನ್ಯಾಸ', 'डिज़ाइन']),
+  opt('research_public_health', 'Public Health', ['public health', 'ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ', 'सार्वजनिक स्वास्थ्य']),
   opt('research_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -550,22 +789,39 @@ const RESEARCH_STAGE_OPTIONS: CatalogOption[] = [
 ];
 
 const ITI_TRADE_OPTIONS: CatalogOption[] = [
-  opt('iti_electrician', 'Electrician', ['electrician trade']),
-  opt('iti_fitter', 'Fitter'),
-  opt('iti_welder', 'Welder'),
+  opt('iti_electrician', 'Electrician', ['electrician trade', 'ಎಲೆಕ್ಟ್ರಿಷಿಯನ್', 'इलेक्ट्रीशियन']),
+  opt('iti_fitter', 'Fitter', ['ಫಿಟ್ಟರ್', 'फिटर']),
+  opt('iti_welder', 'Welder', ['ವೆಲ್ಡರ್', 'वेल्डर']),
   opt('iti_mmv', 'Mechanic Motor Vehicle', ['mmv', 'motor vehicle']),
   opt('iti_copa', 'Computer Operator and Programming Assistant', ['copa', 'computer operator']),
+  opt('iti_turner', 'Turner'),
+  opt('iti_machinist', 'Machinist'),
+  opt('iti_plumber', 'Plumber', ['ಪ್ಲಂಬರ್', 'प्लंबर']),
+  opt('iti_carpenter', 'Carpenter', ['ಬಡಗಿ', 'बढ़ई']),
+  opt('iti_draughtsman_civil', 'Draughtsman Civil', ['draughtsman civil']),
+  opt('iti_draughtsman_mechanical', 'Draughtsman Mechanical', ['draughtsman mechanical']),
+  opt('iti_wireman', 'Wireman'),
+  opt('iti_rac', 'Refrigeration and Air Conditioning Mechanic', ['rac', 'refrigeration', 'air conditioning']),
+  opt('iti_diesel_mechanic', 'Diesel Mechanic', ['diesel']),
+  opt('iti_sewing_technology', 'Sewing Technology', ['sewing', 'tailoring']),
+  opt('iti_beauty_wellness', 'Beauty and Wellness', ['beauty', 'wellness']),
+  opt('iti_food_production', 'Food Production', ['cooking', 'culinary']),
   opt('iti_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const EXAM_FAMILY_OPTIONS: CatalogOption[] = [
-  opt('exam_family_engineering', 'Engineering entrance', ['engineering', 'jee', 'gate']),
-  opt('exam_family_medical', 'Medical entrance', ['medical', 'neet']),
+  opt('exam_family_engineering', 'Engineering entrance', ['engineering', 'jee', 'gate', 'ಎಂಜಿನಿಯರಿಂಗ್', 'इंजीनियरिंग']),
+  opt('exam_family_medical', 'Medical entrance', ['medical', 'neet', 'ವೈದ್ಯಕೀಯ', 'चिकित्सा']),
   opt('exam_family_university', 'University admission', ['university', 'cuet']),
   opt('exam_family_civil', 'Civil services', ['civil services', 'upsc', 'state psc']),
   opt('exam_family_banking', 'Banking', ['bank', 'ibps', 'sbi']),
   opt('exam_family_teaching', 'Teaching', ['teaching', 'ctet', 'net']),
   opt('exam_family_state', 'State exams', ['state exam', 'state government']),
+  opt('exam_family_defence', 'Defence', ['defence', 'defense', 'nda', 'cds', 'afcat']),
+  opt('exam_family_law', 'Law entrance', ['law', 'clat', 'ailet', 'ಕಾನೂನು', 'कानून']),
+  opt('exam_family_management', 'Management entrance', ['management', 'cat', 'xat', 'gmat', 'cmat']),
+  opt('exam_family_design', 'Design entrance', ['design', 'nid', 'nift', 'uceed']),
+  opt('exam_family_professional', 'Professional qualification', ['professional', 'ca', 'cs', 'cma']),
   opt('exam_family_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -596,6 +852,7 @@ const WORK_GOAL_OPTIONS: CatalogOption[] = [
   opt('goal_interview', 'Interview preparation', ['interview', 'job interview']),
   opt('goal_research', 'Research', ['researching']),
   opt('goal_enjoyment', 'Enjoyment', ['fun', 'interest']),
+  opt('goal_career_switch', 'Career switch', ['career change', 'new role']),
   opt('goal_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -607,9 +864,10 @@ const WORK_LEVEL_OPTIONS: CatalogOption[] = [
 ];
 
 const EDUCATOR_SETTING_OPTIONS: CatalogOption[] = [
-  opt('educator_school', 'School', ['k-12', 'school teacher']),
-  opt('educator_higher_education', 'Higher education', ['college', 'university', 'professor']),
+  opt('educator_school', 'School', ['k-12', 'school teacher', 'ಶಾಲೆ', 'स्कूल']),
+  opt('educator_higher_education', 'Higher education', ['college', 'university', 'professor', 'ಉನ್ನತ ಶಿಕ್ಷಣ', 'उच्च शिक्षा']),
   opt('educator_vocational', 'Vocational', ['iti', 'trade', 'skills']),
+  opt('educator_early_childhood', 'Early childhood', ['preschool', 'anganwadi', 'early years']),
   opt('educator_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -619,17 +877,26 @@ const EDUCATOR_INTEREST_OPTIONS: CatalogOption[] = [
   opt('interest_lesson_planning', 'Lesson planning', ['lesson plan', 'planning']),
   opt('interest_classroom_tech', 'Classroom technology', ['edtech', 'technology']),
   opt('interest_inclusive', 'Inclusive learning', ['accessibility', 'inclusion']),
+  opt('interest_curriculum_design', 'Curriculum design', ['curriculum']),
+  opt('interest_parent_communication', 'Parent communication', ['parents', 'guardians']),
+  opt('interest_leadership', 'School leadership', ['leadership', 'administration']),
   opt('interest_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const INDEPENDENT_TOPIC_OPTIONS: CatalogOption[] = [
-  opt('topic_personal_finance', 'Personal finance', ['finance', 'money']),
-  opt('topic_history', 'History'),
-  opt('topic_science', 'Science'),
-  opt('topic_philosophy', 'Philosophy'),
-  opt('topic_fiction', 'Fiction', ['novel', 'stories']),
+  opt('topic_personal_finance', 'Personal finance', ['finance', 'money', 'ಹಣಕಾಸು', 'वित्त']),
+  opt('topic_history', 'History', ['ಇತಿಹಾಸ', 'इतिहास']),
+  opt('topic_science', 'Science', ['ವಿಜ್ಞಾನ', 'विज्ञान']),
+  opt('topic_philosophy', 'Philosophy', ['ದರ್ಶನ', 'दर्शन']),
+  opt('topic_fiction', 'Fiction', ['novel', 'stories', 'ಕಾದಂಬರಿ', 'कथा']),
   opt('topic_self_improvement', 'Self-improvement', ['self help', 'habits']),
-  opt('topic_technology', 'Technology', ['tech']),
+  opt('topic_technology', 'Technology', ['tech', 'ತಂತ್ರಜ್ಞಾನ', 'प्रौद्योगिकी']),
+  opt('topic_business', 'Business', ['management', 'ವ್ಯಾಪಾರ', 'व्यवसाय']),
+  opt('topic_psychology', 'Psychology', ['ಮನೋವಿಜ್ಞಾನ', 'मनोविज्ञान']),
+  opt('topic_health', 'Health', ['wellness', 'ಆರೋಗ್ಯ', 'स्वास्थ्य']),
+  opt('topic_environment', 'Environment', ['climate', 'ಪರಿಸರ', 'पर्यावरण']),
+  opt('topic_art_culture', 'Art and culture', ['arts', 'culture', 'ಕಲೆ', 'कला']),
+  opt('topic_language_learning', 'Language learning', ['languages', 'ಭಾಷೆ', 'भाषा']),
   opt('topic_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
@@ -639,14 +906,83 @@ const INDEPENDENT_GOAL_OPTIONS: CatalogOption[] = [
   opt('reader_goal_exam_free', 'Exam-free learning', ['learning for fun', 'no exam']),
   opt('reader_goal_research', 'Research', ['researching']),
   opt('reader_goal_enjoyment', 'Enjoyment', ['fun', 'interest']),
+  opt('reader_goal_writing', 'Writing and notes', ['writing', 'notes']),
   opt('reader_goal_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 const INDEPENDENT_LANGUAGE_OPTIONS: CatalogOption[] = [
-  opt('language_english', 'English'),
-  opt('language_kannada', 'Kannada', ['kannada language']),
-  opt('language_hindi', 'Hindi', ['hindi language']),
+  opt('language_english', 'English', ['ಇಂಗ್ಲಿಷ್', 'अंग्रेज़ी', 'अंग्रेजी']),
+  opt('language_kannada', 'Kannada', ['kannada language', 'ಕನ್ನಡ', 'कन्नड़']),
+  opt('language_hindi', 'Hindi', ['hindi language', 'हिंदी', 'ಹಿಂದಿ']),
+  opt('language_sanskrit', 'Sanskrit', ['संस्कृत', 'ಸಂಸ್ಕೃತ']),
+  opt('language_tamil', 'Tamil', ['தமிழ்', 'तमिल', 'ತಮಿಳು']),
+  opt('language_telugu', 'Telugu', ['తెలుగు', 'तेलुगु', 'ತೆಲುಗು']),
+  opt('language_malayalam', 'Malayalam', ['മലയാളം', 'मलयालम', 'ಮಲಯಾಳಂ']),
+  opt('language_marathi', 'Marathi', ['मराठी', 'मराठी', 'ಮರಾಠಿ']),
+  opt('language_bengali', 'Bengali', ['বাংলা', 'बंगाली', 'ಬೆಂಗಾಲಿ']),
+  opt('language_gujarati', 'Gujarati', ['ગુજરાતી', 'गुजराती', 'ಗುಜರಾತಿ']),
+  opt('language_urdu', 'Urdu', ['اردو', 'उर्दू', 'ಉರ್ದು']),
   opt('language_other', 'Other / Not sure', ['other', 'unsure', 'not sure']),
+];
+
+const BOOK_CLUB_GENRE_OPTIONS: CatalogOption[] = [
+  opt('club_genre_fiction', 'Fiction', ['novel', 'stories', 'ಕಾದಂಬರಿ', 'कथा']),
+  opt('club_genre_nonfiction', 'Non-fiction', ['nonfiction', 'essays']),
+  opt('club_genre_mystery', 'Mystery', ['crime', 'thriller']),
+  opt('club_genre_scifi', 'Science fiction', ['sci fi', 'scifi']),
+  opt('club_genre_fantasy', 'Fantasy'),
+  opt('club_genre_biography', 'Biography', ['memoir']),
+  opt('club_genre_history', 'History', ['ಇತಿಹಾಸ', 'इतिहास']),
+  opt('club_genre_self_improvement', 'Self-improvement', ['self help']),
+  opt('club_genre_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const BOOK_CLUB_FOCUS_OPTIONS: CatalogOption[] = [
+  opt('club_focus_discussion', 'Book discussion', ['discussion', 'book club']),
+  opt('club_focus_chapter', 'Chapter study', ['chapters', 'close reading']),
+  opt('club_focus_author', 'Author study', ['author']),
+  opt('club_focus_genre', 'Genre exploration', ['genre']),
+  opt('club_focus_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const BOOK_CLUB_SPOILER_OPTIONS: CatalogOption[] = [
+  opt('club_spoiler_none', 'No spoilers', ['spoiler free']),
+  opt('club_spoiler_early', 'Chapters 1–3', ['first three chapters', 'early chapters']),
+  opt('club_spoiler_current', 'Up to current chapter', ['current chapter']),
+  opt('club_spoiler_full', 'Full book discussion', ['full spoilers', 'whole book']),
+  opt('club_spoiler_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const PARENT_SUPPORT_OPTIONS: CatalogOption[] = [
+  opt('parent_reading', 'Reading guidance', ['books', 'reading']),
+  opt('parent_study', 'Study support', ['homework', 'study']),
+  opt('parent_digital_safety', 'Digital safety', ['online safety', 'screen time']),
+  opt('parent_school', 'School communication', ['school', 'teacher']),
+  opt('parent_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const PARENT_STAGE_OPTIONS: CatalogOption[] = [
+  opt('parent_stage_middle', 'Classes 6–8', ['middle school', 'class 6', 'class 7', 'class 8'], {
+    familyGuided: true,
+    gated: true,
+  }),
+  opt('parent_stage_secondary', 'Classes 9–10', ['secondary', 'class 9', 'class 10'], {
+    familyGuided: true,
+    gated: true,
+  }),
+  opt('parent_stage_senior', 'Classes 11–12', ['senior secondary', 'class 11', 'class 12'], {
+    familyGuided: true,
+    gated: true,
+  }),
+  opt('parent_stage_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const PARENT_GOAL_OPTIONS: CatalogOption[] = [
+  opt('parent_goal_books', 'Choose books', ['book selection', 'reading list']),
+  opt('parent_goal_homework', 'Support homework', ['homework', 'study help']),
+  opt('parent_goal_exam', 'Exam preparation', ['exam', 'revision']),
+  opt('parent_goal_screen_time', 'Screen time', ['digital balance', 'screen time']),
+  opt('parent_goal_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
 ];
 
 function termOptions(kind: 'semesters' | 'years' | 'both', max: number): CatalogOption[] {
@@ -686,43 +1022,79 @@ function termOptions(kind: 'semesters' | 'years' | 'both', max: number): Catalog
 
 const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
   ug_be_btech: [
-    opt('branch_cse', 'Computer Science and Engineering', ['cse', 'computer science', 'cs']),
+    opt('branch_cse', 'Computer Science and Engineering', ['cse', 'computer science', 'cs', 'ಕಂಪ್ಯೂಟರ್ ಸೈನ್ಸ್', 'कंप्यूटर विज्ञान']),
     opt('branch_ece', 'Electronics and Communication Engineering', ['ece', 'electronics']),
     opt('branch_mechanical', 'Mechanical Engineering', ['mechanical']),
     opt('branch_civil', 'Civil Engineering', ['civil']),
     opt('branch_electrical', 'Electrical Engineering', ['electrical', 'eee']),
     opt('branch_it', 'Information Technology', ['it']),
     opt('branch_aiml', 'Artificial Intelligence and Machine Learning', ['ai ml', 'aiml', 'ai']),
+    opt('branch_chemical', 'Chemical Engineering', ['chemical']),
+    opt('branch_aerospace', 'Aerospace Engineering', ['aerospace']),
+    opt('branch_automobile', 'Automobile Engineering', ['automobile']),
+    opt('branch_biotechnology', 'Biotechnology', ['biotech']),
+    opt('branch_mining', 'Mining Engineering', ['mining']),
+    opt('branch_petroleum', 'Petroleum Engineering', ['petroleum']),
+    opt('branch_instrumentation', 'Instrumentation Engineering', ['instrumentation']),
+    opt('branch_marine', 'Marine Engineering', ['marine']),
+    opt('branch_textile', 'Textile Engineering', ['textile']),
+    opt('branch_production', 'Production Engineering', ['production']),
+    opt('branch_robotics', 'Robotics and Mechatronics', ['robotics', 'mechatronics']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bsc: [
-    opt('branch_physics', 'Physics'),
-    opt('branch_chemistry', 'Chemistry'),
-    opt('branch_mathematics', 'Mathematics', ['maths', 'math']),
-    opt('branch_biology', 'Biology'),
+    opt('branch_physics', 'Physics', ['ಭೌತಶಾಸ್ತ್ರ', 'भौतिकी']),
+    opt('branch_chemistry', 'Chemistry', ['ರಸಾಯನಶಾಸ್ತ್ರ', 'रसायन विज्ञान']),
+    opt('branch_mathematics', 'Mathematics', ['maths', 'math', 'ಗಣಿತ', 'गणित']),
+    opt('branch_biology', 'Biology', ['ಜೀವಶಾಸ್ತ್ರ', 'जीव विज्ञान']),
     opt('branch_computer_science', 'Computer Science', ['cs', 'computer']),
     opt('branch_statistics', 'Statistics', ['stats']),
+    opt('branch_biotechnology', 'Biotechnology', ['biotech']),
+    opt('branch_microbiology', 'Microbiology', ['microbio']),
+    opt('branch_biochemistry', 'Biochemistry', ['biochem']),
+    opt('branch_geology', 'Geology'),
+    opt('branch_environmental_science', 'Environmental Science', ['environment']),
+    opt('branch_electronics', 'Electronics'),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_ba: [
-    opt('branch_history', 'History'),
-    opt('branch_economics', 'Economics', ['eco']),
+    opt('branch_history', 'History', ['ಇತಿಹಾಸ', 'इतिहास']),
+    opt('branch_economics', 'Economics', ['eco', 'ಅರ್ಥಶಾಸ್ತ್ರ', 'अर्थशास्त्र']),
     opt('branch_political_science', 'Political Science', ['civics', 'pol sci']),
-    opt('branch_english', 'English'),
+    opt('branch_english', 'English', ['ಇಂಗ್ಲಿಷ್', 'अंग्रेज़ी']),
     opt('branch_sociology', 'Sociology'),
     opt('branch_psychology', 'Psychology'),
+    opt('branch_geography', 'Geography', ['ಭೂಗೋಳಶಾಸ್ತ್ರ', 'भूगोल']),
+    opt('branch_philosophy', 'Philosophy', ['ದರ್ಶನ', 'दर्शन']),
+    opt('branch_sanskrit', 'Sanskrit', ['संस्कृत', 'ಸಂಸ್ಕೃತ']),
+    opt('branch_kannada', 'Kannada', ['ಕನ್ನಡ', 'कन्नड़']),
+    opt('branch_hindi', 'Hindi', ['हिंदी', 'ಹಿಂದಿ']),
+    opt('branch_urdu', 'Urdu', ['اردو', 'उर्दू']),
+    opt('branch_journalism', 'Journalism', ['mass communication']),
+    opt('branch_public_administration', 'Public Administration', ['public admin']),
+    opt('branch_social_work', 'Social Work', ['social work']),
+    opt('branch_anthropology', 'Anthropology'),
+    opt('branch_archaeology', 'Archaeology'),
+    opt('branch_linguistics', 'Linguistics'),
+    opt('branch_music', 'Music'),
+    opt('branch_fine_arts', 'Fine Arts', ['fine arts', 'art']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bcom: [
     opt('branch_general', 'General', ['general commerce']),
     opt('branch_accounting_finance', 'Accounting and Finance', ['accounting', 'finance']),
     opt('branch_banking_insurance', 'Banking and Insurance', ['banking', 'insurance']),
+    opt('branch_taxation', 'Taxation', ['tax']),
+    opt('branch_cost_accounting', 'Cost Accounting', ['costing']),
+    opt('branch_computer_applications', 'Computer Applications', ['computer', 'applications']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bca: [
     opt('branch_computer_applications', 'Computer Applications', ['computer', 'applications']),
     opt('branch_data_science', 'Data Science', ['data']),
     opt('branch_cyber_security', 'Cyber Security', ['cybersecurity', 'security']),
+    opt('branch_cloud_computing', 'Cloud Computing', ['cloud']),
+    opt('branch_aiml', 'Artificial Intelligence and Machine Learning', ['ai ml', 'aiml', 'ai']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_mbbs: [
@@ -735,6 +1107,9 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_finance', 'Finance'),
     opt('branch_marketing', 'Marketing'),
     opt('branch_hr', 'Human Resources', ['hr', 'human resource']),
+    opt('branch_international_business', 'International Business', ['international']),
+    opt('branch_entrepreneurship', 'Entrepreneurship', ['startup']),
+    opt('branch_digital_marketing', 'Digital Marketing', ['digital']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bed: [
@@ -746,17 +1121,62 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_general', 'General'),
     opt('branch_constitutional_law', 'Constitutional Law', ['constitutional']),
     opt('branch_corporate_law', 'Corporate Law', ['corporate']),
+    opt('branch_international_law', 'International Law', ['international']),
+    opt('branch_tax_law', 'Tax Law', ['taxation']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bdes: [
     opt('branch_communication_design', 'Communication Design', ['communication']),
     opt('branch_product_design', 'Product Design', ['product']),
     opt('branch_interaction_design', 'Interaction Design', ['interaction', 'ux']),
+    opt('branch_service_design', 'Service Design', ['service']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_bnursing: [
     opt('branch_general', 'General'),
     opt('branch_community_health', 'Community Health', ['community']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bpharm: [
+    opt('branch_pharmaceutics', 'Pharmaceutics'),
+    opt('branch_pharmacology', 'Pharmacology'),
+    opt('branch_pharmaceutical_chemistry', 'Pharmaceutical Chemistry', ['medicinal chemistry']),
+    opt('branch_pharmacy_practice', 'Pharmacy Practice', ['pharmacy practice']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_barch: [
+    opt('branch_architecture', 'Architecture'),
+    opt('branch_urban_design', 'Urban Design', ['urban planning']),
+    opt('branch_landscape_architecture', 'Landscape Architecture', ['landscape']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bvoc: [
+    opt('branch_vocational_trade', 'Vocational trade', ['trade']),
+    opt('branch_retail_management', 'Retail management', ['retail']),
+    opt('branch_it_skills', 'IT skills', ['information technology']),
+    opt('branch_healthcare_skills', 'Healthcare skills', ['healthcare']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bsw: [
+    opt('branch_social_work', 'Social Work', ['social work']),
+    opt('branch_community_development', 'Community Development', ['community']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bhm: [
+    opt('branch_hotel_management', 'Hotel Management', ['hotel']),
+    opt('branch_culinary_arts', 'Culinary Arts', ['culinary', 'food production']),
+    opt('branch_tourism_management', 'Tourism Management', ['tourism']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bsc_agri: [
+    opt('branch_agronomy', 'Agronomy'),
+    opt('branch_horticulture', 'Horticulture'),
+    opt('branch_animal_science', 'Animal Science', ['animal husbandry']),
+    opt('branch_agricultural_economics', 'Agricultural Economics', ['agri economics']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  ug_bpt: [
+    opt('branch_physiotherapy', 'Physiotherapy', ['physio']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   ug_other: [opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
@@ -766,11 +1186,18 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_hr', 'Human Resources', ['hr', 'human resource']),
     opt('branch_operations', 'Operations', ['ops']),
     opt('branch_business_analytics', 'Business Analytics', ['analytics', 'data']),
+    opt('branch_supply_chain', 'Supply Chain Management', ['supply chain']),
+    opt('branch_international_business', 'International Business', ['international']),
+    opt('branch_entrepreneurship', 'Entrepreneurship', ['startup']),
+    opt('branch_healthcare_management', 'Healthcare Management', ['healthcare']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_mca: [
     opt('branch_computer_applications', 'Computer Applications', ['computer', 'applications']),
     opt('branch_data_science', 'Data Science', ['data']),
+    opt('branch_aiml', 'Artificial Intelligence and Machine Learning', ['ai ml', 'aiml', 'ai']),
+    opt('branch_cyber_security', 'Cyber Security', ['cybersecurity', 'security']),
+    opt('branch_cloud_computing', 'Cloud Computing', ['cloud']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_me_mtech: [
@@ -779,6 +1206,18 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_mechanical', 'Mechanical Engineering', ['mechanical']),
     opt('branch_civil', 'Civil Engineering', ['civil']),
     opt('branch_electrical', 'Electrical Engineering', ['electrical', 'eee']),
+    opt('branch_data_science', 'Data Science', ['data']),
+    opt('branch_aiml', 'Artificial Intelligence and Machine Learning', ['ai ml', 'aiml', 'ai']),
+    opt('branch_cyber_security', 'Cyber Security', ['cybersecurity', 'security']),
+    opt('branch_vlsi', 'VLSI Design', ['vlsi']),
+    opt('branch_embedded_systems', 'Embedded Systems', ['embedded']),
+    opt('branch_structural', 'Structural Engineering', ['structural']),
+    opt('branch_transportation', 'Transportation Engineering', ['transportation']),
+    opt('branch_power_systems', 'Power Systems', ['power']),
+    opt('branch_control_systems', 'Control Systems', ['control']),
+    opt('branch_thermal', 'Thermal Engineering', ['thermal']),
+    opt('branch_design_engineering', 'Design Engineering', ['design']),
+    opt('branch_manufacturing', 'Manufacturing Engineering', ['manufacturing']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_ma: [
@@ -788,6 +1227,19 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_political_science', 'Political Science', ['civics', 'pol sci']),
     opt('branch_sociology', 'Sociology'),
     opt('branch_psychology', 'Psychology'),
+    opt('branch_kannada', 'Kannada', ['ಕನ್ನಡ', 'कन्नड़']),
+    opt('branch_hindi', 'Hindi', ['हिंदी', 'ಹಿಂದಿ']),
+    opt('branch_sanskrit', 'Sanskrit', ['संस्कृत', 'ಸಂಸ್ಕೃತ']),
+    opt('branch_urdu', 'Urdu', ['اردو', 'उर्दू']),
+    opt('branch_geography', 'Geography', ['ಭೂಗೋಳಶಾಸ್ತ್ರ', 'भूगोल']),
+    opt('branch_philosophy', 'Philosophy', ['ದರ್ಶನ', 'दर्शन']),
+    opt('branch_public_administration', 'Public Administration', ['public admin']),
+    opt('branch_journalism', 'Journalism', ['mass communication']),
+    opt('branch_social_work', 'Social Work', ['social work']),
+    opt('branch_anthropology', 'Anthropology'),
+    opt('branch_linguistics', 'Linguistics'),
+    opt('branch_music', 'Music'),
+    opt('branch_fine_arts', 'Fine Arts', ['fine arts', 'art']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_msc: [
@@ -797,11 +1249,21 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_biology', 'Biology'),
     opt('branch_computer_science', 'Computer Science', ['cs', 'computer']),
     opt('branch_data_science', 'Data Science', ['data']),
+    opt('branch_biotechnology', 'Biotechnology', ['biotech']),
+    opt('branch_microbiology', 'Microbiology', ['microbio']),
+    opt('branch_biochemistry', 'Biochemistry', ['biochem']),
+    opt('branch_geology', 'Geology'),
+    opt('branch_environmental_science', 'Environmental Science', ['environment']),
+    opt('branch_statistics', 'Statistics', ['stats']),
+    opt('branch_electronics', 'Electronics'),
+    opt('branch_aiml', 'Artificial Intelligence and Machine Learning', ['ai ml', 'aiml', 'ai']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_mcom: [
     opt('branch_accounting_finance', 'Accounting and Finance', ['accounting', 'finance']),
     opt('branch_banking', 'Banking'),
+    opt('branch_taxation', 'Taxation', ['tax']),
+    opt('branch_cost_accounting', 'Cost Accounting', ['costing']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_md_ms: [
@@ -814,12 +1276,42 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_constitutional_law', 'Constitutional Law', ['constitutional']),
     opt('branch_corporate_law', 'Corporate Law', ['corporate']),
     opt('branch_criminal_law', 'Criminal Law', ['criminal']),
+    opt('branch_international_law', 'International Law', ['international']),
+    opt('branch_tax_law', 'Tax Law', ['taxation']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_med: [
     opt('branch_general', 'General'),
     opt('branch_special_education', 'Special Education', ['special education']),
     opt('branch_educational_leadership', 'Educational Leadership', ['leadership']),
+    opt('branch_early_childhood', 'Early Childhood Education', ['early childhood']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  pg_mpharm: [
+    opt('branch_pharmaceutics', 'Pharmaceutics'),
+    opt('branch_pharmacology', 'Pharmacology'),
+    opt('branch_pharmaceutical_chemistry', 'Pharmaceutical Chemistry', ['medicinal chemistry']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  pg_march: [
+    opt('branch_architecture', 'Architecture'),
+    opt('branch_urban_design', 'Urban Design', ['urban planning']),
+    opt('branch_landscape_architecture', 'Landscape Architecture', ['landscape']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  pg_mped: [
+    opt('branch_physical_education', 'Physical Education', ['physical education']),
+    opt('branch_sports_science', 'Sports Science', ['sports']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  pg_msw: [
+    opt('branch_social_work', 'Social Work', ['social work']),
+    opt('branch_community_development', 'Community Development', ['community']),
+    opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  pg_mha: [
+    opt('branch_hospital_administration', 'Hospital Administration', ['hospital']),
+    opt('branch_health_management', 'Health Management', ['health']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   pg_other: [opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
@@ -830,6 +1322,14 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_ece', 'Electronics and Communication Engineering', ['ece', 'electronics']),
     opt('branch_cse', 'Computer Science and Engineering', ['cse', 'computer science', 'cs']),
     opt('branch_it', 'Information Technology', ['it']),
+    opt('branch_automobile', 'Automobile Engineering', ['automobile']),
+    opt('branch_chemical', 'Chemical Engineering', ['chemical']),
+    opt('branch_electronics', 'Electronics Engineering', ['electronics']),
+    opt('branch_instrumentation', 'Instrumentation Engineering', ['instrumentation']),
+    opt('branch_architecture', 'Architecture Assistantship', ['architecture']),
+    opt('branch_pharmacy', 'Pharmacy', ['pharmacy']),
+    opt('branch_nursing', 'Nursing', ['nursing']),
+    opt('branch_hotel_management', 'Hotel Management', ['hotel management']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   diploma_pg: [
@@ -838,6 +1338,10 @@ const BRANCH_OPTIONS: Record<string, CatalogOption[]> = {
     opt('branch_finance', 'Finance'),
     opt('branch_marketing', 'Marketing'),
     opt('branch_data_science', 'Data Science', ['data']),
+    opt('branch_business_analytics', 'Business Analytics', ['analytics']),
+    opt('branch_supply_chain', 'Supply Chain Management', ['supply chain']),
+    opt('branch_hr', 'Human Resources', ['hr', 'human resource']),
+    opt('branch_operations', 'Operations', ['ops']),
     opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   diploma_other: [opt('branch_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
@@ -855,6 +1359,13 @@ const TERM_OPTIONS: Record<string, CatalogOption[]> = {
   ug_mbbs: termOptions('years', 5),
   ug_bed: termOptions('years', 2),
   ug_bnursing: termOptions('years', 4),
+  ug_bpharm: termOptions('both', 8),
+  ug_barch: termOptions('both', 10),
+  ug_bvoc: termOptions('both', 6),
+  ug_bsw: termOptions('both', 6),
+  ug_bhm: termOptions('both', 8),
+  ug_bsc_agri: termOptions('both', 8),
+  ug_bpt: termOptions('both', 8),
   ug_other: [opt('term_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
   pg_ma: termOptions('both', 4),
   pg_msc: termOptions('both', 4),
@@ -865,15 +1376,23 @@ const TERM_OPTIONS: Record<string, CatalogOption[]> = {
   pg_llm: termOptions('both', 4),
   pg_med: termOptions('both', 4),
   pg_md_ms: termOptions('years', 3),
+  pg_mpharm: termOptions('both', 4),
+  pg_march: termOptions('both', 4),
+  pg_mped: termOptions('both', 4),
+  pg_msw: termOptions('both', 4),
+  pg_mha: termOptions('both', 4),
   pg_other: [opt('term_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
   diploma_polytechnic: termOptions('both', 6),
   diploma_pg: termOptions('both', 2),
   diploma_other: [opt('term_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
   integrated_ba_llb: termOptions('years', 5),
   integrated_bba_llb: termOptions('years', 5),
+  integrated_bcom_llb: termOptions('years', 5),
   integrated_bsc_msc: termOptions('years', 5),
   integrated_btech_mtech: termOptions('both', 10),
   integrated_bs_ms: termOptions('years', 5),
+  integrated_ba_bed: termOptions('years', 4),
+  integrated_bsc_bed: termOptions('years', 4),
   integrated_other: [opt('term_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
 };
 
@@ -929,6 +1448,73 @@ const RESEARCH_AREA_OPTIONS: Record<string, CatalogOption[]> = {
     opt('area_computer', 'Computer', ['computer engineering']),
     opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
+  research_medicine: [
+    opt('area_clinical_medicine', 'Clinical Medicine', ['clinical']),
+    opt('area_public_health_research', 'Public Health', ['public health']),
+    opt('area_biomedical_research', 'Biomedical Research', ['biomedical']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_law: [
+    opt('area_constitutional_law_research', 'Constitutional Law', ['constitutional']),
+    opt('area_corporate_law_research', 'Corporate Law', ['corporate']),
+    opt('area_international_law_research', 'International Law', ['international']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_management: [
+    opt('area_strategy_research', 'Strategy', ['strategy']),
+    opt('area_finance_research', 'Finance', ['finance']),
+    opt('area_marketing_research', 'Marketing', ['marketing']),
+    opt('area_operations_research', 'Operations', ['operations']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_education: [
+    opt('area_curriculum_research', 'Curriculum', ['curriculum']),
+    opt('area_assessment_research', 'Assessment', ['assessment']),
+    opt('area_teacher_education', 'Teacher Education', ['teacher education']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_agriculture: [
+    opt('area_agronomy_research', 'Agronomy', ['agronomy']),
+    opt('area_horticulture_research', 'Horticulture', ['horticulture']),
+    opt('area_soil_science', 'Soil Science', ['soil']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_environmental_science: [
+    opt('area_climate_change', 'Climate Change', ['climate']),
+    opt('area_conservation', 'Conservation', ['conservation']),
+    opt('area_environmental_engineering', 'Environmental Engineering', ['environmental engineering']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_social_sciences: [
+    opt('area_sociology_research', 'Sociology', ['sociology']),
+    opt('area_political_science_research', 'Political Science', ['political science']),
+    opt('area_anthropology_research', 'Anthropology', ['anthropology']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_humanities: [
+    opt('area_literature', 'Literature', ['literature']),
+    opt('area_history_research', 'History', ['history']),
+    opt('area_philosophy_research', 'Philosophy', ['philosophy']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_arts: [
+    opt('area_visual_arts_research', 'Visual Arts', ['visual arts']),
+    opt('area_performing_arts', 'Performing Arts', ['performing arts']),
+    opt('area_music_research', 'Music', ['music']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_design: [
+    opt('area_product_design_research', 'Product Design', ['product design']),
+    opt('area_interaction_design_research', 'Interaction Design', ['interaction design']),
+    opt('area_design_history', 'Design History', ['design history']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  research_public_health: [
+    opt('area_epidemiology', 'Epidemiology', ['epidemiology']),
+    opt('area_health_policy', 'Health Policy', ['health policy']),
+    opt('area_global_health', 'Global Health', ['global health']),
+    opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
   research_other: [opt('area_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
 };
 
@@ -938,6 +1524,12 @@ const EXAM_NAME_OPTIONS: Record<string, CatalogOption[]> = {
     opt('exam_jee_advanced', 'JEE Advanced', ['jee advanced', 'jee adv']),
     opt('exam_gate', 'GATE', ['gate exam']),
     opt('exam_state_cet', 'State CET', ['cet', 'kcet', 'mht cet', 'state common entrance']),
+    opt('exam_bitsat', 'BITSAT', ['bitsat']),
+    opt('exam_viteee', 'VITEEE', ['viteee']),
+    opt('exam_srmjeee', 'SRMJEEE', ['srmjeee']),
+    opt('exam_mht_cet', 'MHT CET', ['mht cet', 'maharashtra cet']),
+    opt('exam_kcet', 'KCET', ['kcet', 'karnataka cet']),
+    opt('exam_wbjee', 'WBJEE', ['wbjee']),
     opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   exam_family_medical: [
@@ -960,13 +1552,16 @@ const EXAM_NAME_OPTIONS: Record<string, CatalogOption[]> = {
     opt('exam_ibps_po', 'IBPS PO', ['ibps po']),
     opt('exam_ibps_clerk', 'IBPS Clerk', ['ibps clerk']),
     opt('exam_sbi_po', 'SBI PO', ['sbi po']),
+    opt('exam_sbi_clerk', 'SBI Clerk', ['sbi clerk']),
     opt('exam_rbi_grade_b', 'RBI Grade B', ['rbi grade b', 'rbi']),
+    opt('exam_nabard_grade_a', 'NABARD Grade A', ['nabard grade a', 'nabard']),
     opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   exam_family_teaching: [
     opt('exam_ctet', 'CTET', ['ctet exam']),
     opt('exam_state_tet', 'State TET', ['tet', 'state tet']),
     opt('exam_ugc_net', 'UGC NET', ['net', 'ugc net']),
+    opt('exam_csir_net', 'CSIR NET', ['csir net']),
     opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   exam_family_state: [
@@ -975,8 +1570,64 @@ const EXAM_NAME_OPTIONS: Record<string, CatalogOption[]> = {
     opt('exam_state_teacher_eligibility', 'State teacher eligibility', ['state tet', 'teacher eligibility']),
     opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
+  exam_family_defence: [
+    opt('exam_nda', 'NDA', ['nda exam']),
+    opt('exam_cds', 'CDS', ['cds exam']),
+    opt('exam_afcat', 'AFCAT', ['afcat exam']),
+    opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_family_law: [
+    opt('exam_clat', 'CLAT', ['clat exam']),
+    opt('exam_ailet', 'AILET', ['ailet exam']),
+    opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_family_management: [
+    opt('exam_cat', 'CAT', ['cat exam']),
+    opt('exam_xat', 'XAT', ['xat exam']),
+    opt('exam_gmat', 'GMAT', ['gmat exam']),
+    opt('exam_cmat', 'CMAT', ['cmat exam']),
+    opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_family_design: [
+    opt('exam_nid_dat', 'NID DAT', ['nid dat', 'nid']),
+    opt('exam_nift', 'NIFT', ['nift exam']),
+    opt('exam_uceed', 'UCEED', ['uceed exam']),
+    opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_family_professional: [
+    opt('exam_ca_foundation', 'CA Foundation', ['ca foundation']),
+    opt('exam_ca_intermediate', 'CA Intermediate', ['ca intermediate', 'ca inter']),
+    opt('exam_ca_final', 'CA Final', ['ca final']),
+    opt('exam_cs_foundation', 'CS Foundation', ['cs foundation']),
+    opt('exam_cs_executive', 'CS Executive', ['cs executive']),
+    opt('exam_cs_professional', 'CS Professional', ['cs professional']),
+    opt('exam_cma_foundation', 'CMA Foundation', ['cma foundation']),
+    opt('exam_cma_intermediate', 'CMA Intermediate', ['cma intermediate']),
+    opt('exam_cma_final', 'CMA Final', ['cma final']),
+    opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
   exam_family_other: [opt('exam_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
 };
+
+const PCM_PAPERS: CatalogOption[] = [
+  opt('paper_physics', 'Physics'),
+  opt('paper_chemistry', 'Chemistry'),
+  opt('paper_mathematics', 'Mathematics', ['maths', 'math']),
+  opt('paper_biology', 'Biology'),
+  opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
+
+const PROFESSIONAL_PAPERS: CatalogOption[] = [
+  opt('paper_accounting', 'Accounting'),
+  opt('paper_business_laws', 'Business Laws', ['business law']),
+  opt('paper_mathematics_statistics', 'Mathematics and Statistics', ['maths', 'statistics']),
+  opt('paper_business_economics', 'Business Economics', ['economics']),
+  opt('paper_taxation', 'Taxation', ['tax']),
+  opt('paper_auditing', 'Auditing', ['audit']),
+  opt('paper_financial_management', 'Financial Management', ['finance']),
+  opt('paper_strategic_management', 'Strategic Management', ['strategy']),
+  opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+];
 
 const EXAM_PAPER_OPTIONS: Record<string, CatalogOption[]> = {
   exam_jee_main: [
@@ -1107,24 +1758,140 @@ const EXAM_PAPER_OPTIONS: Record<string, CatalogOption[]> = {
     opt('paper_language', 'Language'),
     opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
+  exam_bitsat: [...PCM_PAPERS],
+  exam_viteee: [...PCM_PAPERS],
+  exam_srmjeee: [...PCM_PAPERS],
+  exam_mht_cet: [...PCM_PAPERS],
+  exam_kcet: [...PCM_PAPERS],
+  exam_wbjee: [...PCM_PAPERS],
+  exam_sbi_clerk: [
+    opt('paper_reasoning', 'Reasoning', ['reasoning ability']),
+    opt('paper_quantitative_aptitude', 'Quantitative Aptitude', ['quant', 'maths']),
+    opt('paper_english_language', 'English Language', ['english']),
+    opt('paper_general_awareness', 'General Awareness', ['ga', 'awareness']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_nabard_grade_a: [
+    opt('paper_reasoning', 'Reasoning', ['reasoning ability']),
+    opt('paper_quantitative_aptitude', 'Quantitative Aptitude', ['quant', 'maths']),
+    opt('paper_english_language', 'English Language', ['english']),
+    opt('paper_general_awareness', 'General Awareness', ['ga', 'awareness']),
+    opt('paper_economic_social_issues', 'Economic and Social Issues', ['esi']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_csir_net: [
+    opt('paper_paper_1', 'Paper 1', ['paper i', 'general paper']),
+    opt('paper_subject_paper', 'Subject paper', ['subject']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_nda: [
+    opt('paper_mathematics', 'Mathematics', ['maths', 'math']),
+    opt('paper_general_ability', 'General Ability Test', ['gat']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_cds: [
+    opt('paper_english_language', 'English', ['english']),
+    opt('paper_general_knowledge', 'General Knowledge', ['gk']),
+    opt('paper_elementary_mathematics', 'Elementary Mathematics', ['maths']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_afcat: [
+    opt('paper_verbal_ability', 'Verbal Ability', ['english']),
+    opt('paper_numerical_ability', 'Numerical Ability', ['maths']),
+    opt('paper_reasoning_military_aptitude', 'Reasoning and Military Aptitude', ['reasoning']),
+    opt('paper_general_awareness', 'General Awareness', ['ga']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_clat: [
+    opt('paper_english_language', 'English Language', ['english']),
+    opt('paper_current_affairs', 'Current Affairs including General Knowledge', ['current affairs', 'gk']),
+    opt('paper_legal_reasoning', 'Legal Reasoning', ['legal']),
+    opt('paper_logical_reasoning', 'Logical Reasoning', ['logical']),
+    opt('paper_quantitative_techniques', 'Quantitative Techniques', ['quant']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_ailet: [
+    opt('paper_english_language', 'English Language', ['english']),
+    opt('paper_current_affairs', 'Current Affairs', ['current affairs', 'gk']),
+    opt('paper_legal_reasoning', 'Legal Reasoning', ['legal']),
+    opt('paper_logical_reasoning', 'Logical Reasoning', ['logical']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_cat: [
+    opt('paper_quantitative_aptitude', 'Quantitative Aptitude', ['quant', 'maths']),
+    opt('paper_dilr', 'Data Interpretation and Logical Reasoning', ['dilr', 'logical reasoning']),
+    opt('paper_varc', 'Verbal Ability and Reading Comprehension', ['varc', 'verbal']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_xat: [
+    opt('paper_quantitative_aptitude', 'Quantitative Aptitude and Data Interpretation', ['quant', 'di']),
+    opt('paper_verbal_logical', 'Verbal and Logical Ability', ['verbal', 'logical']),
+    opt('paper_decision_making', 'Decision Making', ['decision']),
+    opt('paper_general_knowledge', 'General Knowledge', ['gk']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_gmat: [
+    opt('paper_quantitative_reasoning', 'Quantitative Reasoning', ['quant']),
+    opt('paper_verbal_reasoning', 'Verbal Reasoning', ['verbal']),
+    opt('paper_data_insights', 'Data Insights', ['data']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_cmat: [
+    opt('paper_quantitative_techniques', 'Quantitative Techniques', ['quant']),
+    opt('paper_logical_reasoning', 'Logical Reasoning', ['logical']),
+    opt('paper_language_comprehension', 'Language Comprehension', ['language']),
+    opt('paper_innovation_entrepreneurship', 'Innovation and Entrepreneurship', ['innovation']),
+    opt('paper_general_awareness', 'General Awareness', ['ga']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_nid_dat: [
+    opt('paper_design_aptitude', 'Design Aptitude Test', ['dat']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_nift: [
+    opt('paper_general_ability', 'General Ability Test', ['gat']),
+    opt('paper_creative_ability', 'Creative Ability Test', ['cat']),
+    opt('paper_situation_test', 'Situation Test', ['situation']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_uceed: [
+    opt('paper_design_aptitude', 'Part A: Design Aptitude', ['part a', 'design aptitude']),
+    opt('paper_drawing_design', 'Part B: Drawing and Design', ['part b', 'drawing']),
+    opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  exam_ca_foundation: [...PROFESSIONAL_PAPERS],
+  exam_ca_intermediate: [...PROFESSIONAL_PAPERS],
+  exam_ca_final: [...PROFESSIONAL_PAPERS],
+  exam_cs_foundation: [...PROFESSIONAL_PAPERS],
+  exam_cs_executive: [...PROFESSIONAL_PAPERS],
+  exam_cs_professional: [...PROFESSIONAL_PAPERS],
+  exam_cma_foundation: [...PROFESSIONAL_PAPERS],
+  exam_cma_intermediate: [...PROFESSIONAL_PAPERS],
+  exam_cma_final: [...PROFESSIONAL_PAPERS],
   exam_other: [opt('paper_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
 };
 
 const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
   work_technology: [
-    opt('role_software_engineering', 'Software engineering', ['software', 'developer', 'programming']),
+    opt('role_software_engineering', 'Software engineering', ['software', 'developer', 'programming', 'ಸಾಫ್ಟ್‌ವೇರ್', 'सॉफ्टवेयर']),
     opt('role_data_analytics', 'Data and analytics', ['data', 'analytics']),
     opt('role_devops_cloud', 'DevOps and cloud', ['devops', 'cloud']),
     opt('role_product_management', 'Product management', ['product']),
     opt('role_cybersecurity', 'Cybersecurity', ['security']),
+    opt('role_aiml', 'AI and machine learning', ['ai', 'ml', 'aiml']),
+    opt('role_quality_assurance', 'Quality assurance', ['qa', 'testing']),
+    opt('role_it_support', 'IT support', ['support', 'helpdesk']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_finance: [
-    opt('role_accounting', 'Accounting'),
+    opt('role_accounting', 'Accounting', ['ಲೆಕ್ಕಪತ್ರ', 'लेखांकन']),
     opt('role_risk_compliance', 'Risk and compliance', ['risk', 'compliance']),
     opt('role_investing', 'Investing', ['investment']),
     opt('role_banking', 'Banking'),
     opt('role_corporate_finance', 'Corporate finance', ['finance']),
+    opt('role_taxation', 'Taxation', ['tax']),
+    opt('role_audit', 'Audit', ['auditing']),
+    opt('role_insurance', 'Insurance'),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_operations: [
@@ -1132,6 +1899,9 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_project_management', 'Project management', ['project']),
     opt('role_process_improvement', 'Process improvement', ['process']),
     opt('role_customer_operations', 'Customer operations', ['customer']),
+    opt('role_logistics', 'Logistics'),
+    opt('role_procurement', 'Procurement', ['purchasing']),
+    opt('role_quality_management', 'Quality management', ['quality']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_healthcare: [
@@ -1139,6 +1909,8 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_healthcare_admin', 'Healthcare administration', ['administration']),
     opt('role_public_health', 'Public health'),
     opt('role_health_informatics', 'Health informatics', ['informatics']),
+    opt('role_nursing', 'Nursing'),
+    opt('role_pharmacy', 'Pharmacy'),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_law: [
@@ -1146,6 +1918,8 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_corporate_law', 'Corporate law', ['corporate']),
     opt('role_compliance', 'Compliance'),
     opt('role_intellectual_property', 'Intellectual property', ['ip']),
+    opt('role_criminal_law', 'Criminal law', ['criminal']),
+    opt('role_family_law', 'Family law', ['family']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_design: [
@@ -1153,13 +1927,17 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_ux_research', 'UX research', ['ux', 'user research']),
     opt('role_graphic_design', 'Graphic design', ['graphic']),
     opt('role_accessibility', 'Accessibility', ['a11y']),
+    opt('role_interaction_design', 'Interaction design', ['interaction']),
+    opt('role_service_design', 'Service design', ['service']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_education: [
-    opt('role_teaching', 'Teaching'),
+    opt('role_teaching', 'Teaching', ['ಶಿಕ್ಷಣ', 'शिक्षण']),
     opt('role_curriculum_design', 'Curriculum design', ['curriculum']),
     opt('role_assessment', 'Assessment'),
     opt('role_edtech', 'EdTech', ['education technology']),
+    opt('role_school_leadership', 'School leadership', ['leadership']),
+    opt('role_special_education', 'Special education', ['inclusive education']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_public_service: [
@@ -1167,6 +1945,7 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_administration', 'Administration'),
     opt('role_public_finance', 'Public finance', ['finance']),
     opt('role_governance', 'Governance'),
+    opt('role_diplomacy', 'Diplomacy', ['foreign service']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_sales: [
@@ -1174,6 +1953,8 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_account_management', 'Account management', ['accounts']),
     opt('role_sales_operations', 'Sales operations', ['sales ops']),
     opt('role_marketing', 'Marketing'),
+    opt('role_digital_marketing', 'Digital marketing', ['digital']),
+    opt('role_brand_management', 'Brand management', ['brand']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_management: [
@@ -1181,6 +1962,7 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
     opt('role_strategy', 'Strategy'),
     opt('role_leadership', 'Leadership'),
     opt('role_consulting', 'Consulting'),
+    opt('role_operations_management', 'Operations management', ['operations']),
     opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   work_other: [opt('role_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
@@ -1188,21 +1970,21 @@ const WORK_ROLE_OPTIONS: Record<string, CatalogOption[]> = {
 
 const EDUCATOR_SUBJECT_OPTIONS: Record<string, CatalogOption[]> = {
   educator_school: [
-    opt('edu_subject_mathematics', 'Mathematics', ['maths', 'math']),
-    opt('edu_subject_science', 'Science'),
-    opt('edu_subject_social_science', 'Social Science', ['social studies', 'sst']),
-    opt('edu_subject_languages', 'Languages', ['language']),
+    opt('edu_subject_mathematics', 'Mathematics', ['maths', 'math', 'ಗಣಿತ', 'गणित']),
+    opt('edu_subject_science', 'Science', ['ವಿಜ್ಞಾನ', 'विज्ञान']),
+    opt('edu_subject_social_science', 'Social Science', ['social studies', 'sst', 'ಸಮಾಜ ವಿಜ್ಞಾನ', 'सामाजिक विज्ञान']),
+    opt('edu_subject_languages', 'Languages', ['language', 'ಭಾಷೆ', 'भाषा']),
     opt('edu_subject_computer_science', 'Computer Science', ['cs', 'computer']),
-    opt('edu_subject_arts', 'Arts'),
+    opt('edu_subject_arts', 'Arts', ['ಕಲೆ', 'कला']),
     opt('edu_subject_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   educator_higher_education: [
-    opt('edu_subject_engineering', 'Engineering'),
-    opt('edu_subject_medicine', 'Medicine'),
-    opt('edu_subject_law', 'Law'),
-    opt('edu_subject_management', 'Management'),
+    opt('edu_subject_engineering', 'Engineering', ['ಎಂಜಿನಿಯರಿಂಗ್', 'इंजीनियरिंग']),
+    opt('edu_subject_medicine', 'Medicine', ['ವೈದ್ಯಕೀಯ', 'चिकित्सा']),
+    opt('edu_subject_law', 'Law', ['ಕಾನೂನು', 'कानून']),
+    opt('edu_subject_management', 'Management', ['ನಿರ್ವಹಣೆ', 'प्रबंधन']),
     opt('edu_subject_arts_humanities', 'Arts and Humanities', ['humanities', 'arts']),
-    opt('edu_subject_science', 'Science'),
+    opt('edu_subject_science', 'Science', ['ವಿಜ್ಞಾನ', 'विज्ञान']),
     opt('edu_subject_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   educator_vocational: [
@@ -1210,6 +1992,13 @@ const EDUCATOR_SUBJECT_OPTIONS: Record<string, CatalogOption[]> = {
     opt('edu_subject_information_technology', 'Information Technology', ['it']),
     opt('edu_subject_healthcare', 'Healthcare', ['health']),
     opt('edu_subject_hospitality', 'Hospitality', ['tourism']),
+    opt('edu_subject_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
+  ],
+  educator_early_childhood: [
+    opt('edu_subject_early_literacy', 'Early literacy', ['literacy', 'reading']),
+    opt('edu_subject_early_numeracy', 'Early numeracy', ['numeracy', 'maths']),
+    opt('edu_subject_play_based', 'Play-based learning', ['play']),
+    opt('edu_subject_child_development', 'Child development', ['development']),
     opt('edu_subject_other', "Other / I'm not sure", ['other', 'unsure', 'not sure']),
   ],
   educator_other: [opt('edu_subject_other', "Other / I'm not sure", ['other', 'unsure', 'not sure'])],
@@ -1227,6 +2016,12 @@ export const NODES: Record<string, CatalogNode> = {
     label: 'Which curriculum or board?',
     help: 'Textbook series such as NCERT are separate from the examining board.',
     options: BOARD_OPTIONS,
+  },
+  school_specialist: {
+    id: 'school_specialist',
+    label: 'Which specialist pathway?',
+    help: 'Specialist pathways are included only where recognised. Choose Other / I’m not sure if yours is missing.',
+    options: SPECIALIST_OPTIONS,
   },
   school_state: {
     id: 'school_state',
@@ -1426,6 +2221,42 @@ export const NODES: Record<string, CatalogNode> = {
     help: 'This is a reading preference and stays separate from room access.',
     options: INDEPENDENT_LANGUAGE_OPTIONS,
   },
+  book_club_genre: {
+    id: 'book_club_genre',
+    label: 'Which genre or reading focus?',
+    help: 'Choose a broad genre. You can add another path later.',
+    options: BOOK_CLUB_GENRE_OPTIONS,
+  },
+  book_club_focus: {
+    id: 'book_club_focus',
+    label: 'How do you want to read together?',
+    help: 'This helps choose a discussion format without sharing private notes.',
+    options: BOOK_CLUB_FOCUS_OPTIONS,
+  },
+  book_club_spoiler: {
+    id: 'book_club_spoiler',
+    label: 'What spoiler boundary should apply?',
+    help: 'Spoiler boundaries are preferences only and do not grant room access.',
+    options: BOOK_CLUB_SPOILER_OPTIONS,
+  },
+  parent_support: {
+    id: 'parent_support',
+    label: 'What kind of support are you looking for?',
+    help: 'This is a self-description only. Guardian privileges require separate approval.',
+    options: PARENT_SUPPORT_OPTIONS,
+  },
+  parent_stage: {
+    id: 'parent_stage',
+    label: 'Which stage are you supporting?',
+    help: 'Younger learner paths stay family-guided and gated.',
+    options: PARENT_STAGE_OPTIONS,
+  },
+  parent_goal: {
+    id: 'parent_goal',
+    label: 'What is your main goal?',
+    help: 'This helps choose safe guidance without collecting a child’s identity.',
+    options: PARENT_GOAL_OPTIONS,
+  },
 };
 
 export function getNodeOptions(nodeId: string, path: { role: string; steps: string[] }): CatalogOption[] {
@@ -1448,6 +2279,7 @@ export function getNodeOptions(nodeId: string, path: { role: string; steps: stri
     }
     case 'school_subject': {
       const board = steps[1];
+      if (board === 'board_specialist') return SPECIALIST_SUBJECTS;
       if (board === 'board_nios') {
         const stage = steps[2];
         if (stage === 'nios_obe_a' || stage === 'nios_obe_b' || stage === 'nios_obe_c') {
@@ -1678,6 +2510,60 @@ export const SHORTCUTS: Shortcut[] = [
     path: {
       role: 'student',
       steps: ['student_exam', 'exam_family_civil', 'exam_upsc_cse', 'paper_general_studies'],
+    },
+  },
+  {
+    tokens: ['icse', '9', 'science'],
+    path: {
+      role: 'student',
+      steps: ['student_school', 'board_cisce', 'class_9', 'subject_science'],
+    },
+  },
+  {
+    tokens: ['cbse', '7', 'science'],
+    path: {
+      role: 'student',
+      steps: ['student_school', 'board_cbse', 'class_7', 'subject_science'],
+    },
+  },
+  {
+    tokens: ['karnataka', 'sslc', 'science'],
+    path: {
+      role: 'student',
+      steps: ['student_school', 'board_state', 'state_karnataka', 'class_10', 'subject_science'],
+    },
+  },
+  {
+    tokens: ['cat'],
+    path: { role: 'exam_aspirant', steps: ['exam_family_management', 'exam_cat'] },
+  },
+  {
+    tokens: ['clat'],
+    path: { role: 'exam_aspirant', steps: ['exam_family_law', 'exam_clat'] },
+  },
+  {
+    tokens: ['nda'],
+    path: { role: 'exam_aspirant', steps: ['exam_family_defence', 'exam_nda'] },
+  },
+  {
+    tokens: ['ca', 'intermediate'],
+    path: {
+      role: 'exam_aspirant',
+      steps: ['exam_family_professional', 'exam_ca_intermediate'],
+    },
+  },
+  {
+    tokens: ['book', 'club', 'fiction'],
+    path: {
+      role: 'book_club',
+      steps: ['club_genre_fiction', 'club_focus_discussion', 'club_spoiler_none'],
+    },
+  },
+  {
+    tokens: ['parent', 'guardian'],
+    path: {
+      role: 'parent_guardian',
+      steps: ['parent_reading', 'parent_stage_middle', 'parent_goal_books'],
     },
   },
 ];

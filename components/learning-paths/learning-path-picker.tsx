@@ -11,6 +11,7 @@ import {
   filterOptions,
   getNode,
   isCompletePath,
+  pathFlags,
   removePath,
   replaceStep,
   resolvePath,
@@ -74,6 +75,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
   }, [draft, node, questionNodeId, query]);
   const shortcuts = useMemo(() => (query.trim() ? searchShortcuts(query) : []), [query]);
   const complete = draft ? editingStepIndex === null && isCompletePath(draft) : false;
+  const flags = draft ? pathFlags(draft) : { gated: false, familyGuided: false };
 
   useEffect(() => {
     if (draft) questionRef.current?.focus();
@@ -450,6 +452,11 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
             <div className={styles.summary}>
               <p className={styles.summaryLabel}>Selected path</p>
               <p className={styles.summaryValue}>{describePath(draft)}</p>
+              {(flags.gated || flags.familyGuided) && (
+                <p className={styles.gatedNote}>
+                  Family-guided · Gated — self-description only; does not grant access.
+                </p>
+              )}
             </div>
           )}
 

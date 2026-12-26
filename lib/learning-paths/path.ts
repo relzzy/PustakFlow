@@ -40,6 +40,12 @@ function nextNodeFor(role: string, steps: string[]): string | null {
         if (!steps[4]) return 'school_subject';
         return null;
       }
+      if (board === 'board_specialist') {
+        if (!steps[2]) return 'school_specialist';
+        if (!steps[3]) return 'school_class';
+        if (!steps[4]) return 'school_subject';
+        return null;
+      }
       if (board === 'board_nios') {
         if (!steps[2]) return 'school_stage_nios';
         if (!steps[3]) return 'school_subject';
@@ -140,6 +146,20 @@ function nextNodeFor(role: string, steps: string[]): string | null {
     return null;
   }
 
+  if (role === 'book_club') {
+    if (!steps[0]) return 'book_club_genre';
+    if (!steps[1]) return 'book_club_focus';
+    if (!steps[2]) return 'book_club_spoiler';
+    return null;
+  }
+
+  if (role === 'parent_guardian') {
+    if (!steps[0]) return 'parent_support';
+    if (!steps[1]) return 'parent_stage';
+    if (!steps[2]) return 'parent_goal';
+    return null;
+  }
+
   return null;
 }
 
@@ -182,6 +202,67 @@ export function canonicalizePath(path: LearningPath): LearningPath {
   if (!roleOption(path.role)) return { role: '', steps: [] };
   const resolved = resolvePath(path);
   return { role: path.role, steps: resolved.steps.map((step) => step.option.id) };
+}
+
+export const LEGACY_ID_MAP: Record<string, string> = {
+  school_student: 'student',
+  professional: 'working_professional',
+  teacher: 'educator',
+  reader: 'independent_reader',
+  bookclub: 'book_club',
+  guardian: 'parent_guardian',
+  cbse: 'board_cbse',
+  icse: 'board_cisce',
+  isc: 'board_cisce',
+  cisce: 'board_cisce',
+  nios: 'board_nios',
+  state_board: 'board_state',
+  karnataka: 'state_karnataka',
+  btech: 'ug_be_btech',
+  be_btech: 'ug_be_btech',
+  cse: 'branch_cse',
+  sem1: 'term_semester_1',
+  sem2: 'term_semester_2',
+  sem3: 'term_semester_3',
+  sem4: 'term_semester_4',
+  sem5: 'term_semester_5',
+  sem6: 'term_semester_6',
+  sem7: 'term_semester_7',
+  sem8: 'term_semester_8',
+};
+
+export function migratePath(path: LearningPath): LearningPath {
+  const role = LEGACY_ID_MAP[path.role] ?? path.role;
+  const steps = path.steps.map((step) => LEGACY_ID_MAP[step] ?? step);
+  return canonicalizePath({ role, steps });
+}
+
+export function subjectLookup(path: LearningPath): CatalogOption[] {
+  const resolved = resolvePath(path);
+  const subjectNodes = new Set(['school_subject', 'college_branch', 'exam_paper']);
+  if (resolved.nextNode && subjectNodes.has(resolved.nextNode)) {
+    return getNodeOptions(resolved.nextNode, path);
+  }
+  const subjectIndex = resolved.steps.findIndex((step) => subjectNodes.has(step.nodeId));
+  if (subjectIndex < 0) return [];
+  const subjectStep = resolved.steps[subjectIndex];
+  const prefix: LearningPath = {
+    role: path.role,
+    steps: resolved.steps.slice(0, subjectIndex).map((step) => step.option.id),
+  };
+  return getNodeOptions(subjectStep.nodeId, prefix);
+}
+
+export function pathFlags(path: LearningPath): { gated: boolean; familyGuided: boolean } {
+  const role = roleOption(path.role);
+  const resolved = resolvePath(path);
+  const options = [role, ...resolved.steps.map((step) => step.option)].filter(
+    (option): option is CatalogOption => Boolean(option),
+  );
+  return {
+    gated: options.some((option) => option.gated === true),
+    familyGuided: options.some((option) => option.familyGuided === true),
+  };
 }
 
 export function isCompletePath(path: LearningPath): boolean {
@@ -293,7 +374,7 @@ function normalizeText(value: string): string {
     .replace(/\bsemester\b|\bsemesters\b|\bsem\b/g, 'sem')
     .replace(/\byears?\b|\byrs?\b/g, 'year')
     .replace(/\bclasses?\b|\bstd\b|\bgrade\b/g, 'class')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 

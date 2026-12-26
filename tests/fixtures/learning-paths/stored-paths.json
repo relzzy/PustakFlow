@@ -75,5 +75,33 @@
       "steps": ["topic_personal_finance", "reader_goal_book_discussion", "language_kannada"]
     },
     "label": "Independent reader · Personal finance · Book discussion · Kannada"
+  },
+  {
+    "path": {
+      "role": "book_club",
+      "steps": ["club_genre_fiction", "club_focus_discussion", "club_spoiler_none"]
+    },
+    "label": "Reader / book club · Fiction · Book discussion · No spoilers"
+  },
+  {
+    "path": {
+      "role": "parent_guardian",
+      "steps": ["parent_reading", "parent_stage_middle", "parent_goal_books"]
+    },
+    "label": "Parent or guardian · Reading guidance · Classes 6–8 · Choose books"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_specialist", "specialist_msrvssb", "class_10", "subject_veda"]
+    },
+    "label": "Student · School · Specialist or other recognised pathway · Maharshi Sandipani Rashtriya Veda Sanskrit Shiksha Board · Class 10 · Veda"
+  },
+  {
+    "path": {
+      "role": "exam_aspirant",
+      "steps": ["exam_family_professional", "exam_ca_intermediate", "paper_accounting", "year_this_year"]
+    },
+    "label": "Exam aspirant · Professional qualification · CA Intermediate · Accounting · This year"
   }
 ]
