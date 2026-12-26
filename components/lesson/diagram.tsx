@@ -1,8 +1,12 @@
 'use client';
 import '@xyflow/react/dist/style.css';
-import { useMemo, useState } from 'react';
+import { Maximize2, Minimize2, Plus, Minus, Scan } from 'lucide-react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import {
   Handle,
+  ReactFlowProvider,
+  useReactFlow,
+  Background,
   MarkerType,
   Position,
   ReactFlow,
@@ -35,7 +39,7 @@ function LessonNode({ data }: NodeProps<Node<ConceptNodeData>>) {
           data.onSelect();
         }}
       >
-        <span>{data.label}</span>
+        <span title={data.label}>{data.label}</span>
       </button>
       <Handle
         type="source"
@@ -48,6 +52,41 @@ function LessonNode({ data }: NodeProps<Node<ConceptNodeData>>) {
 }
 
 const nodeTypes = { lesson: LessonNode };
+
+const fit = { padding: 0.24, minZoom: 0.15, maxZoom: 1 };
+
+function DiagramTools({ expanded }: { expanded: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  useEffect(() => {
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        void fitView(fit);
+      });
+    });
+    const canvas = ref.current?.closest('.diagram-block')?.querySelector('.lesson-canvas');
+    if (canvas) observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [fitView]);
+  return (
+    <div ref={ref} className="diagram-tools" hidden={!expanded}>
+      <button aria-label="Zoom out diagram" onClick={() => void zoomOut()}>
+        <Minus />
+      </button>
+      <button aria-label="Fit diagram" onClick={() => void fitView(fit)}>
+        <Scan />
+      </button>
+      <button aria-label="Zoom in diagram" onClick={() => void zoomIn()}>
+        <Plus />
+      </button>
+    </div>
+  );
+}
 
 export function LessonDiagram({
   diagram,
@@ -123,44 +162,70 @@ export function LessonDiagram({
     [layout.edges],
   );
 
-  const canvasHeight = Math.min(440, Math.max(250, layout.height + 24));
-  const heading = diagram.kind === 'flowchart' ? 'Concept flow' : 'Concept map';
+  const [expanded, expand] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  function toggle() {
+    expand(!expanded);
+    requestAnimationFrame(() => {
+      const drawer = section.current?.closest('.study-drawer');
+      if (drawer) drawer.scrollTop = 0;
+    });
+  }
+  const canvasHeight = Math.min(540, Math.max(260, layout.height + 32));
+  const heading = diagram.kind === 'flowchart' ? 'Flowchart' : 'Concept map';
 
   return (
-    <section className="lesson-block" aria-label={heading}>
-      <div className="lesson-section-head">
-        <h4>{heading}</h4>
-        <span className="lesson-hint">Select a step to view its source</span>
-      </div>
+    <section
+      ref={section}
+      className={'lesson-block diagram-block' + (expanded ? ' expanded' : '')}
+      aria-label={heading}
+      onKeyDown={(e) => {
+        if (expanded && e.key === 'Escape') {
+          e.preventDefault();
+          expand(false);
+        }
+      }}
+    >
+      <ReactFlowProvider key={expanded ? 'expanded' : 'inline'}>
+        <div className="lesson-section-head">
+          <h4>{heading}</h4>
+          <DiagramTools expanded={expanded} />
+          <button className="expand-diagram" aria-expanded={expanded} onClick={toggle}>
+            {expanded ? <Minimize2 /> : <Maximize2 />} {expanded ? 'Collapse' : 'Expand'}
+          </button>
+        </div>
 
-      <div className="lesson-canvas" style={{ height: canvasHeight }}>
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={nodeTypes}
-          onNodeClick={(_, node) => setSelectedId(node.id)}
-          fitView
-          fitViewOptions={{ padding: 0.28, minZoom: 0.55, maxZoom: 1 }}
-          minZoom={0.45}
-          maxZoom={1.35}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          zoomOnDoubleClick={false}
-          panOnScroll
-          preventScrolling={false}
-          proOptions={{ hideAttribution: true }}
-        />
-      </div>
-
-      <div className="lesson-node-chips" role="tablist" aria-label="Diagram steps">
+        <div className="lesson-canvas" style={{ height: canvasHeight }}>
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={nodeTypes}
+            onNodeClick={(_, node) => setSelectedId(node.id)}
+            fitView
+            fitViewOptions={fit}
+            minZoom={0.15}
+            maxZoom={2}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            zoomOnDoubleClick={false}
+            zoomOnScroll={false}
+            panOnDrag={expanded}
+            zoomOnPinch={expanded}
+            preventScrolling={false}
+          >
+            <Background color="var(--line)" gap={18} />
+          </ReactFlow>
+        </div>
+      </ReactFlowProvider>
+      <p className="lesson-hint">Select a step to see the supporting text.</p>
+      <div className="lesson-node-chips" role="group" aria-label="Diagram steps">
         {diagram.nodes.map((node) => (
           <button
             key={node.id}
             type="button"
-            role="tab"
             dir="auto"
-            aria-selected={selectedNode?.id === node.id}
+            aria-pressed={selectedNode?.id === node.id}
             className={'lesson-chip' + (selectedNode?.id === node.id ? ' active' : '')}
             onClick={() => setSelectedId(node.id)}
           >
@@ -170,7 +235,7 @@ export function LessonDiagram({
       </div>
 
       {selectedNode && (
-        <div className="lesson-node-detail" role="tabpanel" aria-label={selectedNode.label}>
+        <div className="lesson-node-detail" role="region" aria-label={selectedNode.label}>
           <div className="lesson-detail-head">
             <h5 dir="auto">{selectedNode.label}</h5>
             <ShowSource

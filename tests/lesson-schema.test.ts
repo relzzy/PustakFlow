@@ -243,7 +243,7 @@ test('lessonCacheKey varies with mode, language, model, and prompt version', asy
     parts,
     truncated: false,
   };
-  assert.equal(lessonPromptVersion, 'lesson-1');
+  assert.equal(lessonPromptVersion, 'lesson-2');
   const k1 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k2 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k3 = await lessonCacheKey(passage, 'exam', 'en', 'model-a');

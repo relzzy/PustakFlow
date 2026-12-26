@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, Circle, Coffee, Sparkles } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { listMastery, type ConceptMastery } from '@/lib/repository';
+import { getScopeSignal, studyPlanKeyForScope, subscribeScopeSignal } from '@/lib/auth/scope';
 import {
   addDaysIso,
   buildStudyPlan,
@@ -13,7 +14,9 @@ import {
 } from '@/lib/study-plan';
 import { EmptyState, Heading, Paper } from '../paper';
 
-const STORAGE_KEY = 'pustakflow.study-plan.v1';
+function storageKey() {
+  return studyPlanKeyForScope(getScopeSignal());
+}
 
 type SavedPrefs = {
   examDate: string;
@@ -55,19 +58,21 @@ const listeners = new Set<() => void>();
 
 function subscribePrefs(listener: () => void) {
   listeners.add(listener);
+  const unsubscribeScope = subscribeScopeSignal(() => listener());
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) listener();
+    if (event.key === storageKey()) listener();
   };
   window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
+    unsubscribeScope();
     window.removeEventListener('storage', onStorage);
   };
 }
 
 function readPrefsSnapshot() {
   try {
-    return localStorage.getItem(STORAGE_KEY) ?? EMPTY_SNAPSHOT;
+    return localStorage.getItem(storageKey()) ?? EMPTY_SNAPSHOT;
   } catch {
     return EMPTY_SNAPSHOT;
   }
@@ -92,7 +97,7 @@ function parsePrefs(raw: string): SavedPrefs {
 
 function savePrefs(next: SavedPrefs) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(storageKey(), JSON.stringify(next));
   } catch {
     /* Ignore storage restrictions. */
   }
@@ -112,13 +117,24 @@ export function StudyPlanClient() {
   );
   const rawPrefs = useSyncExternalStore(subscribePrefs, readPrefsSnapshot, () => EMPTY_SNAPSHOT);
   const prefs = useMemo(() => parsePrefs(rawPrefs), [rawPrefs]);
-  const [mastery, setMastery] = useState<ConceptMastery[]>([]);
+  const scope = useSyncExternalStore(subscribeScopeSignal, getScopeSignal, () => 'guest');
+  const [masteryState, setMasteryState] = useState<{ scope: string; records: ConceptMastery[] }>({
+    scope,
+    records: [],
+  });
+  const mastery = useMemo(
+    () => (masteryState.scope === scope ? masteryState.records : []),
+    [masteryState, scope],
+  );
 
   useEffect(() => {
     let live = true;
-    listMastery()
+    const active = scope;
+    listMastery(undefined, active)
       .then((records) => {
-        if (live) setMastery(records);
+        if (live && getScopeSignal() === active) {
+          setMasteryState({ scope: active, records });
+        }
       })
       .catch(() => {
         /* Mastery store is optional until quizzes are taken. */
@@ -126,7 +142,7 @@ export function StudyPlanClient() {
     return () => {
       live = false;
     };
-  }, [entries]);
+  }, [entries, scope]);
 
   function updatePrefs(updater: (prev: SavedPrefs) => SavedPrefs) {
     savePrefs(updater(prefs));

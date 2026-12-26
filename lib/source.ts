@@ -56,3 +56,26 @@ export type Citation = {
   page?: number;
   revision: string;
 };
+
+// PDF.js inserts line breaks between positioned text runs, while Reading mode
+// reflows them. Only use positional matching when the entire page agrees.
+export function mapTextRange(from: string, to: string, start: number, end: number) {
+  if (start < 0 || end <= start || end > from.length) return;
+  const quote = from.slice(start, end);
+  if (!quote.trim()) return;
+  if (from === to) return { start, end };
+  const compact = (s: string) => s.replace(/\s/g, '');
+  if (compact(from) !== compact(to)) {
+    const match = locate(to, quote);
+    return match?.unique ? { start: match.start, end: match.end } : undefined;
+  }
+  const left = compact(from.slice(0, start)).length;
+  const right = left + compact(quote).length;
+  let seen = 0;
+  let first = 0;
+  for (let i = 0; i < to.length; i++) {
+    if (/\s/.test(to[i])) continue;
+    if (seen === left) first = i;
+    if (++seen === right) return { start: first, end: i + 1 };
+  }
+}

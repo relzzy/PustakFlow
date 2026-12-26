@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
   Minus,
   Plus,
   Pause,
@@ -24,7 +25,7 @@ import { IconButton, Button, Modal } from './ui';
 import { Outline } from './outline';
 import { Original } from './pdf-page';
 import { Extract } from './extract';
-import { ShowSource } from './show-source';
+import { ShowSource, highlight } from './show-source';
 
 function PageJump({ n, count, go }: { n: number; count: number; go: (n: number) => void }) {
   return (
@@ -94,8 +95,8 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
   const save = usePosition(entry.id);
   const [pos, setPos] = useState<Position>(entry.position ?? { offset: 0, page: 1 });
   const n = pos.page ?? 1,
-    mode = pos.mode ?? 'Original',
     zoom = pos.zoom ?? 1;
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [focus, setFocus] = useState(false),
     [paused, pause] = useState(false);
   const [page, setPage] = useState<Page>(),
@@ -110,6 +111,10 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
     active = page?.number === n ? page : undefined;
   const visible = original?.pageNumber === n ? original : undefined;
   const text = active ? current(active) : undefined;
+  // This reader mounts only after the local file has opened on the client.
+  const [phone] = useState(() => window.matchMedia('(max-width: 44rem)').matches);
+  const mode =
+    pos.mode ?? (phone && text?.text.trim() && !active?.uncertain ? 'Reading' : 'Original');
   const go = useCallback(
     (next: Position, quote?: Citation) => {
       if (!next.page || !Number.isInteger(next.page) || next.page < 1 || next.page > doc.numPages)
@@ -126,7 +131,7 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
     go({ ...pos, page, offset: 0 });
   }
   function jump(ref: Citation) {
-    go({ ...pos, mode: 'Original', page: ref.page, offset: 0 }, ref);
+    go({ ...pos, mode, page: ref.page, offset: 0 }, ref);
   }
   useEffect(() => {
     let live = true;
@@ -191,12 +196,24 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
     return () => observer.disconnect();
   }, [pos, settings, visible, text, focus]);
   useEffect(() => {
+    const prose = scroll.current?.querySelector<HTMLElement>('.prose');
+    if (!source || !prose || mode !== 'Reading') return;
+    const frame = requestAnimationFrame(() => highlight(prose, source));
+    return () => {
+      cancelAnimationFrame(frame);
+      CSS.highlights?.delete('source');
+    };
+  }, [source, mode, text]);
+  useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
+        e.shiftKey ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
-        document.querySelector('[role=dialog],[role=menu]') ||
+        [...document.querySelectorAll('[role=dialog],[role=menu]')].some(
+          (el) => el.getClientRects().length,
+        ) ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         !window.getSelection()?.isCollapsed
@@ -250,14 +267,16 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
         const start = range.startOffset,
           end = Math.min(start + 600, range.endOffset);
         const quote = text.text.slice(start, end);
-        if (quote.trim()) return jump({ ...fallback, start, end, quote });
+        if (quote.trim())
+          return go({ ...pos, mode: 'Original', offset: 0 }, { ...fallback, start, end, quote });
       }
     }
-    jump(fallback);
+    go({ ...pos, mode: 'Original', offset: 0 }, fallback);
   }
   return (
     <div className={'reader pdf-reader' + (focus ? ' focused' : '')} style={readingStyle(settings)}>
       <ReaderToolbar
+        key={[n, mode, text?.revision, zoom].join('-')}
         navigation={<Outline doc={doc} navigate={navigate} />}
         source={{ doc: id, page: n, version: text, jump }}
         title={entry.title}
@@ -265,7 +284,8 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
         setFocus={setFocus}
         ribbon={<div className="pdf-mark">{ribbon}</div>}
       />
-      <div className="pdf-tools">
+      <div className={'pdf-tools' + (toolsOpen ? ' tools-open' : '')}>
+        <div className="pdf-progress" style={{ width: (100 * n) / doc.numPages + '%' }} />
         <div className="segments">
           {(['Original', 'Reading'] as const).map((v) => (
             <button
@@ -278,6 +298,14 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
           ))}
         </div>
         <PageJump n={n} count={doc.numPages} go={navigate} />
+        <IconButton
+          label="Page tools"
+          className="page-tools-toggle"
+          aria-expanded={toolsOpen}
+          onClick={() => setToolsOpen(!toolsOpen)}
+        >
+          <SlidersHorizontal />
+        </IconButton>
         {mode === 'Original' ? (
           <div className="zoom">
             <IconButton
@@ -328,7 +356,12 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
           </div>
         )}
       </div>
-      <div className="pdf-status">
+      <div
+        className={
+          'pdf-status' +
+          (active && (!text?.text.trim() || error || active.uncertain) ? ' attention' : '')
+        }
+      >
         {active?.label && active.label !== String(n) && <span>Printed {active.label}</span>}
         {progress !== undefined && progress < doc.numPages && (
           <button
@@ -387,11 +420,19 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
         {mode === 'Original' ? (
           visible && (
             <div className="pdf-frame">
-              <Original page={visible} zoom={zoom} source={source} />
+              <Original
+                page={visible}
+                zoom={zoom}
+                source={source}
+                sourceText={source ? text?.text : undefined}
+              />
             </div>
           )
         ) : (
           <article className="reading-sheet">
+            <div className="page-caption">
+              Page {n} <span>of</span> {doc.numPages}
+            </div>
             {text?.text.trim() ? (
               <div dir="auto" className="prose">
                 {text.text}
@@ -399,7 +440,7 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
             ) : (
               <p className="no-text">
                 {active
-                  ? 'No selectable text on this page. You can still read the original.'
+                  ? 'No selectable text on this page. Use Extract text above or switch to Original.'
                   : 'Reading page…'}
               </p>
             )}

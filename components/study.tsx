@@ -1,21 +1,18 @@
 'use client';
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { BookOpenText } from 'lucide-react';
+import { BookOpenText, ListChecks, Network, TextSelect } from 'lucide-react';
 import { type Passage, cacheKey, verifyQuote } from '@/lib/explanation';
 import { lessonCacheKey, resolveLessonResponse } from '@/lib/lesson';
-import {
-  availability,
-  post,
-  postLesson,
-  postTeachBack,
-  postTranslate,
-  postTts,
-} from '@/lib/cloud';
+import { availability, post, postLesson, postTeachBack, postTranslate, postTts } from '@/lib/cloud';
 import { answer, cachedLesson, type Answer } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import { Button } from './ui';
 import { ShowSource } from './show-source';
-import { LessonPanel, type LessonCacheLookup, type LessonRequestHandler } from './lesson/lesson-panel';
+import {
+  LessonPanel,
+  type LessonCacheLookup,
+  type LessonRequestHandler,
+} from './lesson/lesson-panel';
 import { QuizPanel } from './quiz/quiz-panel';
 import { clipTranslateText } from './quiz/mastery';
 import { ReadAloud } from './voice/read-aloud';
@@ -28,16 +25,22 @@ import {
   type TtsHandler,
 } from './voice/types';
 
+export type StudyTab = 'explain' | 'lesson' | 'quiz';
+
 export function Study({
   passage: p,
   jump,
+  initialTab,
+  choose,
   requestLesson,
 }: {
   passage: Passage;
   jump: (c: Citation) => void;
+  initialTab: StudyTab;
+  choose?: (tab: StudyTab) => void;
   requestLesson?: LessonRequestHandler;
 }) {
-  const [tab, setTab] = useState<'explain' | 'lesson' | 'quiz'>('explain');
+  const [tab, setTab] = useState(initialTab);
   const [result, setResult] = useState<Answer>(),
     [key, setKey] = useState(''),
     [model, setModel] = useState('');
@@ -70,7 +73,8 @@ export function Study({
       disable(config.error ?? '');
     }
     check().catch(() => {
-      if (!signal.aborted) fail('Could not check the saved explanation or server settings.');
+      if (!signal.aborted)
+        disable('Unable to check Sarvam. Check your connection and reopen Study.');
     });
     return () => {
       controller.abort();
@@ -161,7 +165,11 @@ export function Study({
       if (!res.evaluation) {
         throw Error('Teach-back evaluation was unavailable. Try again.');
       }
-      const hit = verifyQuote(p.parts, res.evaluation.citation.blockId, res.evaluation.citation.quote);
+      const hit = verifyQuote(
+        p.parts,
+        res.evaluation.citation.blockId,
+        res.evaluation.citation.quote,
+      );
       if (!hit) {
         throw Error('Could not verify the teach-back citation against your passage.');
       }
@@ -210,7 +218,11 @@ export function Study({
     const activeModel = config.model;
     const hash = await lessonCacheKey(passage, mode, language, activeModel);
     const saved = await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision);
-    if (saved) return { supported: true, lesson: saved.lesson };
+    signal.throwIfAborted();
+    if (saved) {
+      const verified = resolveLessonResponse(passage.parts, { lesson: saved.lesson });
+      if (verified.ok) return { supported: true, lesson: verified.value };
+    }
 
     const data = await postLesson(
       {
@@ -221,11 +233,11 @@ export function Study({
       signal,
     );
     signal.throwIfAborted();
-    if (data.model !== activeModel)
+    if (data.model !== activeModel || data.mode !== mode || data.language !== language)
       throw Error('Lesson model did not match the server configuration.');
     const checked = resolveLessonResponse(passage.parts, { lesson: data.lesson });
     if (!checked.ok) throw Error('Unable to verify this lesson against your passage.');
-    await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision, {
+    const stored = await cachedLesson(passage.doc, passage.page ?? 0, hash, passage.revision, {
       lesson: checked.value,
       model: data.model,
       mode: data.mode,
@@ -233,48 +245,51 @@ export function Study({
       revision: passage.revision,
       createdAt: Date.now(),
     });
+    if (!stored) throw Error('The passage changed or was removed. Reopen the source to continue.');
     return { supported: true, lesson: checked.value };
   };
 
   const shownExplanation =
     result && explainLang !== 'en' && translations[explainLang]
       ? translations[explainLang]!
-      : result?.explanation ?? '';
+      : (result?.explanation ?? '');
 
   return (
     <section className="study-content">
-      <div className="segments study-tabs" role="tablist" aria-label="Study tools">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'explain'}
-          onClick={() => setTab('explain')}
-        >
-          Explain
+      <div className="segments study-tabs" role="group" aria-label="Study tools">
+        <button type="button" aria-pressed={tab === 'lesson'} onClick={() => setTab('lesson')}>
+          <Network /> Diagram
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'lesson'}
-          onClick={() => setTab('lesson')}
-        >
-          Visual lesson
+        <button type="button" aria-pressed={tab === 'explain'} onClick={() => setTab('explain')}>
+          <BookOpenText /> Explain
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'quiz'}
-          onClick={() => setTab('quiz')}
-        >
-          Quiz
+        <button type="button" aria-pressed={tab === 'quiz'} onClick={() => setTab('quiz')}>
+          <ListChecks /> Quiz
         </button>
       </div>
+      <div className="study-scope">
+        <strong>
+          {p.selection ? 'Selected text' : p.page ? 'Current page' : 'Current section'}
+        </strong>
+        {choose && (
+          <button onClick={() => choose(tab)}>
+            <TextSelect /> Choose paragraphs
+          </button>
+        )}
+      </div>
+      {p.truncated && (
+        <p role="alert">
+          Only the first part fits. Review the shortened text below or choose fewer paragraphs
+          (3,200 characters or 24 blocks maximum).
+        </p>
+      )}
 
       {tab === 'lesson' ? (
         <LessonPanel
           passage={p}
           jump={jump}
           requestLesson={requestLesson ?? defaultRequestLesson}
+          unavailable={blocked}
           loadCachedLesson={requestLesson ? undefined : loadCachedLesson}
           onSpeak={blocked ? undefined : handleSpeak}
         />

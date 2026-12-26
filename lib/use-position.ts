@@ -1,19 +1,23 @@
 'use client';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSession } from './session';
+import { getScopeSignal } from './auth/scope';
 import type { Position } from './repository';
 
 export function usePosition(id: string) {
   const { update } = useSession();
-  const pending = useRef<Position | null>(null);
+  const pending = useRef<{ position: Position; scope: string } | null>(null);
   const timer = useRef<number>(undefined);
+
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
-    if (pending.current) {
-      void update(id, { position: pending.current });
-      pending.current = null;
+    const snapshot = pending.current;
+    pending.current = null;
+    if (snapshot && snapshot.scope === getScopeSignal()) {
+      void update(id, { position: snapshot.position });
     }
   }, [id, update]);
+
   useEffect(() => {
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', flush);
@@ -23,9 +27,10 @@ export function usePosition(id: string) {
       flush();
     };
   }, [flush]);
+
   return useCallback(
     (position: Position, now = false) => {
-      pending.current = position;
+      pending.current = { position, scope: getScopeSignal() };
       window.clearTimeout(timer.current);
       if (now) flush();
       else timer.current = window.setTimeout(flush, 220);
