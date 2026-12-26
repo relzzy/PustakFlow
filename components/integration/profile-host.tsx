@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ProfileView, type ProfileDraft } from '@/components/profile-view';
 import { LearningPathPicker, type LearningPath } from '@/components/learning-paths';
+import { PrivacyHost } from '@/components/integration/privacy-host';
 import { useAccount, usePrivatePreferences, useTourCheckpoint } from '@/lib/auth';
 import { nextTourCheckpoint, pathsEqual, toProfileState } from '@/lib/integration/adapters';
 
@@ -99,6 +100,7 @@ export function ProfileHost() {
         router.push('/');
       }}
       onContinue={() => router.push('/')}
+      privacy={<PrivacyHost />}
     />
   );
 }
