@@ -18,6 +18,7 @@ import {
   getScopeSignal,
   subscribeScopeSignal,
 } from './auth/scope';
+import { purgeDocumentReviewCards } from './integration/review-store';
 
 export type { Entry } from './repository';
 export type Appearance = {
@@ -246,6 +247,7 @@ function useEntries() {
       const opScope = scopeRef.current;
       try {
         await repo.erase(id, opScope);
+        await purgeDocumentReviewCards(opScope, id).catch(() => 0);
         if (scopeRef.current !== opScope) return;
         setState((prev) =>
           prev.scope === opScope

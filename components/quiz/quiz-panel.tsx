@@ -24,6 +24,11 @@ import { Button } from '../ui';
 import { ShowSource } from '../show-source';
 import { ReadAloud } from '../voice/read-aloud';
 import { toVoiceLang, type TtsHandler } from '../voice/types';
+import { getScopeSignal } from '@/lib/auth/scope';
+import {
+  openScopedReviewStore,
+  saveQuizQuestionForReview,
+} from '@/lib/integration/review-store';
 import { summarizeMastery } from './mastery';
 
 const languageNames: Record<QuizLanguage, string> = {
@@ -58,6 +63,7 @@ export function QuizPanel({
   const [adaptations, setAdaptations] = useState<Record<string, VerifiedAdaptation>>({});
   const [adaptingId, setAdaptingId] = useState<string>('');
   const [adaptError, setAdaptError] = useState<Record<string, string>>({});
+  const [savedReviewIds, setSavedReviewIds] = useState<Record<string, 'saved' | 'error'>>({});
   const [mastery, setMastery] = useState<ConceptMastery[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -149,6 +155,29 @@ export function QuizPanel({
       onAnswered?.();
     } catch {
       /* Keep quiz interactive even if browser storage is restricted. */
+    }
+  }
+
+  async function saveForTomorrow(q: VerifiedQuizQuestion) {
+    try {
+      const store = openScopedReviewStore(getScopeSignal());
+      await saveQuizQuestionForReview(store, {
+        documentId: p.doc,
+        page: p.page ?? 0,
+        revision: p.revision,
+        questionId: q.id,
+        prompt: q.prompt,
+        answer: q.options[q.correctIndex],
+        evidence: {
+          blockId: q.citation.blockId,
+          quote: q.citation.quote,
+          start: q.citation.start,
+          end: q.citation.end,
+        },
+      });
+      setSavedReviewIds((prev) => ({ ...prev, [q.id]: 'saved' }));
+    } catch {
+      setSavedReviewIds((prev) => ({ ...prev, [q.id]: 'error' }));
     }
   }
 
@@ -433,6 +462,21 @@ export function QuizPanel({
                         </div>
                       </div>
                     )}
+
+                    <div className="adapt-cta">
+                      <Button
+                        variant="outline"
+                        disabled={savedReviewIds[q.id] === 'saved'}
+                        onClick={() => void saveForTomorrow(q)}
+                      >
+                        {savedReviewIds[q.id] === 'saved'
+                          ? 'Saved for tomorrow'
+                          : 'Review tomorrow'}
+                      </Button>
+                      {savedReviewIds[q.id] === 'error' && (
+                        <p role="alert">Could not save this review card. Check browser storage.</p>
+                      )}
+                    </div>
                   </div>
                 )}
               </article>
