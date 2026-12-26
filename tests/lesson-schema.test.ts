@@ -220,9 +220,10 @@ test('rejects invented quotes, unknown blockIds, and ragged tables', () => {
 });
 
 test('strict JSON schema marks every top-level field required and rejects extras', () => {
-  assert.equal(lessonJsonSchema.json_schema.strict, true);
-  assert.equal(lessonJsonSchema.json_schema.schema.additionalProperties, false);
-  assert.deepEqual(lessonJsonSchema.json_schema.schema.required, [
+  const format = lessonJsonSchema(['s1', 's2']);
+  assert.equal(format.json_schema.strict, true);
+  assert.equal(format.json_schema.schema.additionalProperties, false);
+  assert.deepEqual(format.json_schema.schema.required, [
     'supported',
     'title',
     'summary',
@@ -243,7 +244,7 @@ test('lessonCacheKey varies with mode, language, model, and prompt version', asy
     parts,
     truncated: false,
   };
-  assert.equal(lessonPromptVersion, 'lesson-2');
+  assert.equal(lessonPromptVersion, 'lesson-3');
   const k1 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k2 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k3 = await lessonCacheKey(passage, 'exam', 'en', 'model-a');

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { maxInput, verifyQuote, type Fragment, type Passage } from './explanation';
 
-export const lessonPromptVersion = 'lesson-2';
+export const lessonPromptVersion = 'lesson-3';
 export const lessonMaxInput = maxInput;
 export const lessonMaxBlocks = 24;
 export const lessonBlockIdPattern = /^[ps]\d+-b\d+$/;
@@ -61,10 +61,11 @@ export const lessonRequestSchema = z
 
 export type LessonRequest = z.infer<typeof lessonRequestSchema>;
 
+export const lessonMaxQuote = 600;
 const evidenceQuoteSchema = z
   .object({
     blockId: z.string().min(1).max(64),
-    quote: z.string().min(1).max(600),
+    quote: z.string().min(1).max(lessonMaxQuote),
   })
   .strict();
 
@@ -81,7 +82,7 @@ export const lessonTermSchema = z
     term: z.string().min(1).max(120),
     definition: z.string().min(1).max(500),
     blockId: z.string().min(1).max(64),
-    quote: z.string().min(1).max(600),
+    quote: z.string().min(1).max(lessonMaxQuote),
   })
   .strict();
 
@@ -109,7 +110,7 @@ export const lessonDiagramNodeSchema = z
     label: z.string().min(1).max(80),
     summary: z.string().min(1).max(360),
     blockId: z.string().min(1).max(64),
-    quote: z.string().min(1).max(600),
+    quote: z.string().min(1).max(lessonMaxQuote),
   })
   .strict();
 
@@ -130,7 +131,7 @@ export const lessonDiagramSchema = z
   })
   .strict();
 
-// Strict-JSON-Schema-compatible shape returned by Sarvam chat completions.
+// Lesson after the server has expanded model-selected source IDs to original evidence.
 // All fields are required; table and edge labels are nullable; equations may be [].
 // When supported is false, callers ignore lesson content fields and show an honest decline.
 export const lessonModelOutputSchema = z
@@ -148,128 +149,144 @@ export const lessonModelOutputSchema = z
 
 export type LessonModelOutput = z.infer<typeof lessonModelOutputSchema>;
 
-export const lessonJsonSchema = {
-  type: 'json_schema',
-  json_schema: {
-    name: 'interactive_lesson',
-    strict: true,
-    schema: {
-      type: 'object',
-      properties: {
-        supported: { type: 'boolean' },
-        title: { type: 'string' },
-        summary: { type: 'string' },
-        sections: {
-          type: 'array',
-          items: {
+const nodeId = { type: 'string', enum: ['n1', 'n2', 'n3', 'n4', 'n5'] };
+export function lessonJsonSchema(sourceIds: string[]) {
+  const sourceId = { type: 'string', enum: sourceIds };
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: 'interactive_lesson',
+      strict: true,
+      schema: {
+        type: 'object',
+        properties: {
+          supported: { type: 'boolean' },
+          title: { type: 'string' },
+          summary: { type: 'string' },
+          sections: {
+            type: 'array',
+            maxItems: 2,
+            items: {
+              type: 'object',
+              properties: {
+                heading: { type: 'string' },
+                explanation: { type: 'string' },
+                citations: {
+                  type: 'array',
+                  maxItems: 1,
+                  items: {
+                    type: 'object',
+                    properties: {
+                      sourceId,
+                    },
+                    required: ['sourceId'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ['heading', 'explanation', 'citations'],
+              additionalProperties: false,
+            },
+          },
+          terms: {
+            type: 'array',
+            maxItems: 3,
+            items: {
+              type: 'object',
+              properties: {
+                term: { type: 'string' },
+                definition: { type: 'string' },
+                sourceId,
+              },
+              required: ['term', 'definition', 'sourceId'],
+              additionalProperties: false,
+            },
+          },
+          table: {
+            anyOf: [
+              {
+                type: 'object',
+                properties: {
+                  caption: { type: 'string' },
+                  headers: { type: 'array', items: { type: 'string' } },
+                  rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                  sourceId,
+                },
+                required: ['caption', 'headers', 'rows', 'sourceId'],
+                additionalProperties: false,
+              },
+              { type: 'null' },
+            ],
+          },
+          equations: {
+            type: 'array',
+            maxItems: 2,
+            items: {
+              type: 'object',
+              properties: {
+                label: { type: 'string' },
+                expression: { type: 'string' },
+                explanation: { type: 'string' },
+                sourceId,
+              },
+              required: ['label', 'expression', 'explanation', 'sourceId'],
+              additionalProperties: false,
+            },
+          },
+          diagram: {
             type: 'object',
             properties: {
-              heading: { type: 'string' },
-              explanation: { type: 'string' },
-              citations: {
+              kind: { type: 'string', enum: [...lessonDiagramKinds] },
+              nodes: {
                 type: 'array',
+                maxItems: 5,
                 items: {
                   type: 'object',
                   properties: {
-                    blockId: { type: 'string' },
-                    quote: { type: 'string' },
+                    id: nodeId,
+                    label: { type: 'string' },
+                    summary: { type: 'string' },
+                    sourceId,
                   },
-                  required: ['blockId', 'quote'],
+                  required: ['id', 'label', 'summary', 'sourceId'],
+                  additionalProperties: false,
+                },
+              },
+              edges: {
+                type: 'array',
+                maxItems: 6,
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', enum: ['e1', 'e2', 'e3', 'e4', 'e5', 'e6'] },
+                    from: nodeId,
+                    to: nodeId,
+                    label: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+                  },
+                  required: ['id', 'from', 'to', 'label'],
                   additionalProperties: false,
                 },
               },
             },
-            required: ['heading', 'explanation', 'citations'],
+            required: ['kind', 'nodes', 'edges'],
             additionalProperties: false,
           },
         },
-        terms: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              term: { type: 'string' },
-              definition: { type: 'string' },
-              blockId: { type: 'string' },
-              quote: { type: 'string' },
-            },
-            required: ['term', 'definition', 'blockId', 'quote'],
-            additionalProperties: false,
-          },
-        },
-        table: {
-          anyOf: [
-            {
-              type: 'object',
-              properties: {
-                caption: { type: 'string' },
-                headers: { type: 'array', items: { type: 'string' } },
-                rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
-                blockId: { type: 'string' },
-              },
-              required: ['caption', 'headers', 'rows', 'blockId'],
-              additionalProperties: false,
-            },
-            { type: 'null' },
-          ],
-        },
-        equations: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              label: { type: 'string' },
-              expression: { type: 'string' },
-              explanation: { type: 'string' },
-              blockId: { type: 'string' },
-            },
-            required: ['label', 'expression', 'explanation', 'blockId'],
-            additionalProperties: false,
-          },
-        },
-        diagram: {
-          type: 'object',
-          properties: {
-            kind: { type: 'string', enum: [...lessonDiagramKinds] },
-            nodes: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: { type: 'string' },
-                  label: { type: 'string' },
-                  summary: { type: 'string' },
-                  blockId: { type: 'string' },
-                  quote: { type: 'string' },
-                },
-                required: ['id', 'label', 'summary', 'blockId', 'quote'],
-                additionalProperties: false,
-              },
-            },
-            edges: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  id: { type: 'string' },
-                  from: { type: 'string' },
-                  to: { type: 'string' },
-                  label: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-                },
-                required: ['id', 'from', 'to', 'label'],
-                additionalProperties: false,
-              },
-            },
-          },
-          required: ['kind', 'nodes', 'edges'],
-          additionalProperties: false,
-        },
+        required: [
+          'supported',
+          'title',
+          'summary',
+          'sections',
+          'terms',
+          'table',
+          'equations',
+          'diagram',
+        ],
+        additionalProperties: false,
       },
-      required: ['supported', 'title', 'summary', 'sections', 'terms', 'table', 'equations', 'diagram'],
-      additionalProperties: false,
     },
-  },
-} as const;
+  } as const;
+}
 
 export type VerifiedQuote = {
   blockId: string;

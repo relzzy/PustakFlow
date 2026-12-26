@@ -8,7 +8,6 @@ import {
   sttLanguages,
   sttModes,
   teachBackJsonSchema,
-  toSarvamLanguage,
   validateTranslateRequest,
   validateTtsRequest,
   validateVoiceParts,
@@ -21,11 +20,7 @@ import {
   type TtsResponse,
   type VoiceLanguage,
 } from '../voice';
-
-const translateApiResponse = z.object({
-  translated_text: z.string(),
-  source_language_code: z.string().optional(),
-});
+import { translateText } from './translate';
 
 const ttsApiResponse = z.object({
   audios: z.array(z.string().min(1)).min(1),
@@ -144,26 +139,9 @@ export function translateRequest(req: Request) {
 
     let task = pendingTranslate.get(key);
     if (!task) {
-      task = (async () => {
-        charge(1);
-        const body = JSON.stringify({
-          input: text,
-          source_language_code: toSarvamLanguage(source),
-          target_language_code: toSarvamLanguage(target),
-          model: 'sarvam-translate:v1',
-          mode: 'formal',
-        });
-        const res = await sarvam('translate', req.signal, body, undefined, 131072);
-        const parsed = translateApiResponse.safeParse(res);
-        if (!parsed.success || !parsed.data.translated_text.trim()) {
-          throw new Problem('Sarvam did not return a usable translation.', 502);
-        }
-        return {
-          translatedText: parsed.data.translated_text.trim(),
-          source,
-          target,
-        };
-      })().finally(() => pendingTranslate.delete(key));
+      task = translateText(text, source, target, req.signal)
+        .then((translatedText) => ({ translatedText, source, target }))
+        .finally(() => pendingTranslate.delete(key));
       pendingTranslate.set(key, task);
     }
 
