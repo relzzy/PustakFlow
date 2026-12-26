@@ -1,4 +1,4 @@
-import { locate, type Citation } from './source';
+import { locate, mapTextRange, type Citation } from './source';
 import type { Block, Version } from './repository';
 export const promptVersion = 'passage-1';
 export const maxInput = 3200;
@@ -21,44 +21,64 @@ export type StudySource = {
   jump: (c: Citation) => void;
 };
 
-export function capture(source: StudySource): Passage {
-  const { doc, page, notes } = source;
+type Span = { start: number; end: number };
+
+export function capture(source: StudySource): Passage | undefined {
   const selection = window.getSelection();
-  const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+  if (!selection?.rangeCount || selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
   const root = document.querySelector('#content .prose, #content .textLayer');
-  const chosen = !!range && !range.collapsed && !!root?.contains(range.commonAncestorContainer);
+  if (!root || !range.intersectsNode(root)) return;
+  // Clip drags that cross the heading or page margin to the actual text.
+  const clipped = range.cloneRange();
+  if (!root.contains(range.startContainer)) clipped.setStart(root, 0);
+  if (!root.contains(range.endContainer)) clipped.setEnd(root, root.childNodes.length);
+  if (clipped.collapsed) return;
+  if (
+    root.classList.contains('prose') &&
+    clipped.startContainer === root.firstChild &&
+    clipped.endContainer === root.firstChild
+  ) {
+    return passageFor(source, { start: clipped.startOffset, end: clipped.endOffset });
+  }
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  before.setEnd(clipped.startContainer, clipped.startOffset);
+  const start = before.toString().length;
+  const text = source.notes ?? source.version?.text ?? '';
+  const span = mapTextRange(root.textContent, text, start, start + clipped.toString().length);
+  if (span) return passageFor(source, span);
+  return {
+    doc: source.doc,
+    page: source.page,
+    revision: source.version?.revision ?? 'notes-1',
+    selection: true,
+    parts: [],
+    truncated: false,
+    error:
+      'This highlight does not match the extracted text. Choose paragraphs or switch to Reading.',
+  };
+}
+
+export function passageFor(source: StudySource, span?: Span): Passage {
+  const { doc, page, notes } = source;
   const data = source.version;
   const text = notes ?? data?.text ?? '';
   const base = {
     doc,
     page,
     revision: data?.revision ?? 'notes-1',
-    selection: chosen,
+    selection: !!span,
     parts: [],
     truncated: false,
   };
-  if (!text.trim())
+  if (!text.length)
     return { ...base, error: 'This page has no readable text. Extract or correct the page first.' };
   let start = 0,
     end = text.length;
-  if (chosen) {
-    if (
-      root?.classList.contains('prose') &&
-      range.startContainer === root.firstChild &&
-      range.endContainer === root.firstChild
-    ) {
-      start = range.startOffset;
-      end = range.endOffset;
-    } else {
-      const hit = locate(text, selection!.toString());
-      if (!hit?.unique)
-        return {
-          ...base,
-          error: 'This selection could not be located precisely. Select it in Reading instead.',
-        };
-      start = hit.start;
-      end = hit.end;
-    }
+  if (span) {
+    start = span.start;
+    end = span.end;
   } else if (notes) {
     const offset = source.anchor?.() ?? 0;
     const previous = notes.lastIndexOf('\n\n', offset);
@@ -67,7 +87,8 @@ export function capture(source: StudySource): Passage {
     const next = notes.indexOf('\n\n', offset + 1);
     if (next > start) end = next;
   }
-  const until = Math.min(end, start + maxInput);
+  let until = Math.min(end, start + maxInput);
+  if (until < end && /[\uD800-\uDBFF]/.test(text[until - 1])) until--;
   const blocks: Block[] = data?.blocks ?? [{ id: 's' + start + '-b0', start, end: until }];
   const parts: Fragment[] = [];
   let truncated = until < end;

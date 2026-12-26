@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { maxInput, verifyQuote, type Fragment, type Passage } from './explanation';
 
-export const lessonPromptVersion = 'lesson-1';
+export const lessonPromptVersion = 'lesson-2';
 export const lessonMaxInput = maxInput;
 export const lessonMaxBlocks = 24;
 export const lessonBlockIdPattern = /^[ps]\d+-b\d+$/;

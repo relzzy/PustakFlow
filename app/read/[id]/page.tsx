@@ -7,7 +7,7 @@ import { PDFReader } from '@/components/pdf-reader';
 import { usePosition } from '@/lib/use-position';
 import { content } from '@/lib/repository';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { type Entry, useSession, useAppearance } from '@/lib/session';
 import { ReaderToolbar, Ribbon } from '@/components/reader-toolbar';
 import { deriveTitle } from '@/lib/title';
@@ -138,6 +138,10 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
       }}
     />
   );
+  const minutes = useMemo(
+    () => Math.max(1, Math.ceil((entry.text.match(/\S+/g)?.length ?? 0) / 220)),
+    [entry.text],
+  );
   const style = readingStyle(settings);
   return (
     <div className={'reader' + (focus ? ' focused' : '')} style={style}>
@@ -168,6 +172,9 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
       <main id="content" tabIndex={-1} className="reading-sheet">
         <div className="mark-track">{ribbon}</div>
         <article>
+          <div className="page-caption">
+            <BookOpen /> {entry.kind === 'TXT' ? 'Text' : 'Notes'} <span>·</span> {minutes} min read
+          </div>
           {entry.title === openingTitle ? (
             <h1 className="sr-only">{entry.title}</h1>
           ) : (

@@ -8,10 +8,12 @@ export function Original({
   page,
   zoom,
   source,
+  sourceText,
 }: {
   page: PDFPageProxy;
   zoom: number;
   source?: Citation;
+  sourceText?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [error, fail] = useState('');
@@ -46,7 +48,7 @@ export function Original({
       if (!active || ticket !== sequence) return;
       layer = new pdf.TextLayer({ textContentSource: data, container: overlay, viewport: view });
       await layer.render();
-      if (active && ticket === sequence && source) highlight(overlay, source);
+      if (active && ticket === sequence && source) highlight(overlay, source, sourceText);
     }
     let width = 0;
     const observer = new ResizeObserver(() => {
@@ -70,7 +72,7 @@ export function Original({
       canvas.width = canvas.height = 0;
       root.replaceChildren();
     };
-  }, [page, source, zoom]);
+  }, [page, source, sourceText, zoom]);
   const view = page.getViewport({ scale: 1 });
   return (
     <>

@@ -23,7 +23,9 @@
   align-self: flex-start;
 }
 .pdf-tools {
-  gap: clamp(24px, 6vw, 96px);
+  position: relative;
+  flex: none;
+  gap: clamp(12px, 4vw, 56px);
   justify-content: center;
   padding: 8px 16px;
   background: var(--sheet);
@@ -46,11 +48,12 @@
 }
 .page-jump input {
   width: 58px;
+  min-height: 40px;
   padding: 6px;
   text-align: center;
   background: var(--sheet);
   color: var(--ink);
-  border: 1px solid var(--outline);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .zoom button:nth-child(2) {
@@ -65,6 +68,7 @@
   cursor: pointer;
 }
 .pdf-status {
+  background: var(--canvas);
   gap: 16px;
   flex-wrap: wrap;
   justify-content: center;
@@ -93,6 +97,7 @@
   overflow: auto;
   min-height: 0;
   flex: 1;
+  scroll-padding-bottom: 108px;
   overflow-anchor: none;
   outline-offset: -3px;
   overscroll-behavior: contain;
@@ -102,7 +107,7 @@
 }
 .pdf-frame {
   width: min(100% - 56px, 54rem);
-  margin: 24px auto 60px;
+  margin: 12px auto 0;
 }
 .pdf-original {
   position: relative;
@@ -116,7 +121,7 @@
   height: 100%;
 }
 .pdf-scroll .reading-sheet {
-  margin-block: 24px 48px;
+  margin-block: 24px 0;
   min-height: calc(100% - 48px);
 }
 .pdf-reader.focused .pdf-tools,
@@ -225,36 +230,15 @@
   }
 }
 @media (max-width: 44rem) {
-  .pdf-tools {
-    padding: 6px 8px 0;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0 4px;
-  }
-  .pdf-tools .segments {
-    width: auto;
-  }
-  .pdf-tools .segments button {
-    font-size: 0.8rem;
-    padding: 0 5px;
-  }
+  .pdf-tools .segments button,
   .pdf-tools .page-jump {
-    gap: 3px;
     font-size: 0.8rem;
   }
   .page-jump input {
-    width: 44px;
     font-size: 1rem;
   }
-  .pdf-actions,
-  .zoom {
-    grid-column: 1/-1;
-    justify-content: center;
-  }
   .pdf-status {
-    gap: 0 12px;
     font-size: 0.77rem;
-    background: var(--canvas);
   }
   .pdf-frame {
     width: 100%;
@@ -269,14 +253,6 @@
   }
   .pdf-original {
     box-shadow: none;
-  }
-}
-@media (max-width: 23rem) {
-  .pdf-tools .icon-button {
-    min-width: 36px;
-  }
-  .pdf-tools .segments button {
-    padding-inline: 3px;
   }
 }
 .extract-body {
@@ -340,25 +316,8 @@
   font-weight: 600;
   color: var(--primary);
 }
-@media (max-width: 44rem) {
-  .modal.drawer:has(.study-content) {
-    max-height: 94dvh;
-  }
-  .study-content {
-    gap: 14px;
-    margin-top: 18px;
-  }
-}
 .pdf-scroll .prose {
   text-wrap: pretty;
-}
-.pdf-scroll .reading-sheet {
-  padding-block: clamp(46px, 5.5vw, 76px);
-}
-@media (max-width: 44rem) {
-  .pdf-scroll .reading-sheet {
-    padding-block: 32px 60px;
-  }
 }
 .outline-list {
   width: min(21rem, calc(100vw - 24px));
@@ -381,4 +340,83 @@
 }
 .outline-list > button:hover {
   background: var(--recess);
+}
+
+/* Keep the page controls together while reserving room for the study dock. */
+.pdf-progress {
+  position: absolute;
+  inset: auto auto -1px 0;
+  height: 2px;
+  background: var(--primary);
+  transition: width 180ms var(--ease);
+}
+.pdf-tools .page-tools-toggle {
+  display: none;
+}
+.pdf-reader:not(.focused) .pdf-scroll {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+.pdf-original canvas {
+  user-select: none;
+}
+.textLayer,
+.textLayer span,
+.prose {
+  -webkit-user-select: text;
+  user-select: text;
+}
+@media (max-width: 52rem) {
+  .pdf-tools {
+    display: grid;
+    padding: 5px 8px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 4px;
+  }
+  .pdf-tools .page-tools-toggle {
+    display: inline-flex;
+  }
+  .pdf-tools .segments {
+    width: min(100%, 12rem);
+  }
+  .pdf-tools .segments button {
+    min-height: 38px;
+    padding-inline: 2px;
+  }
+  .pdf-tools .page-jump {
+    gap: 1px;
+  }
+  .page-jump input {
+    width: 40px;
+    padding-inline: 2px;
+  }
+  .pdf-tools .zoom,
+  .pdf-tools .pdf-actions {
+    grid-column: 1/-1;
+    justify-content: center;
+  }
+  .pdf-tools:not(.tools-open) :is(.zoom, .pdf-actions),
+  .pdf-tools:not(.tools-open) + .pdf-status:not(.attention):not(:has([role='alert'])) {
+    display: none;
+  }
+  .pdf-status {
+    gap: 0 10px;
+  }
+}
+@media (max-width: 25rem) {
+  .pdf-tools {
+    padding-inline: 4px;
+    gap: 0 2px;
+  }
+  .pdf-tools .icon-button {
+    min-width: 36px;
+  }
+  .pdf-tools .segments button {
+    font-size: 0.75rem;
+  }
+  .page-jump input {
+    width: 34px;
+  }
+  .page-jump span {
+    font-size: 0.75rem;
+  }
 }
