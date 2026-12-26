@@ -29,6 +29,14 @@ const languageInstructions: Record<LessonLanguage, string> = {
   en: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear English.',
   kn: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Kannada (ಕನ್ನಡ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
   hi: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Hindi (हिन्दी). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  ta: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Tamil (தமிழ்). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  te: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Telugu (తెలుగు). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  ml: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Malayalam (മലയാളം). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  bn: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Bengali (বাংলা). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  mr: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Marathi (मराठी). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  gu: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Gujarati (ગુજરાતી). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  pa: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Punjabi (ਪੰਜਾਬੀ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  od: 'Write titles, summaries, headings, explanations, definitions, captions, labels, and table text in clear Odia (ଓଡ଼ିଆ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
 };
 
 const baseInstruction =

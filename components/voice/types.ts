@@ -1,10 +1,29 @@
-export type VoiceLangCode = 'en-IN' | 'kn-IN' | 'hi-IN';
-export type ShortLangCode = 'en' | 'kn' | 'hi';
+export type VoiceLangCode =
+  | 'en-IN'
+  | 'kn-IN'
+  | 'hi-IN'
+  | 'ta-IN'
+  | 'te-IN'
+  | 'ml-IN'
+  | 'bn-IN'
+  | 'mr-IN'
+  | 'gu-IN'
+  | 'pa-IN'
+  | 'od-IN';
+export type ShortLangCode = 'en' | 'kn' | 'hi' | 'ta' | 'te' | 'ml' | 'bn' | 'mr' | 'gu' | 'pa' | 'od';
 
 export const VOICE_LANGUAGES: { code: VoiceLangCode; short: ShortLangCode; label: string }[] = [
   { code: 'en-IN', short: 'en', label: 'English' },
   { code: 'kn-IN', short: 'kn', label: 'ಕನ್ನಡ' },
   { code: 'hi-IN', short: 'hi', label: 'हिन्दी' },
+  { code: 'ta-IN', short: 'ta', label: 'தமிழ்' },
+  { code: 'te-IN', short: 'te', label: 'తెలుగు' },
+  { code: 'ml-IN', short: 'ml', label: 'മലയാളം' },
+  { code: 'bn-IN', short: 'bn', label: 'বাংলা' },
+  { code: 'mr-IN', short: 'mr', label: 'मराठी' },
+  { code: 'gu-IN', short: 'gu', label: 'ગુજરાતી' },
+  { code: 'pa-IN', short: 'pa', label: 'ਪੰਜਾਬੀ' },
+  { code: 'od-IN', short: 'od', label: 'ଓଡ଼ିଆ' },
 ];
 
 export const MAX_TRANSLATE_CHARS = 2000;
@@ -46,9 +65,7 @@ export type TeachBackHandler = (args: {
 }) => Promise<TeachBackResult>;
 
 export function toVoiceLang(code: ShortLangCode): VoiceLangCode {
-  if (code === 'kn') return 'kn-IN';
-  if (code === 'hi') return 'hi-IN';
-  return 'en-IN';
+  return `${code}-IN` as VoiceLangCode;
 }
 
 export function clampTtsText(text: string): string {

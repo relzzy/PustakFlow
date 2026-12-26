@@ -43,11 +43,24 @@ const chatResponseSchema = z.object({
 const ttsResponseLimit = 6 * 1024 * 1024;
 const maxMultipartBytes = maxSttBytes + 256 * 1024;
 
+const EVAL_LANGUAGE_NAMES: Record<Exclude<SttLanguage, 'unknown' | 'en-IN'>, string> = {
+  'kn-IN': 'Kannada (ಕನ್ನಡ)',
+  'hi-IN': 'Hindi (हिन्दी)',
+  'ta-IN': 'Tamil (தமிழ்)',
+  'te-IN': 'Telugu (తెలుగు)',
+  'ml-IN': 'Malayalam (മലയാളം)',
+  'bn-IN': 'Bengali (বাংলা)',
+  'mr-IN': 'Marathi (मराठी)',
+  'gu-IN': 'Gujarati (ગુજરાતી)',
+  'pa-IN': 'Punjabi (ਪੰਜਾਬੀ)',
+  'od-IN': 'Odia (ଓଡ଼ିଆ)',
+};
+
 function evalLanguageRule(language: SttLanguage) {
-  if (language === 'kn-IN')
-    return 'Write understood, missed, misconception, and encouragement in clear Kannada (ಕನ್ನಡ). Keep quote an EXACT verbatim substring copied unchanged from its source block.';
-  if (language === 'hi-IN')
-    return 'Write understood, missed, misconception, and encouragement in clear Hindi (हिन्दी). Keep quote an EXACT verbatim substring copied unchanged from its source block.';
+  if (language !== 'unknown' && language !== 'en-IN') {
+    const label = EVAL_LANGUAGE_NAMES[language];
+    return `Write understood, missed, misconception, and encouragement in clear ${label}. Keep quote an EXACT verbatim substring copied unchanged from its source block.`;
+  }
   return 'Write understood, missed, misconception, and encouragement in clear English (or the learner’s language). Keep quote an EXACT verbatim substring copied unchanged from its source block.';
 }
 

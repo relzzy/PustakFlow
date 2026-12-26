@@ -14,7 +14,15 @@ test('voice language codes and contract limits match CHE-8 agreement', () => {
   assert.equal(toVoiceLang('en'), 'en-IN');
   assert.equal(toVoiceLang('kn'), 'kn-IN');
   assert.equal(toVoiceLang('hi'), 'hi-IN');
-  assert.equal(VOICE_LANGUAGES.length, 3);
+  assert.equal(toVoiceLang('ta'), 'ta-IN');
+  assert.equal(toVoiceLang('te'), 'te-IN');
+  assert.equal(toVoiceLang('ml'), 'ml-IN');
+  assert.equal(toVoiceLang('bn'), 'bn-IN');
+  assert.equal(toVoiceLang('mr'), 'mr-IN');
+  assert.equal(toVoiceLang('gu'), 'gu-IN');
+  assert.equal(toVoiceLang('pa'), 'pa-IN');
+  assert.equal(toVoiceLang('od'), 'od-IN');
+  assert.equal(VOICE_LANGUAGES.length, 11);
   assert.equal(MAX_TRANSLATE_CHARS, 2000);
   assert.equal(MAX_TTS_CHARS, 1200);
   assert.equal(MAX_STT_SECONDS, 30);

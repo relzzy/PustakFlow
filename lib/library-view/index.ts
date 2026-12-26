@@ -70,12 +70,28 @@ const LESSON_LANGUAGE_LABELS: Record<LessonLanguage, string> = {
   en: 'English',
   kn: 'ಕನ್ನಡ',
   hi: 'हिन्दी',
+  ta: 'தமிழ்',
+  te: 'తెలుగు',
+  ml: 'മലയാളം',
+  bn: 'বাংলা',
+  mr: 'मराठी',
+  gu: 'ગુજરાતી',
+  pa: 'ਪੰਜਾਬੀ',
+  od: 'ଓଡ଼ିଆ',
 };
 
 const LESSON_LANGUAGE_SEARCH_ALIASES: Record<LessonLanguage, string> = {
   en: 'en english',
   kn: 'kn kannada ಕನ್ನಡ',
   hi: 'hi hindi हिन्दी',
+  ta: 'ta tamil தமிழ்',
+  te: 'te telugu తెలుగు',
+  ml: 'ml malayalam മലയാളം',
+  bn: 'bn bengali bangla বাংলা',
+  mr: 'mr marathi मराठी',
+  gu: 'gu gujarati ગુજરાતી',
+  pa: 'pa punjabi ਪੰਜਾਬੀ',
+  od: 'od or odia oriya ଓଡ଼ିଆ',
 };
 
 const UTC_DATE_FORMATTER = new Intl.DateTimeFormat('en-IN', {

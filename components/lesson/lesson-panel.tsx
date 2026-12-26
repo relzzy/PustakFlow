@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Network } from 'lucide-react';
 import type { Passage } from '@/lib/explanation';
 import {
+  LESSON_LANGUAGE_LABELS,
   lessonLanguages,
   lessonModes,
   resolveLessonResponse,
@@ -35,11 +36,7 @@ const modeNames: Record<LessonMode, string> = {
   exam: 'Exam',
 };
 
-const languageNames: Record<LessonLanguage, string> = {
-  en: 'English',
-  kn: 'ಕನ್ನಡ',
-  hi: 'हिन्दी',
-};
+const languageNames: Record<LessonLanguage, string> = LESSON_LANGUAGE_LABELS;
 
 export function LessonPanel({
   passage: p,
