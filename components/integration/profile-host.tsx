@@ -1,0 +1,104 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ProfileView, type ProfileDraft } from '@/components/profile-view';
+import { LearningPathPicker, type LearningPath } from '@/components/learning-paths';
+import { useAccount, usePrivatePreferences, useTourCheckpoint } from '@/lib/auth';
+import { nextTourCheckpoint, pathsEqual, toProfileState } from '@/lib/integration/adapters';
+
+type DraftBundle = {
+  scope: string;
+  draft: ProfileDraft;
+  paths: LearningPath[];
+};
+
+export function ProfileHost() {
+  const router = useRouter();
+  const { status, scope, saving, error, signOut, clearError } = useAccount();
+  const { preferences, saveDisplayName, saveLanguage, savePaths } = usePrivatePreferences();
+  const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  const [bundle, setBundle] = useState<DraftBundle | null>(null);
+  const [saveError, setSaveError] = useState<string | undefined>(undefined);
+
+  const savedPaths = useMemo<LearningPath[]>(
+    () => preferences.paths.map(({ role, steps }) => ({ role, steps })),
+    [preferences.paths],
+  );
+  const savedDraft = useMemo<ProfileDraft>(
+    () => ({
+      displayName: preferences.displayName,
+      language: preferences.language,
+    }),
+    [preferences.displayName, preferences.language],
+  );
+
+  // Immediately drop any unsaved edits from a previous identity when scope switches.
+  const activeDraft = bundle && bundle.scope === scope ? bundle.draft : savedDraft;
+  const activePaths = bundle && bundle.scope === scope ? bundle.paths : savedPaths;
+
+  const dirty =
+    activeDraft.displayName !== savedDraft.displayName ||
+    activeDraft.language !== savedDraft.language ||
+    !pathsEqual(activePaths, savedPaths);
+
+  async function handleSave() {
+    setSaveError(undefined);
+    clearError();
+    const [nameRes, langRes, pathsRes] = await Promise.all([
+      activeDraft.displayName !== savedDraft.displayName
+        ? saveDisplayName(activeDraft.displayName)
+        : Promise.resolve({ ok: true }),
+      activeDraft.language !== savedDraft.language
+        ? saveLanguage(activeDraft.language)
+        : Promise.resolve({ ok: true }),
+      !pathsEqual(activePaths, savedPaths)
+        ? savePaths(activePaths)
+        : Promise.resolve({ ok: true }),
+    ]);
+
+    if (!nameRes.ok || !langRes.ok || !pathsRes.ok) {
+      setSaveError('Could not save your profile preferences. Check your connection and retry.');
+      return;
+    }
+    setBundle(null);
+  }
+
+  return (
+    <ProfileView
+      state={toProfileState(status)}
+      value={activeDraft}
+      saving={saving}
+      dirty={dirty}
+      error={saveError ?? error?.message}
+      onChange={(next) => {
+        setSaveError(undefined);
+        setBundle({ scope, draft: next, paths: activePaths });
+      }}
+      paths={
+        <LearningPathPicker
+          value={activePaths}
+          onChange={(next) => {
+            setSaveError(undefined);
+            setBundle({ scope, draft: activeDraft, paths: next });
+          }}
+          onSkip={() => {
+            setBundle({ scope, draft: activeDraft, paths: savedPaths });
+          }}
+        />
+      }
+      onSave={() => {
+        void handleSave();
+      }}
+      onSignIn={() => router.push('/auth?next=/profile')}
+      onSignOut={() => {
+        setBundle(null);
+        void signOut();
+      }}
+      onReplay={() => {
+        void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'replay'));
+        router.push('/');
+      }}
+      onContinue={() => router.push('/')}
+    />
+  );
+}

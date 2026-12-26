@@ -3,6 +3,8 @@ import { useRef, useState, useEffect, useEffectEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, FolderOpen, ArrowRight, FileUp, TextCursorInput } from 'lucide-react';
 import { type Entry, useSession } from '@/lib/session';
+import { useTourCheckpoint } from '@/lib/auth';
+import { nextTourCheckpoint } from '@/lib/integration/adapters';
 import { deriveTitle } from '@/lib/title';
 import { inspect } from '@/lib/pdf';
 import { Button, Modal, Field, SessionNote } from './ui';
@@ -36,6 +38,7 @@ export function AddDocument() {
     trigger = useRef<HTMLButtonElement>(null),
     job = useRef<AbortController | null>(null);
   const { entries, add, unavailable, refresh } = useSession();
+  const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
   const router = useRouter();
   function clear() {
     setError('');
@@ -167,6 +170,7 @@ export function AddDocument() {
       signal.throwIfAborted();
       try {
         await add({ ...draft.entry, temporary: !!temporary || unavailable }, draft.data, signal);
+        void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'imported'));
         read(draft.entry.id);
       } catch (err) {
         signal.throwIfAborted();

@@ -43,11 +43,13 @@ export function QuizPanel({
   blocked,
   jump,
   onSpeak,
+  onAnswered,
 }: {
   passage: Passage;
   blocked?: string;
   jump: (c: Citation) => void;
   onSpeak?: TtsHandler;
+  onAnswered?: () => void;
 }) {
   const [language, setLanguage] = useState<QuizLanguage>('en');
   const [count, setCount] = useState<QuizCount>(3);
@@ -144,6 +146,7 @@ export function QuizPanel({
         ts: Date.now(),
       });
       await refreshMastery();
+      onAnswered?.();
     } catch {
       /* Keep quiz interactive even if browser storage is restricted. */
     }

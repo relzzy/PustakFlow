@@ -1,15 +1,16 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LibraryBig, CalendarDays, UsersRound, Sun, Moon } from 'lucide-react';
+import { LibraryBig, CalendarDays, Compass, UserRound, Sun, Moon } from 'lucide-react';
 import { useAppearance } from '@/lib/session';
 import { IconButton } from './ui';
 import { Appearance } from './appearance';
 
 const sections = [
+  { name: 'Today', href: '/today', icon: Compass },
   { name: 'Library', href: '/', icon: LibraryBig },
   { name: 'Study plan', href: '/study-plan', icon: CalendarDays },
-  { name: 'Rooms', href: '/rooms', icon: UsersRound },
+  { name: 'Profile', href: '/profile', icon: UserRound },
 ];
 function NavItem({ item, active }: { item: (typeof sections)[number]; active: boolean }) {
   return (
@@ -23,6 +24,7 @@ export function Masthead() {
   const path = usePathname();
   const { settings, change } = useAppearance();
   const night = settings.theme === 'night';
+  const activeIndex = sections.findIndex((item) => path === item.href);
   return (
     <header className="masthead">
       <div className="wrap mast-inner">
@@ -43,12 +45,15 @@ export function Masthead() {
           {sections.map((item) => (
             <NavItem key={item.href} item={item} active={path === item.href} />
           ))}
-          <span
-            className="underline"
-            style={{
-              transform: `translateX(${sections.findIndex((item) => path === item.href) * 100}%)`,
-            }}
-          />
+          {activeIndex >= 0 && (
+            <span
+              className="underline"
+              style={{
+                width: `${100 / sections.length}%`,
+                transform: `translateX(${activeIndex * 100}%)`,
+              }}
+            />
+          )}
         </nav>
         <div className="mast-tools">
           <IconButton
