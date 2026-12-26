@@ -1,0 +1,489 @@
+{
+  "validEvents": [
+    {
+      "schemaVersion": 1,
+      "eventId": "evt-a-1",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 12, "offset": 40, "mode": "Reading", "zoom": 1.25 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "evt-b-2",
+      "deviceId": "device-b",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "dueAt": 1700000000000,
+      "updatedAt": 2000,
+      "approvedFields": ["dueAt"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "evt-a-3",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-b",
+      "kind": "progress",
+      "position": { "page": 3, "offset": 0 },
+      "updatedAt": 1500,
+      "approvedFields": ["position"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "evt-a-4",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-c",
+      "kind": "tombstone",
+      "updatedAt": 3000,
+      "deleted": true,
+      "approvedFields": []
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "evt-b-5",
+      "deviceId": "device-b",
+      "accountId": "acct-a",
+      "documentRef": "doc-new",
+      "kind": "relink",
+      "relinkOf": "doc-old",
+      "updatedAt": 2500,
+      "approvedFields": []
+    }
+  ],
+  "invalidPayloads": [
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-title",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "title": "Private book title"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-content",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "content": "Private document text"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-filename",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "filename": "private-notes.pdf"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-hash",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "fileHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-audio",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "audio": "data:audio/wav;base64,AAAA"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-transcript",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "transcript": "spoken answer"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-answers",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "answers": ["A", "B"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-concept",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "conceptLabel": "Photosynthesis"
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-filename-ref",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "private-notes.pdf",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-hash-ref",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-unknown",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"],
+      "unexpected": true
+    },
+    {
+      "schemaVersion": 2,
+      "eventId": "bad-version",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["position"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-approved",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "approvedFields": ["dueAt"]
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-tombstone",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "tombstone",
+      "position": { "page": 1 },
+      "updatedAt": 1000,
+      "deleted": true,
+      "approvedFields": []
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-relink",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "relink",
+      "relinkOf": "doc-a",
+      "updatedAt": 1000,
+      "approvedFields": []
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "bad-position",
+      "deviceId": "device-a",
+      "accountId": "acct-a",
+      "documentRef": "doc-a",
+      "kind": "progress",
+      "position": { "page": -1, "mode": "Scroll" },
+      "updatedAt": 1000,
+      "approvedFields": ["position"]
+    },
+    null
+  ],
+  "divergingDevices": {
+    "accountId": "acct-a",
+    "local": [
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-1",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-a",
+        "kind": "progress",
+        "position": { "page": 10, "offset": 5 },
+        "updatedAt": 1000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-2",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-a",
+        "kind": "progress",
+        "dueAt": 1800000000000,
+        "updatedAt": 2000,
+        "approvedFields": ["dueAt"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-3",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-b",
+        "kind": "tombstone",
+        "updatedAt": 3000,
+        "deleted": true,
+        "approvedFields": []
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-4",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-c",
+        "kind": "progress",
+        "position": { "page": 4, "offset": 20 },
+        "updatedAt": 4000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-10",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-d",
+        "kind": "progress",
+        "position": { "page": 1 },
+        "updatedAt": 5000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-11",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-e",
+        "kind": "progress",
+        "position": { "page": 1 },
+        "updatedAt": 6000,
+        "approvedFields": ["position"]
+      }
+    ],
+    "remote": [
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-1",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-a",
+        "kind": "progress",
+        "position": { "page": 10, "offset": 5 },
+        "updatedAt": 1000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-6",
+        "deviceId": "device-b",
+        "accountId": "acct-a",
+        "documentRef": "doc-a",
+        "kind": "progress",
+        "position": { "page": 15, "offset": 0 },
+        "updatedAt": 1500,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-7",
+        "deviceId": "device-b",
+        "accountId": "acct-a",
+        "documentRef": "doc-b",
+        "kind": "progress",
+        "position": { "page": 2 },
+        "updatedAt": 3500,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-8",
+        "deviceId": "device-b",
+        "accountId": "acct-a",
+        "documentRef": "doc-c",
+        "kind": "progress",
+        "position": { "page": 3 },
+        "updatedAt": 3500,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-9",
+        "deviceId": "device-b",
+        "accountId": "acct-b",
+        "documentRef": "doc-a",
+        "kind": "progress",
+        "position": { "page": 99 },
+        "updatedAt": 9000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-10",
+        "deviceId": "device-b",
+        "accountId": "acct-a",
+        "documentRef": "doc-d",
+        "kind": "progress",
+        "position": { "page": 2 },
+        "updatedAt": 5000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "evt-12",
+        "deviceId": "device-b",
+        "accountId": "acct-a",
+        "documentRef": "doc-e",
+        "kind": "progress",
+        "position": { "page": 2 },
+        "updatedAt": 6000,
+        "approvedFields": ["position"]
+      }
+    ],
+    "expected": {
+      "duplicates": ["evt-1"],
+      "tombstones": ["doc-b"],
+      "ignored": [{ "eventId": "evt-7", "reason": "tombstoned" }],
+      "rejected": [{ "eventId": "evt-9", "reason": "account_mismatch" }],
+      "conflictReasons": ["duplicate_event_id_mismatch", "same_timestamp_conflict"],
+      "state": {
+        "doc-a": { "position": { "page": 15, "offset": 0 }, "dueAt": 1800000000000 },
+        "doc-b": { "deleted": true },
+        "doc-c": { "position": { "page": 4, "offset": 20 } },
+        "doc-d": { "position": { "page": 1 } },
+        "doc-e": { "position": { "page": 2 } }
+      }
+    }
+  },
+  "relink": {
+    "events": [
+      {
+        "schemaVersion": 1,
+        "eventId": "relink-1",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-old",
+        "kind": "progress",
+        "position": { "page": 2 },
+        "updatedAt": 1000,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "relink-2",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-old2",
+        "kind": "progress",
+        "position": { "page": 3 },
+        "updatedAt": 1100,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "relink-3",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-missing",
+        "kind": "progress",
+        "position": { "page": 4 },
+        "updatedAt": 1200,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "relink-4",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-new",
+        "kind": "progress",
+        "position": { "page": 5 },
+        "updatedAt": 1300,
+        "approvedFields": ["position"]
+      },
+      {
+        "schemaVersion": 1,
+        "eventId": "relink-5",
+        "deviceId": "device-a",
+        "accountId": "acct-a",
+        "documentRef": "doc-new",
+        "kind": "relink",
+        "relinkOf": "doc-old",
+        "updatedAt": 1400,
+        "approvedFields": []
+      }
+    ],
+    "availableRefs": ["doc-new", "doc-other"],
+    "explicitLinks": {
+      "doc-old": "doc-new",
+      "doc-missing": "doc-other",
+      "doc-old2": "doc-missing",
+      "doc-new": "doc-other",
+      "doc-other": "doc-other"
+    },
+    "expected": {
+      "missingRefs": ["doc-missing", "doc-old", "doc-old2"],
+      "acceptedLinks": { "doc-missing": "doc-other", "doc-old": "doc-new" },
+      "rejectedLinks": [
+        { "from": "doc-new", "to": "doc-other", "reason": "source_not_missing" },
+        { "from": "doc-old2", "to": "doc-missing", "reason": "target_missing" },
+        { "from": "doc-other", "to": "doc-other", "reason": "self_link" }
+      ],
+      "unresolvedRefs": ["doc-old2"]
+    }
+  }
+}
