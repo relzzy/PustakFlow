@@ -33,12 +33,16 @@ export function Study({
   initialTab,
   choose,
   requestLesson,
+  onPreviewOpened,
+  onAnswered,
 }: {
   passage: Passage;
   jump: (c: Citation) => void;
   initialTab: StudyTab;
   choose?: (tab: StudyTab) => void;
   requestLesson?: LessonRequestHandler;
+  onPreviewOpened?: () => void;
+  onAnswered?: () => void;
 }) {
   const [tab, setTab] = useState(initialTab);
   const [result, setResult] = useState<Answer>(),
@@ -257,7 +261,15 @@ export function Study({
   return (
     <section className="study-content">
       <div className="segments study-tabs" role="group" aria-label="Study tools">
-        <button type="button" aria-pressed={tab === 'lesson'} onClick={() => setTab('lesson')}>
+        <button
+          type="button"
+          data-tour-anchor="lesson-preview"
+          aria-pressed={tab === 'lesson'}
+          onClick={() => {
+            setTab('lesson');
+            onPreviewOpened?.();
+          }}
+        >
           <Network /> Diagram
         </button>
         <button type="button" aria-pressed={tab === 'explain'} onClick={() => setTab('explain')}>
@@ -299,6 +311,7 @@ export function Study({
           blocked={blocked}
           jump={jump}
           onSpeak={blocked ? undefined : handleSpeak}
+          onAnswered={onAnswered}
         />
       ) : p.error ? (
         <p>{p.error}</p>

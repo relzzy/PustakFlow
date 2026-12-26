@@ -20,6 +20,9 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import { IconButton, Modal } from './ui';
 import { ParagraphPicker } from './paragraph-picker';
 import { Study, type StudyTab } from './study';
+import { ReaderTour } from './reader-tour';
+import { useAccount, useTourCheckpoint } from '@/lib/auth';
+import { getActiveTourCheckpoint, nextTourCheckpoint } from '@/lib/integration/adapters';
 import { capture, passageFor, type StudySource, type Passage } from '@/lib/explanation';
 import { Appearance } from './appearance';
 import { useTouchSelection } from './use-touch-selection';
@@ -27,17 +30,23 @@ import { useTouchSelection } from './use-touch-selection';
 type RibbonProps = { marked: boolean; mark: () => void; remove: () => void; jump: () => void };
 export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
   const [open, setOpen] = useState(false);
+  const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  function markWithTour() {
+    mark();
+    void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'bookmarked'));
+  }
   return (
     <Menu.Root
       modal={false}
       open={open}
       onOpenChange={(show) => {
-        if (show && !marked) mark();
+        if (show && !marked) markWithTour();
         else setOpen(show);
       }}
     >
       <Menu.Trigger asChild>
         <IconButton
+          data-tour-anchor="reader-bookmark"
           className={marked ? 'ribbon marked' : 'ribbon'}
           label={marked ? 'Bookmark options' : 'Mark this place'}
         >
@@ -50,7 +59,7 @@ export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
             <BookmarkCheck />
             Jump to bookmark
           </Menu.Item>
-          <Menu.Item onSelect={mark}>
+          <Menu.Item onSelect={markWithTour}>
             <MapPin />
             Move bookmark here
           </Menu.Item>
@@ -85,6 +94,12 @@ export function ReaderToolbar({
     anchor: number;
     id: number;
   }>();
+  const { preferences } = useAccount();
+  const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  const tour = getActiveTourCheckpoint(checkpoint);
+  const emitTour = (event: Parameters<typeof nextTourCheckpoint>[1]) => {
+    void saveTourCheckpoint(nextTourCheckpoint(checkpoint, event));
+  };
   const session = useRef(0);
   const [picking, setPicking] = useState(false);
   const [showingSource, setShowingSource] = useState(false);
@@ -180,6 +195,8 @@ export function ReaderToolbar({
     session.current++;
     setPanel({ passage, tab, anchor, id: session.current });
     setPicking(choose && !!(source.notes || source.version?.text.trim()));
+    if (passage.parts.length > 0) emitTour('selected');
+    if (tab === 'lesson') emitTour('previewed');
     clear();
   }
   function close() {
@@ -295,6 +312,16 @@ export function ReaderToolbar({
           returnTo={restore}
           variant="drawer study-drawer"
         >
+          {panel && tour.status === 'active' && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <ReaderTour
+                checkpoint={tour}
+                language={preferences.language}
+                inline
+                onEvent={(event) => emitTour(event)}
+              />
+            </div>
+          )}
           {panel &&
             (picking ? (
               <ParagraphPicker
@@ -303,6 +330,7 @@ export function ReaderToolbar({
                 back={() => setPicking(false)}
                 apply={(passage) => {
                   setPanel({ ...panel, passage, anchor: passage.parts[0].start });
+                  emitTour('selected');
                   setPicking(false);
                 }}
               />
@@ -311,6 +339,8 @@ export function ReaderToolbar({
                 key={panel.id}
                 passage={panel.passage}
                 initialTab={panel.tab}
+                onPreviewOpened={() => emitTour('previewed')}
+                onAnswered={() => emitTour('answered')}
                 choose={
                   source.notes || source.version?.text.trim()
                     ? (tab) => {
@@ -320,6 +350,7 @@ export function ReaderToolbar({
                     : undefined
                 }
                 jump={(ref) => {
+                  emitTour('sourceShown');
                   setShowingSource(true);
                   requestAnimationFrame(() => source.jump(ref));
                 }}

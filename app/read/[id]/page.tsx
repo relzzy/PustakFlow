@@ -9,6 +9,8 @@ import { content } from '@/lib/repository';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { type Entry, useSession, useAppearance } from '@/lib/session';
+import { useAccountScope } from '@/lib/auth';
+import { recordLastOpened } from '@/lib/integration/adapters';
 import { ReaderToolbar, Ribbon } from '@/components/reader-toolbar';
 import { deriveTitle } from '@/lib/title';
 import { Paper, Heading } from '@/components/paper';
@@ -197,7 +199,11 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
 export default function ReaderPage() {
   const { id } = useParams<{ id: string }>();
   const { entries, ready } = useSession();
+  const scope = useAccountScope();
   const entry = entries.find((e) => e.id === id);
+  useEffect(() => {
+    if (entry?.id) recordLastOpened(scope, entry.id);
+  }, [entry?.id, scope]);
   if (!ready) return <main id="content" aria-busy="true" />;
   if (!entry)
     return (
