@@ -1,0 +1,79 @@
+[
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_cbse", "class_7", "subject_science"]
+    },
+    "label": "Student · School · CBSE · Class 7 · Science"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_cisce", "class_10", "subject_mathematics"]
+    },
+    "label": "Student · School · CISCE (ICSE / ISC) · ICSE (Class 10) · Mathematics"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_state", "state_karnataka", "class_10", "subject_science"]
+    },
+    "label": "Student · School · State or UT board · Karnataka · SSLC (Class 10) · Science"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_state", "state_karnataka", "class_12", "subject_physics"]
+    },
+    "label": "Student · School · State or UT board · Karnataka · PUC II (Class 12) · Physics"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_school", "board_nios", "nios_senior_secondary", "subject_history"]
+    },
+    "label": "Student · School · NIOS / open schooling · Senior Secondary (Class 12) · History"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_college", "college_ug", "ug_be_btech", "branch_cse", "term_semester_3"]
+    },
+    "label": "Student · College or university · Undergraduate (UG) · BE / B.Tech · Computer Science and Engineering · Semester 3"
+  },
+  {
+    "path": {
+      "role": "student",
+      "steps": ["student_college", "college_pg", "pg_mba", "branch_finance", "term_semester_2"]
+    },
+    "label": "Student · College or university · Postgraduate (PG) · MBA · Finance · Semester 2"
+  },
+  {
+    "path": {
+      "role": "working_professional",
+      "steps": ["work_technology", "role_software_engineering", "goal_workplace_skill", "level_intermediate"]
+    },
+    "label": "Working professional · Technology · Software engineering · Workplace skill · Intermediate"
+  },
+  {
+    "path": {
+      "role": "exam_aspirant",
+      "steps": ["exam_family_engineering", "exam_jee_main", "paper_physics", "year_next_year"]
+    },
+    "label": "Exam aspirant · Engineering entrance · JEE Main · Physics · Next year"
+  },
+  {
+    "path": {
+      "role": "educator",
+      "steps": ["educator_school", "edu_subject_mathematics", "interest_explaining"]
+    },
+    "label": "Educator · School · Mathematics · Explaining concepts"
+  },
+  {
+    "path": {
+      "role": "independent_reader",
+      "steps": ["topic_personal_finance", "reader_goal_book_discussion", "language_kannada"]
+    },
+    "label": "Independent reader · Personal finance · Book discussion · Kannada"
+  }
+]
