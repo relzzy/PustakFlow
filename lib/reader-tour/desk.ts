@@ -31,7 +31,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
   en: {
     smriti: [
       'Hi, I’m Smriti!',
-      'I’m your reading companion. I can find a passage in your books or help you decide what to study next.',
+      'Ask me about your documents, even as a guest. Sign in and I can help you choose what to study next.',
       'Tap the highlighted face',
     ],
     today: [
@@ -75,7 +75,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
   hi: {
     smriti: [
       'नमस्ते, मैं स्मृति हूँ!',
-      'मैं आपकी किताबों में ज़रूरी अंश ढूँढने और आगे क्या पढ़ना है यह तय करने में मदद कर सकती हूँ।',
+      'बिना साइन इन किए भी अपने दस्तावेज़ों के बारे में पूछें। साइन इन करें तो मैं आगे क्या पढ़ना है, यह तय करने में भी मदद कर सकती हूँ।',
       'शुरू करने के लिए मेरे चेहरे पर टैप करें',
     ],
     today: [
@@ -119,7 +119,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
   kn: {
     smriti: [
       'ನಮಸ್ಕಾರ, ನಾನು ಸ್ಮೃತಿ!',
-      'ನಿಮ್ಮ ಪುಸ್ತಕಗಳಲ್ಲಿ ಬೇಕಾದ ಭಾಗ ಹುಡುಕಲು ಮತ್ತು ಮುಂದೆ ಏನು ಓದಬೇಕೆಂದು ನಿರ್ಧರಿಸಲು ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
+      'ಸೈನ್ ಇನ್ ಮಾಡದೆಯೂ ನಿಮ್ಮ ದಾಖಲೆಗಳ ಬಗ್ಗೆ ಕೇಳಿ. ಸೈನ್ ಇನ್ ಮಾಡಿದರೆ ಮುಂದೆ ಏನು ಓದಬೇಕೆಂದು ನಿರ್ಧರಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ.',
       'ಆರಂಭಿಸಲು ನನ್ನ ಮುಖವನ್ನು ಒತ್ತಿ',
     ],
     today: [

@@ -1,4 +1,5 @@
 import 'server-only';
+import { checkGuestQuestion } from './guest';
 import { z } from 'zod';
 import { materializeCitations, passageSources, sourceFormat } from './sources';
 import { charge, guard, json, model, Problem, reply, sarvam } from '../sarvam';
@@ -418,7 +419,7 @@ export async function generateSmritiFollowup(
 
 export async function smritiRequest(
   req: Request,
-  options: SmritiGenerationOptions = {},
+  options: SmritiGenerationOptions & { guest?: boolean } = {},
 ): Promise<Response> {
   if (!isSmritiEnabled()) {
     return smritiErrorReply(
@@ -445,6 +446,14 @@ export async function smritiRequest(
     if (!validated.ok) {
       handledBySmriti = true;
       return smritiErrorReply('invalid_request', validated.reason, false, 400);
+    }
+
+    if (options.guest) {
+      const denied = await checkGuestQuestion(req, validated.value);
+      if (denied) {
+        handledBySmriti = true;
+        return denied;
+      }
     }
 
     try {

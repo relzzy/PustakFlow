@@ -35,8 +35,8 @@ import s from './companion.module.css';
 
 type Props = {
   scope: string;
-  account: string;
-  preferences: AccountPreferences;
+  member?: { account: string; preferences: AccountPreferences };
+  canSignIn?: boolean;
   path: string;
   close: () => void;
 };
@@ -74,12 +74,20 @@ export default function Workspace(props: Props) {
   return <Session {...props} key={JSON.stringify(entries.map((e) => [e.id, e.hash]))} />;
 }
 
-function Session({ scope, account, preferences, path, close }: Props) {
+function Session({ scope, member, canSignIn, path, close }: Props) {
+  const preferences = member?.preferences;
+  const [guestLanguage, setGuestLanguage] = useState<keyof typeof languages>('en');
+  const language = preferences?.language ?? guestLanguage;
+  const signIn = canSignIn && (
+    <Link className={s.link} href={'/auth?next=' + encodeURIComponent(path)} onClick={close}>
+      Sign in for personal study guidance <ArrowUpRight size={15} />
+    </Link>
+  );
   const { entries } = useSession();
   const current = entries.find((e) => path === '/read/' + encodeURIComponent(e.id));
   const [filter, setFilter] = useState(current?.id ?? '');
-  const [pathId, setPathId] = useState(preferences.paths[0]?.id ?? '');
-  const track = preferences.paths.find((p) => p.id === pathId);
+  const [pathId, setPathId] = useState(preferences?.paths[0]?.id ?? '');
+  const track = preferences?.paths.find((p) => p.id === pathId);
   const trackLabel = track ? describePath(track) : '';
   const [enabled, setEnabled] = useState<boolean>();
   const [draft, setDraft] = useState('');
@@ -193,30 +201,38 @@ function Session({ scope, account, preferences, path, close }: Props) {
       ]);
       const response = await fetch('/api/smriti', {
         method: 'POST',
+        credentials: member ? 'same-origin' : 'omit',
         headers: {
           'Content-Type': 'application/json',
           'x-pustakflow': '1',
-          'x-smriti-account': account,
+          ...(member ? { 'x-smriti-account': member.account } : {}),
         },
         signal: controller.signal,
         body: JSON.stringify({
           version: SMRITI_CONTRACT_VERSION,
           confirmed: true,
           question: q,
-          language: preferences.language,
+          language,
           level: 'standard',
           passage,
-          turns: history,
-          preferences: {
-            memoryPaused: true,
-            ...(share && trackLabel ? { goals: [trackLabel.slice(0, 120)] } : {}),
-          },
+          ...(member && {
+            turns: history,
+            preferences: {
+              memoryPaused: true,
+              ...(share && trackLabel ? { goals: [trackLabel.slice(0, 120)] } : {}),
+            },
+          }),
         }),
       });
       if (!active(controller)) return;
       if (!response.ok) {
         await response.body?.cancel();
-        setError(failed(response.status));
+        const retry = Number(response.headers.get('Retry-After'));
+        setError(
+          response.status === 429 && retry > 0
+            ? `Question limit reached. Try again in about ${Math.ceil(retry / 60)} min. You can still search your documents.`
+            : failed(response.status),
+        );
         return;
       }
       const parsed = validateSmritiResponse(await response.json());
@@ -254,49 +270,82 @@ function Session({ scope, account, preferences, path, close }: Props) {
       <div ref={scroll} className={s.body}>
         {!intent ? (
           <div className={s.intro}>
-            <h3>
-              {preferences.displayName ? 'Hi, ' + preferences.displayName + '.' : 'How can I help?'}
-            </h3>
-            {trackLabel ? (
-              <p className={s.path}>{trackLabel}</p>
+            {preferences ? (
+              <>
+                <h3>
+                  {preferences.displayName
+                    ? 'Hi, ' + preferences.displayName + '.'
+                    : 'How can I help?'}
+                </h3>
+                {trackLabel ? (
+                  <p className={s.path}>{trackLabel}</p>
+                ) : (
+                  <Link className={s.link} onClick={close} href="/profile">
+                    Choose a learning path <ArrowUpRight size={15} />
+                  </Link>
+                )}
+                {preferences.paths.length > 1 && (
+                  <select
+                    className={s.select}
+                    aria-label="Learning path"
+                    value={pathId}
+                    onChange={(e) => setPathId(e.target.value)}
+                  >
+                    {preferences.paths.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {describePath(p)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <p>Ask about a passage or pick up where you left off.</p>
+              </>
             ) : (
-              <Link className={s.link} onClick={close} href="/profile">
-                Choose a learning path <ArrowUpRight size={15} />
-              </Link>
+              <>
+                <h3>Ask about your documents</h3>
+                <p>
+                  I’ll find a passage on this device. Review it before sending, then tap the quote
+                  in my answer to see it in your document.
+                </p>
+                <p>Guests can ask up to 5 questions an hour on this network.</p>
+                <label>
+                  Answer language
+                  <select
+                    className={s.select}
+                    value={guestLanguage}
+                    onChange={(e) => setGuestLanguage(e.target.value as keyof typeof languages)}
+                  >
+                    {Object.entries(languages).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {signIn}
+              </>
             )}
-            {preferences.paths.length > 1 && (
-              <select
-                className={s.select}
-                aria-label="Learning path"
-                value={pathId}
-                onChange={(e) => setPathId(e.target.value)}
-              >
-                {preferences.paths.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {describePath(p)}
-                  </option>
-                ))}
-              </select>
-            )}
-            <p>Ask about a passage or pick up where you left off.</p>
             <div className={s.choices}>
-              {shortCuts.map(({ key, label, icon: Icon }) => (
-                <button key={key} onClick={() => void submit(label, key)}>
-                  <Icon size={18} />
-                  {label}
+              {member &&
+                shortCuts.map(({ key, label, icon: Icon }) => (
+                  <button key={key} onClick={() => void submit(label, key)}>
+                    <Icon size={18} />
+                    {label}
+                    <ChevronRight size={15} />
+                  </button>
+                ))}
+              {entries.length > 0 && (
+                <button
+                  onClick={() => {
+                    setFilter('');
+                    input.current?.focus();
+                  }}
+                >
+                  <Search size={18} />
+                  Search my library
                   <ChevronRight size={15} />
                 </button>
-              ))}
-              <button
-                onClick={() => {
-                  setFilter('');
-                  input.current?.focus();
-                }}
-              >
-                <Search size={18} />
-                Search my library
-                <ChevronRight size={15} />
-              </button>
+              )}
             </div>
             {!entries.length && (
               <Link href="/" onClick={close} className={s.link}>
@@ -316,7 +365,16 @@ function Session({ scope, account, preferences, path, close }: Props) {
               <ListRestart size={17} /> Start over
             </button>
             {!turns.length && <p className={s.question}>{question}</p>}
-            {intent !== 'search' ? (
+            {!member && intent !== 'search' && (
+              <div className={s.empty}>
+                <p>
+                  Guest answers use only your documents. Personal plans and reviews require an
+                  account.
+                </p>
+                {signIn}
+              </div>
+            )}
+            {member && intent !== 'search' ? (
               <Agenda intent={intent} scope={scope} entries={entries} close={close} />
             ) : null}
             {results && (
@@ -395,7 +453,7 @@ function Session({ scope, account, preferences, path, close }: Props) {
                     {turns.map((turn, i) => (
                       <article key={i} className={s.exchange}>
                         <p className={s.question}>{turn.question}</p>
-                        <p lang={preferences.language} dir="auto">
+                        <p lang={language} dir="auto">
                           {turn.answer.answer}
                         </p>
                         {turn.answer.citations.map((citation, n) => (
@@ -443,7 +501,7 @@ function Session({ scope, account, preferences, path, close }: Props) {
           )}
           <small>
             Send the question and this passage{share ? ' with your path' : ''} to Sarvam. Answer in{' '}
-            {languages[preferences.language]}.
+            {languages[language]}.
           </small>
           <div className={s.actions}>
             <button
@@ -510,7 +568,13 @@ function Session({ scope, account, preferences, path, close }: Props) {
               rows={2}
               disabled={!!busy}
               maxLength={SMRITI_MAX_QUESTION_CHARS}
-              placeholder={follow ? 'Ask a follow-up…' : 'Ask about your books or plan…'}
+              placeholder={
+                follow
+                  ? 'Ask about this passage…'
+                  : member
+                    ? 'Ask about your books or plan…'
+                    : 'Ask about your documents…'
+              }
               aria-label="Question for Smriti"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -537,11 +601,15 @@ function Session({ scope, account, preferences, path, close }: Props) {
             )}
           </div>
           <small>
-            {follow
-              ? 'Sarvam receives this passage, your question' +
-                (share ? ', your path' : '') +
-                ' and up to two previous exchanges.'
-              : 'Plan and search stay on this device.'}
+            {!member
+              ? follow
+                ? 'Sarvam receives only this question and the approved passage.'
+                : 'Search stays on this device. No profile or plan is used.'
+              : follow
+                ? 'Sarvam receives this passage, your question' +
+                  (share ? ', your path' : '') +
+                  ' and up to two previous exchanges.'
+                : 'Plan and search stay on this device.'}
           </small>
         </form>
       )}

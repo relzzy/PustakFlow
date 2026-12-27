@@ -84,7 +84,7 @@ export function usagePolicy(bucket = 'global'): UsagePolicy {
     leaseTtlMs: LEASE_TTL_MS,
   };
 }
-function configuredUsageStore(): UsageStore {
+export function configuredUsageStore(): UsageStore {
   if (process.env.PUSTAKFLOW_USAGE_BACKEND?.trim() === 'supabase') {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();

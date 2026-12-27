@@ -158,13 +158,13 @@ test('route is unavailable by default (503 feature_disabled) and never touches S
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test('enabled route requires a verified account even with a claimed user ID', async (t) => {
+test('a claimed account must be verified and cannot fall back to guest', async (t) => {
   withEnv(t, {
     [SMRITI_FEATURE_FLAG_ENV]: 'true',
     NEXT_PUBLIC_SUPABASE_URL: undefined,
   });
   const fetchMock = t.mock.method(globalThis, 'fetch', () => {
-    throw new Error('Guest requests must not reach a provider');
+    throw new Error('Forged account requests must not reach a provider');
   });
   const res = await POST(makeReq(makePayload(), { headers: { 'x-smriti-account': 'fake' } }));
   assert.equal(res.status, 401);
@@ -562,4 +562,44 @@ test('route honors paused memory, includes approved voiceTranscript, and denies 
   );
   assert.equal(okRes.status, 200);
   assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test('anonymous questions accept only a confirmed excerpt and limit each network before inference', async (t) => {
+  withEnv(t, {
+    [SMRITI_FEATURE_FLAG_ENV]: 'true',
+    SARVAM_API_KEY: 'isolated-test-key',
+    VERCEL: '1',
+    PUSTAKFLOW_USAGE_BACKEND: 'memory',
+    PUSTAKFLOW_ALLOW_HOSTED: undefined,
+  });
+  const passage = {
+    docId: 'excerpt', revision: 'source-1', text: part0,
+    parts: [{ index: 0, text: part0, start: 0, end: part0.length }],
+  };
+  const payload = makePayload({ passage, level: 'standard' });
+  const ask = (extra = {}, ip = '192.0.2.1') => POST(makeReq({ ...payload, ...extra },
+    { headers: { 'x-vercel-forwarded-for': ip } }));
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const message = JSON.parse(String(init.body)).messages[1].content;
+    assert.doesNotMatch(message, /untrustedPreferences|untrustedApprovedVoiceTranscript/);
+    assert.match(message, /"untrustedPriorTurns":\[\]/);
+    return completionResponse({ ...groundedModelOutput(), citations: ['s1'] });
+  });
+  for (const extra of [
+    { confirmed: false }, { preferences: { goals: ['private track'] } },
+    { turns: [{role:'user',text:'private history'}] }, { passage: {...passage, title: 'secret'} },
+    { passage: samplePassage }, { level: 'deep' },
+  ]) assert.equal((await ask(extra)).status, 400);
+  assert.equal(fetchMock.mock.callCount(), 0);
+  for (let i = 0; i < 5; i++) {
+    const res = await ask();
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).citations[0].quote, part0);
+  }
+  const denied = await ask();
+  assert.equal(denied.status, 429);
+  assert.ok(Number(denied.headers.get('retry-after')) > 0);
+  assert.equal((await denied.json()).error.code, 'quota_exceeded');
+  assert.equal(fetchMock.mock.callCount(), 5);
+  assert.equal((await ask({}, '192.0.2.2')).status, 200);
 });

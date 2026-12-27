@@ -1,12 +1,11 @@
 'use client';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowUpRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import Link from 'next/link';
 import { useState } from 'react';
-import { useAccount } from '@/lib/auth';
+import { GUEST_SCOPE, useAccount } from '@/lib/auth';
 import { SmritiMascot } from './mascot';
 import styles from './companion.module.css';
 
@@ -70,31 +69,16 @@ function Launcher({ path }: { path: string }) {
           {signedIn ? (
             <Workspace
               scope={scope}
-              account={user.id}
-              preferences={preferences}
+              member={{ account: user.id, preferences }}
               path={path}
               close={close}
             />
+          ) : status === 'guest' && scope === GUEST_SCOPE ? (
+            <Workspace scope={scope} path={path} close={close} canSignIn={configured} />
           ) : (
-            <div className={styles.guest}>
-              <h3>Where would you like to start?</h3>
-              <p>
-                Sign in to ask about your books, check a source or see what’s next in your study
-                plan.
-              </p>
-              {configured ? (
-                <Link
-                  className={styles.primary}
-                  href={'/auth?next=' + encodeURIComponent(path)}
-                  onClick={close}
-                >
-                  Sign in to use Smriti <ArrowUpRight size={18} />
-                </Link>
-              ) : (
-                <p role="status">Sign-in is unavailable on this installation.</p>
-              )}
-              <small>Guest reading stays separate from your account.</small>
-            </div>
+            <p role="status" className={styles.empty}>
+              Checking your library…
+            </p>
           )}
         </Dialog.Content>
       </Dialog.Portal>

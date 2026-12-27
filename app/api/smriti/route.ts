@@ -9,6 +9,9 @@ export function GET() {
 
 export async function POST(request: Request) {
   if (!isSmritiEnabled()) return smritiRequest(request);
+  if (!request.headers.has('x-smriti-account')) {
+    return smritiRequest(request, { guest: true, maxRetries: 0 });
+  }
   // Auth cookies can change in a second tab while a passage is being reviewed.
   // Compare against the verified user, never use the header as authentication.
   const { user } = await getVerifiedServerUser();
