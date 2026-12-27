@@ -943,6 +943,112 @@ export const ROOMS_VIEW_STYLES = `
   }
 }
 
+.pf-rooms-attachments {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.pf-rooms-attachment-item {
+  min-width: 0;
+}
+
+.pf-rooms-attachment-image-link {
+  display: inline-grid;
+  gap: 6px;
+  max-width: min(340px, 100%);
+  text-decoration: none;
+  color: var(--primary);
+}
+
+.pf-rooms-attachment-thumb {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+.pf-rooms-attachment-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pf-rooms-attachment-pdf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  color: var(--ink);
+  min-width: 0;
+}
+
+.pf-rooms-attachment-pdf-copy {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.pf-rooms-attachment-pdf-copy strong {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.pf-rooms-attachment-pdf-copy span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.pf-rooms-pending-attachments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-rooms-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--ink);
+  max-width: 100%;
+}
+
+.pf-rooms-pending-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.pf-rooms-composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pf-rooms *,
   .pf-rooms *::before,

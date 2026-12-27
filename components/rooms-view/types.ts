@@ -1,3 +1,5 @@
+import type { RoomAttachmentSummary } from '@/lib/rooms-transport';
+
 export type RoomConnectionState = 'online' | 'reconnecting' | 'offline';
 
 export type RoomAccessState =
@@ -65,6 +67,7 @@ export type RoomMessage = {
   deleted?: boolean;
   isSelf?: boolean;
   errorMessage?: string;
+  attachments?: readonly RoomAttachmentSummary[];
 };
 
 export type RoomJoinIntent = {
@@ -78,6 +81,7 @@ export type RoomSendIntent = {
   clientSendId: string;
   body: string;
   replyToId?: string;
+  attachmentIds?: readonly string[];
 };
 
 export type RoomRetryIntent = {
@@ -115,6 +119,7 @@ export type RoomsBusyState = {
   following?: boolean;
   blockingAuthorId?: string;
   reporting?: boolean;
+  uploadingAttachment?: boolean;
 };
 
 export type RoomsProps = {
@@ -138,6 +143,12 @@ export type RoomsProps = {
   busy?: RoomsBusyState;
   /** Optional clientSendId factory for deterministic optimistic send retries. */
   createClientSendId?: () => string;
+  /** Optional pending uploaded attachments staged for the next message. */
+  pendingAttachments?: readonly RoomAttachmentSummary[];
+  /** Optional upload error shown inside the composer. */
+  uploadError?: string;
+  onUploadAttachment?: (roomId: string, file: File) => void;
+  onRemovePendingAttachment?: (attachmentId: string) => void;
   onSelectRoom: (roomId: string) => void;
   onJoin: (intent: RoomJoinIntent) => void;
   onSend: (intent: RoomSendIntent) => void;

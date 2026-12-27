@@ -29,6 +29,10 @@ function RoomsWorkspace(props: RoomsProps) {
     errorMessage,
     busy,
     createClientSendId,
+    pendingAttachments,
+    uploadError,
+    onUploadAttachment,
+    onRemovePendingAttachment,
     onSelectRoom,
     onJoin,
     onSend,
@@ -167,6 +171,10 @@ function RoomsWorkspace(props: RoomsProps) {
                 now={now}
                 busy={busy}
                 createClientSendId={createClientSendId}
+                pendingAttachments={pendingAttachments}
+                uploadError={uploadError}
+                onUploadAttachment={onUploadAttachment}
+                onRemovePendingAttachment={onRemovePendingAttachment}
                 onSend={onSend}
                 onRetry={onRetry}
                 onFetchOlder={onFetchOlder}
