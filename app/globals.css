@@ -226,7 +226,7 @@ h2 {
 }
 .mast-inner nav {
   display: grid;
-  grid-template-columns: repeat(4, 7.85rem);
+  grid-template-columns: repeat(5, 7.15rem);
   height: 100%;
   position: relative;
 }
@@ -255,7 +255,7 @@ nav .lucide {
   position: absolute;
   bottom: -1px;
   height: 3px;
-  width: calc(100% / 4);
+  width: calc(100% / 5);
   display: grid;
   justify-items: center;
   transition: transform 0.18s var(--ease);
@@ -697,7 +697,7 @@ textarea.input {
     width: 91%;
   }
   .mast-inner nav {
-    grid-template-columns: repeat(4, 7rem);
+    grid-template-columns: repeat(5, 6.25rem);
   }
   .invitation {
     gap: 4%;
@@ -717,11 +717,12 @@ textarea.input {
     width: 32px;
   }
   .mast-inner nav {
-    grid-template-columns: repeat(4, 6.4rem);
+    grid-template-columns: repeat(5, 5.45rem);
   }
   nav a {
-    gap: 5px;
-    font-size: 0.87rem;
+    gap: 4px;
+    font-size: 0.85rem;
+    white-space: nowrap;
   }
   .mast-tools {
     gap: 2px;
@@ -751,7 +752,7 @@ textarea.input {
   .mast-inner nav {
     position: fixed;
     inset: auto 0 0;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     height: auto;
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--sheet);
@@ -762,7 +763,8 @@ textarea.input {
     height: 66px;
     flex-direction: column;
     gap: 4px;
-    font-size: 0.79rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
   nav .lucide {
     width: 21px;

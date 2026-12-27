@@ -456,3 +456,90 @@
   text-align: left;
   margin-top: 2px;
 }
+.toolList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.toolBtn,
+.toolCard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--canvas);
+  color: inherit;
+  text-decoration: none;
+}
+.toolBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.toolBtn:hover {
+  border-color: var(--outline);
+  background: var(--sheet);
+}
+.toolBtn small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.toolCard small {
+  margin-top: 5px;
+}
+.toolRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+.toolRow svg {
+  color: var(--primary);
+  flex: none;
+}
+.undoBtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.statusBlock {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.statusChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip,
+.chipOn,
+.chipOff {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.chipOn {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.chipOff {
+  background: var(--recess);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}

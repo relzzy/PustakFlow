@@ -10,7 +10,7 @@ import { dueCards } from '@/lib/recall';
 import type { Intent } from '@/lib/smriti-companion/search';
 import s from './companion.module.css';
 
-type StudyIntent = Exclude<Intent, 'search'>;
+type StudyIntent = Exclude<Intent, 'search' | 'platform'>;
 const headings: Record<StudyIntent, string> = {
   today: 'Today’s plan',
   tomorrow: 'Tomorrow’s plan',

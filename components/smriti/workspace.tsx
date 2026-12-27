@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronRight,
   ListRestart,
+  MessagesSquare,
   Search,
   Square,
   Target,
@@ -14,6 +15,10 @@ import {
 import { useSession } from '@/lib/session';
 import { getScopeSignal, type AccountPreferences } from '@/lib/auth';
 import { describePath } from '@/lib/learning-paths/path';
+import {
+  DEFAULT_PLATFORM_FLAGS,
+  type PlatformFeatureFlags,
+} from '@/lib/platform/catalog';
 import {
   approvedPassage,
   citationsMatch,
@@ -31,6 +36,7 @@ import {
   type SmritiTurn,
 } from '@/lib/smriti-contract';
 import Agenda from './agenda';
+import PlatformAssistant from './platform-assistant';
 import s from './companion.module.css';
 
 type Props = {
@@ -90,6 +96,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
   const track = preferences?.paths.find((p) => p.id === pathId);
   const trackLabel = track ? describePath(track) : '';
   const [enabled, setEnabled] = useState<boolean>();
+  const [platformFlags, setPlatformFlags] = useState<PlatformFeatureFlags>(DEFAULT_PLATFORM_FLAGS);
   const [draft, setDraft] = useState('');
   const [question, setQuestion] = useState('');
   const [intent, setIntent] = useState<Intent>();
@@ -109,7 +116,12 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
     const controller = new AbortController();
     fetch('/api/smriti', { signal: controller.signal, cache: 'no-store' })
       .then((r) => r.json())
-      .then((data) => setEnabled(data.enabled === true))
+      .then((data) => {
+        setEnabled(data.enabled === true);
+        if (data.features && typeof data.features === 'object') {
+          setPlatformFlags({ ...DEFAULT_PLATFORM_FLAGS, ...data.features });
+        }
+      })
       .catch(() => {
         if (!controller.signal.aborted) setEnabled(false);
       });
@@ -346,6 +358,15 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                   <ChevronRight size={15} />
                 </button>
               )}
+              <button
+                onClick={() =>
+                  void submit('Where is the live chat and what features are enabled?', 'platform')
+                }
+              >
+                <MessagesSquare size={18} />
+                Live Rooms &amp; platform status
+                <ChevronRight size={15} />
+              </button>
             </div>
             {!entries.length && (
               <Link href="/" onClick={close} className={s.link}>
@@ -365,18 +386,35 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               <ListRestart size={17} /> Start over
             </button>
             {!turns.length && <p className={s.question}>{question}</p>}
-            {!member && intent !== 'search' && (
-              <div className={s.empty}>
-                <p>
-                  Guest answers use only your documents. Personal plans and reviews require an
-                  account.
-                </p>
-                {signIn}
-              </div>
+            {intent === 'platform' ? (
+              <PlatformAssistant
+                question={question}
+                scope={scope}
+                path={path}
+                entries={entries}
+                member={member}
+                language={language}
+                onGuestLanguageChange={setGuestLanguage}
+                flags={platformFlags}
+                aiEnabled={enabled}
+                close={close}
+              />
+            ) : (
+              <>
+                {!member && intent !== 'search' && (
+                  <div className={s.empty}>
+                    <p>
+                      Guest answers use only your documents. Personal plans and reviews require an
+                      account.
+                    </p>
+                    {signIn}
+                  </div>
+                )}
+                {member && intent !== 'search' ? (
+                  <Agenda intent={intent} scope={scope} entries={entries} close={close} />
+                ) : null}
+              </>
             )}
-            {member && intent !== 'search' ? (
-              <Agenda intent={intent} scope={scope} entries={entries} close={close} />
-            ) : null}
             {results && (
               <>
                 {results.incomplete && (
@@ -572,8 +610,8 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                 follow
                   ? 'Ask about this passage…'
                   : member
-                    ? 'Ask about your books or plan…'
-                    : 'Ask about your documents…'
+                    ? 'Ask about books, Rooms, or settings…'
+                    : 'Ask about docs, Rooms, or settings…'
               }
               aria-label="Question for Smriti"
               value={draft}
