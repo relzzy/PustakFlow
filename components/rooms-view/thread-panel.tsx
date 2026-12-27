@@ -6,10 +6,14 @@ import {
   Ban,
   CheckCheck,
   Clock,
+  Download,
   Eye,
   EyeOff,
+  FileText,
   Flag,
   History,
+  Image as ImageIcon,
+  Paperclip,
   Reply,
   RotateCcw,
   Send,
@@ -17,6 +21,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import {
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  formatByteSize,
+  type RoomAttachmentSummary,
+} from '@/lib/rooms-transport';
 import {
   MAX_MESSAGE_LENGTH,
   calculateUnreadCount,
@@ -69,6 +78,10 @@ export function ThreadPanel({
   now,
   busy,
   createClientSendId,
+  pendingAttachments,
+  uploadError,
+  onUploadAttachment,
+  onRemovePendingAttachment,
   onSend,
   onRetry,
   onFetchOlder,
@@ -87,6 +100,10 @@ export function ThreadPanel({
   now?: string | number;
   busy?: RoomsBusyState;
   createClientSendId?: () => string;
+  pendingAttachments?: readonly RoomAttachmentSummary[];
+  uploadError?: string;
+  onUploadAttachment?: (roomId: string, file: File) => void;
+  onRemovePendingAttachment?: (attachmentId: string) => void;
   onSend: (intent: RoomSendIntent) => void;
   onRetry: (intent: RoomRetryIntent) => void;
   onFetchOlder: (roomId: string) => void;
@@ -111,6 +128,7 @@ export function ThreadPanel({
 
   const streamRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollAnchorRef = useRef<{
     scrollHeight: number;
     scrollTop: number;
@@ -216,19 +234,25 @@ export function ThreadPanel({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!composerEnabled) return;
-    const result = validateMessageBody(draft);
-    if (!result.ok) {
-      setDraftError(result.reason);
-      onAnnounce(result.reason);
-      return;
+    const attachmentIds = (pendingAttachments ?? []).map((a) => a.id);
+    let bodyValue = '';
+    if (draft.trim().length > 0 || attachmentIds.length === 0) {
+      const result = validateMessageBody(draft);
+      if (!result.ok) {
+        setDraftError(result.reason);
+        onAnnounce(result.reason);
+        return;
+      }
+      bodyValue = result.value;
     }
     const idFactory = createClientSendId ?? generateClientSendId;
     const clientSendId = idFactory();
     onSend({
       roomId: room.roomId,
       clientSendId,
-      body: result.value,
+      body: bodyValue,
       ...(replyToId ? { replyToId } : {}),
+      ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
     });
     setDraft('');
     setDraftError(undefined);
@@ -462,10 +486,57 @@ export function ThreadPanel({
                     </div>
                   )}
 
-                  {showBody && (
+                  {showBody && message.body && (
                     <p className="pf-rooms-body" dir="auto">
                       {message.body}
                     </p>
+                  )}
+
+                  {showBody && message.attachments && message.attachments.length > 0 && (
+                    <ul className="pf-rooms-attachments" aria-label="Message attachments">
+                      {message.attachments.map((att) => (
+                        <li key={att.id} className="pf-rooms-attachment-item">
+                          {att.kind === 'image' ? (
+                            <a
+                              href={att.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="pf-rooms-attachment-image-link"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={att.downloadUrl}
+                                alt={att.filename}
+                                loading="lazy"
+                                className="pf-rooms-attachment-thumb"
+                              />
+                              <span className="pf-rooms-attachment-meta" dir="auto">
+                                <ImageIcon size={14} aria-hidden="true" />
+                                {att.filename} · {formatByteSize(att.byteSize)}
+                              </span>
+                            </a>
+                          ) : (
+                            <div className="pf-rooms-attachment-pdf">
+                              <FileText size={18} aria-hidden="true" />
+                              <div className="pf-rooms-attachment-pdf-copy">
+                                <strong dir="auto">{att.filename}</strong>
+                                <span>PDF · {formatByteSize(att.byteSize)}</span>
+                              </div>
+                              <a
+                                href={`${att.downloadUrl}?download=1`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="pf-rooms-btn pf-rooms-btn-sm"
+                                data-variant="outline"
+                              >
+                                <Download size={14} aria-hidden="true" />
+                                Open PDF
+                              </a>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   )}
 
                   {isAuthorMuted && isRevealed && (
@@ -705,6 +776,34 @@ export function ThreadPanel({
           />
         </div>
 
+        {(pendingAttachments?.length ?? 0) > 0 && (
+          <ul className="pf-rooms-pending-attachments" aria-label="Staged attachments">
+            {pendingAttachments!.map((att) => (
+              <li key={att.id} className="pf-rooms-pending-chip">
+                {att.kind === 'image' ? (
+                  <ImageIcon size={14} aria-hidden="true" />
+                ) : (
+                  <FileText size={14} aria-hidden="true" />
+                )}
+                <span className="pf-rooms-pending-name" dir="auto">
+                  {att.filename} ({formatByteSize(att.byteSize)})
+                </span>
+                {onRemovePendingAttachment && (
+                  <button
+                    type="button"
+                    className="pf-rooms-btn pf-rooms-btn-sm"
+                    data-variant="quiet"
+                    aria-label={`Remove ${att.filename}`}
+                    onClick={() => onRemovePendingAttachment(att.id)}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
         <div className="pf-rooms-composer-foot">
           <div className="pf-rooms-composer-meta">
             {draftError && (
@@ -712,25 +811,68 @@ export function ThreadPanel({
                 {draftError}
               </p>
             )}
-            {!draftError && contactWarning && (
+            {uploadError && (
+              <p className="pf-rooms-error" role="alert">
+                {uploadError}
+              </p>
+            )}
+            {!draftError && !uploadError && contactWarning && (
               <p className="pf-rooms-warning" id={`pf-composer-warn-${room.roomId}`}>
                 {contactWarning}
               </p>
             )}
             <span className="pf-rooms-char-count">
-              {charCount}/{MAX_MESSAGE_LENGTH} · Plain text only
+              {charCount}/{MAX_MESSAGE_LENGTH} · Text, PNG/JPEG/WebP (≤5 MB) or PDF (≤15 MB)
             </span>
           </div>
 
-          <button
-            type="submit"
-            className="pf-rooms-btn"
-            data-variant="primary"
-            disabled={!composerEnabled}
-          >
-            <Send size={16} aria-hidden="true" />
-            {busy?.sending ? 'Sending…' : 'Send'}
-          </button>
+          <div className="pf-rooms-composer-actions">
+            {onUploadAttachment && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                  className="pf-rooms-sr-only"
+                  aria-label="Upload image or PDF"
+                  disabled={
+                    !composerEnabled ||
+                    Boolean(busy?.uploadingAttachment) ||
+                    (pendingAttachments?.length ?? 0) >= MAX_ATTACHMENTS_PER_MESSAGE
+                  }
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) onUploadAttachment(room.roomId, file);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="pf-rooms-btn"
+                  data-variant="outline"
+                  disabled={
+                    !composerEnabled ||
+                    Boolean(busy?.uploadingAttachment) ||
+                    (pendingAttachments?.length ?? 0) >= MAX_ATTACHMENTS_PER_MESSAGE
+                  }
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Paperclip size={16} aria-hidden="true" />
+                  {busy?.uploadingAttachment ? 'Uploading…' : 'Attach'}
+                </button>
+              </>
+            )}
+
+            <button
+              type="submit"
+              className="pf-rooms-btn"
+              data-variant="primary"
+              disabled={!composerEnabled || Boolean(busy?.uploadingAttachment)}
+            >
+              <Send size={16} aria-hidden="true" />
+              {busy?.sending ? 'Sending…' : 'Send'}
+            </button>
+          </div>
         </div>
       </form>
 

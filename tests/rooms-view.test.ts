@@ -643,11 +643,23 @@ test('static checks: zero Supabase imports, zero unsafe APIs, zero legal identit
       false,
       `Unexpected legal identity field in ${file}`,
     );
-    assert.equal(
-      /type\s*=\s*["']file["']/.test(src),
-      false,
-      `Unexpected file upload input in ${file}`,
-    );
+    if (file.endsWith('thread-panel.tsx')) {
+      const fileInputs = src.match(/<input[^>]*type\s*=\s*["']file["'][^>]*>/gs) ?? [];
+      assert.ok(fileInputs.length <= 1, `Expected at most one file input in ${file}`);
+      for (const input of fileInputs) {
+        assert.match(
+          input,
+          /accept="image\/png,image\/jpeg,image\/webp,application\/pdf"/,
+          `File input in ${file} must restrict accept to PNG/JPEG/WebP/PDF`,
+        );
+      }
+    } else {
+      assert.equal(
+        /type\s*=\s*["']file["']/.test(src),
+        false,
+        `Unexpected file upload input in ${file}`,
+      );
+    }
   }
 
   // Verify theme tokens, reduced motion, safe-area padding, and mobile-safe input sizing.

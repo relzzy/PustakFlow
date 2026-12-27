@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { InvalidationKind, PersistedRoomMessage, RoomEvent } from '@/lib/room-state';
+import { MAX_ATTACHMENTS_PER_MESSAGE } from './attachments';
 
 export const MAX_ROOM_MESSAGE_CHARS = 1200;
 export const MAX_ROOM_ALIAS_CHARS = 32;
@@ -16,19 +17,33 @@ export const roomMessageInputSchema = z
     body: z
       .string()
       .transform((s) => s.trim())
-      .refine((s) => s.length >= 1 && s.length <= MAX_ROOM_MESSAGE_CHARS, {
-        message: `Message must be 1 to ${MAX_ROOM_MESSAGE_CHARS} characters.`,
+      .refine((s) => s.length <= MAX_ROOM_MESSAGE_CHARS, {
+        message: `Message must be ${MAX_ROOM_MESSAGE_CHARS} characters or fewer.`,
       })
       .refine((s) => !UNSOLICITED_LINK_RE.test(s), {
-        message: 'External links and attachments are disabled in pilot rooms.',
+        message: 'External links are disabled in study rooms.',
       }),
     clientSendId: z
       .string()
       .trim()
       .regex(/^[a-zA-Z0-9_-]{8,100}$/, 'Invalid clientSendId.'),
     replyToId: z.string().uuid().optional(),
+    attachmentIds: z
+      .array(z.string().uuid())
+      .max(MAX_ATTACHMENTS_PER_MESSAGE, `Attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasAttachments = Boolean(data.attachmentIds && data.attachmentIds.length > 0);
+    if (!hasAttachments && data.body.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['body'],
+        message: `Message must be 1 to ${MAX_ROOM_MESSAGE_CHARS} characters.`,
+      });
+    }
+  });
 
 export function validateAlias(raw: string): string | null {
   const clean = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
