@@ -2,12 +2,24 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { Ellipsis, FileText, Search, Trash2, Pencil } from 'lucide-react';
+import {
+  BookOpenText,
+  Ellipsis,
+  FileText,
+  GraduationCap,
+  ListChecks,
+  Network,
+  Pencil,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { type Entry, useSession } from '@/lib/session';
+import type { WholeDocAction } from '@/lib/whole-doc-study';
 import { AddDocument } from '@/components/add-document';
 import { BookArt } from '@/components/artwork';
 import { Paper, Heading } from '@/components/paper';
 import { Button, Field, IconButton, Modal, SessionNote } from '@/components/ui';
+import { WholeDocumentStudyModal } from '@/components/whole-doc-study-modal';
 
 function excerpt(text: string) {
   if (text.length <= 240) return text;
@@ -21,6 +33,7 @@ function excerpt(text: string) {
 function EntryRow({ entry, onRemove }: { entry: Entry; onRemove: () => void }) {
   const { update } = useSession();
   const [action, setAction] = useState<'Rename' | 'Remove' | null>(null);
+  const [studyAction, setStudyAction] = useState<WholeDocAction | null>(null);
   const [name, setName] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const rename = action === 'Rename';
@@ -54,9 +67,26 @@ function EntryRow({ entry, onRemove }: { entry: Entry; onRemove: () => void }) {
             sideOffset={4}
             collisionPadding={12}
             onCloseAutoFocus={(e) => {
-              if (action) e.preventDefault();
+              if (action || studyAction) e.preventDefault();
             }}
           >
+            <Menu.Item onSelect={() => setStudyAction('visual')}>
+              <Network />
+              Visual diagram
+            </Menu.Item>
+            <Menu.Item onSelect={() => setStudyAction('explanation')}>
+              <BookOpenText />
+              Explanation
+            </Menu.Item>
+            <Menu.Item onSelect={() => setStudyAction('exam')}>
+              <GraduationCap />
+              Exam ready
+            </Menu.Item>
+            <Menu.Item onSelect={() => setStudyAction('quiz')}>
+              <ListChecks />
+              Quiz
+            </Menu.Item>
+            <Menu.Separator className="menu-separator" />
             <Menu.Item
               onSelect={() => {
                 setName(entry.title);
@@ -73,6 +103,14 @@ function EntryRow({ entry, onRemove }: { entry: Entry; onRemove: () => void }) {
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
+      {studyAction && (
+        <WholeDocumentStudyModal
+          entry={entry}
+          initialAction={studyAction}
+          open={true}
+          onClose={() => setStudyAction(null)}
+        />
+      )}
       <Modal
         title={rename ? 'Rename document' : 'Remove document?'}
         open={!!action}

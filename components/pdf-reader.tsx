@@ -3,14 +3,18 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import {
   ArrowLeft,
+  BookOpenText,
   ChevronLeft,
   ChevronRight,
-  SlidersHorizontal,
+  GraduationCap,
+  ListChecks,
   Minus,
-  Plus,
+  Network,
   Pause,
-  Play,
   PenLine,
+  Play,
+  Plus,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -28,6 +32,8 @@ import { Outline } from './outline';
 import { Original } from './pdf-page';
 import { Extract } from './extract';
 import { ShowSource, highlight } from './show-source';
+import { WholeDocumentStudyModal } from './whole-doc-study-modal';
+import type { WholeDocAction } from '@/lib/whole-doc-study';
 
 function PageJump({ n, count, go }: { n: number; count: number; go: (n: number) => void }) {
   return (
@@ -154,7 +160,8 @@ function Book({
   const [error, fail] = useState(''),
     [progress, count] = useState<number>();
   const [edit, editText] = useState<string>(),
-    [source, cite] = useState<Citation>();
+    [source, cite] = useState<Citation>(),
+    [wholeDocAction, setWholeDocAction] = useState<WholeDocAction | null>(null);
   const scroll = useRef<HTMLDivElement>(null),
     ratio = useRef(pos.offset);
   const id = entry.id,
@@ -408,10 +415,44 @@ function Book({
       </div>
       <div
         className={
-          'pdf-status' +
+          'pdf-status pdf-doc-study-bar' +
           (active && (!text?.text.trim() || error || active.uncertain) ? ' attention' : '')
         }
       >
+        <div className="pdf-doc-actions" role="group" aria-label="Whole PDF study actions">
+          <button
+            type="button"
+            className="pdf-doc-action-btn"
+            onClick={() => setWholeDocAction('visual')}
+          >
+            <Network size={15} aria-hidden="true" />
+            Visual
+          </button>
+          <button
+            type="button"
+            className="pdf-doc-action-btn"
+            onClick={() => setWholeDocAction('explanation')}
+          >
+            <BookOpenText size={15} aria-hidden="true" />
+            Explanation
+          </button>
+          <button
+            type="button"
+            className="pdf-doc-action-btn"
+            onClick={() => setWholeDocAction('exam')}
+          >
+            <GraduationCap size={15} aria-hidden="true" />
+            Exam ready
+          </button>
+          <button
+            type="button"
+            className="pdf-doc-action-btn"
+            onClick={() => setWholeDocAction('quiz')}
+          >
+            <ListChecks size={15} aria-hidden="true" />
+            Quiz
+          </button>
+        </div>
         {active?.label && active.label !== String(n) && <span>Printed {active.label}</span>}
         {progress !== undefined && progress < doc.numPages && (
           <button
@@ -427,7 +468,7 @@ function Book({
         {active?.uncertain && !active.correction && <span>Check column order</span>}
         {active?.correction && <span>Corrected text</span>}
         {active?.ocr && !active.correction && <span>Sarvam extraction</span>}
-        {active && (
+        {active && (active.ocr || !text?.text.trim() || active.uncertain) && (
           <Extract
             key={n}
             doc={doc}
@@ -441,6 +482,18 @@ function Book({
         )}
         {error && <span role="alert">{error}</span>}
       </div>
+      {wholeDocAction && (
+        <WholeDocumentStudyModal
+          entry={entry}
+          pdfDoc={doc}
+          initialAction={wholeDocAction}
+          open={true}
+          onClose={() => setWholeDocAction(null)}
+          onJumpToCitation={(ref) => {
+            jump(ref);
+          }}
+        />
+      )}
       {planNotice && (
         <div className="plan-target-banner" role="status">
           <span>{planNotice}</span>

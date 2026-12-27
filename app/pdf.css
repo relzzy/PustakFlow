@@ -277,6 +277,64 @@
   margin-block: 0;
   min-height: 42px;
 }
+.pdf-doc-study-bar {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-block: 6px;
+}
+.pdf-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pdf-status .pdf-doc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  color: var(--primary);
+  font: 600 0.82rem/1.2 var(--tools);
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+.pdf-status .pdf-doc-action-btn:hover {
+  background: var(--recess);
+  border-color: var(--primary);
+  text-decoration: none;
+}
+.pdf-status .pdf-doc-action-btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.whole-doc-coverage {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.whole-doc-coverage strong {
+  color: var(--ink);
+}
+.whole-doc-study .study-tabs {
+  flex-wrap: wrap;
+}
+.menu-separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
 
 .study-content {
   display: grid;
