@@ -203,8 +203,10 @@ export function ReaderToolbar({
     session.current++;
     setPanel({ passage, tab, anchor, id: session.current });
     setPicking(choose && !!(source.notes || source.version?.text.trim()));
-    if (passage.parts.length > 0) emitTour('selected');
-    if (tab === 'lesson') emitTour('previewed');
+    if (!choose && tour.status === 'active') {
+      if (tour.step === 'select' && passage.parts.length > 0) emitTour('selected');
+      else if (tour.step === 'preview' && tab === 'lesson') emitTour('previewed');
+    }
     clear();
   }
   function close() {
@@ -290,7 +292,7 @@ export function ReaderToolbar({
               <span>{selectedLength ? selectedLength + ' chars' : 'Clear'}</span>
             </button>
           ) : (
-            <button className="choose-text" onClick={() => open('lesson', true)}>
+            <button data-guide="select" className="choose-text" onClick={() => open('lesson', true)}>
               <TextSelect />
               <span>
                 Select<span className="dock-extra"> text</span>

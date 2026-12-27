@@ -20,7 +20,7 @@
   height: 52px;
   border-radius: 99px;
   gap: 10px;
-  padding: 0 20px 0 14px;
+  padding: 0 20px 0 7px;
   font: 600 0.95rem var(--tools);
   box-shadow:
     0 4px 18px #19291e29,
@@ -29,9 +29,9 @@
     transform 0.2s var(--ease),
     background 0.2s;
 }
-.mark {
-  width: 29px;
-  height: 29px;
+.bubble > svg, .seal > svg {
+  width: 42px;
+  height: auto;
 }
 .bubble:hover,
 .primary:hover,

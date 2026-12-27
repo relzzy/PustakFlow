@@ -193,7 +193,7 @@ export function AddDocument() {
   }
   return (
     <>
-      <Button ref={trigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button data-guide="add" ref={trigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Plus />
         Add document
       </Button>

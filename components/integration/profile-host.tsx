@@ -5,7 +5,8 @@ import { ProfileView, type ProfileDraft } from '@/components/profile-view';
 import { LearningPathPicker, type LearningPath } from '@/components/learning-paths';
 import { PrivacyHost } from '@/components/integration/privacy-host';
 import { useAccount, usePrivatePreferences, useTourCheckpoint } from '@/lib/auth';
-import { nextTourCheckpoint, pathsEqual, toProfileState } from '@/lib/integration/adapters';
+import { guideCheckpoint } from '@/lib/reader-tour/desk';
+import { pathsEqual, toProfileState } from '@/lib/integration/adapters';
 
 type DraftBundle = {
   scope: string;
@@ -17,7 +18,7 @@ export function ProfileHost() {
   const router = useRouter();
   const { status, scope, saving, error, signOut, clearError } = useAccount();
   const { preferences, saveDisplayName, saveLanguage, savePaths } = usePrivatePreferences();
-  const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  const { saveTourCheckpoint } = useTourCheckpoint();
   const [bundle, setBundle] = useState<DraftBundle | null>(null);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
 
@@ -96,7 +97,7 @@ export function ProfileHost() {
         void signOut();
       }}
       onReplay={() => {
-        void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'replay'));
+        void saveTourCheckpoint(guideCheckpoint('smriti'));
         router.push('/');
       }}
       onContinue={() => router.push('/')}

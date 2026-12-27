@@ -505,6 +505,9 @@ export function AccountProvider({
     [adapter, preferences],
   );
 
+  // Preserve the order of fast transitions (especially Skip during a pending
+  // navigation) even when the remote upserts would otherwise finish out of order.
+  const tourWrites = useRef(Promise.resolve());
   const saveTourCheckpoint = useCallback(
     async (checkpoint: TourCheckpoint) => {
       const opScope = scopeRef.current;
@@ -519,11 +522,19 @@ export function AccountProvider({
       const userId = userIdFromScope(opScope);
       try {
         if (userId && adapter) {
-          const saved = await adapter.saveTour(userId, clean);
+          // Advance immediately, even on a slow connection. A delayed save must
+          // never reopen an earlier step after the reader has already skipped it.
+          setPreferences((prev) => ({ ...prev, tutorial: clean }));
+          const write = tourWrites.current.then(() => {
+            if (generationRef.current !== opGen || scopeRef.current !== opScope) return;
+            return adapter.saveTour(userId, clean);
+          });
+          tourWrites.current = write.then(() => undefined, () => undefined);
+          const saved = await write;
+          if (!saved) return { ok: false };
           if (generationRef.current !== opGen || scopeRef.current !== opScope) {
             return { ok: false };
           }
-          setPreferences((prev) => ({ ...prev, tutorial: saved }));
           return { ok: true };
         }
         const next: AccountPreferences = { ...preferences, tutorial: clean };

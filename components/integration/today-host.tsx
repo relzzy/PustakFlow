@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TodayView, type TodaySharedPlanContext } from '@/components/today';
+import { guideCheckpoint } from '@/lib/reader-tour/desk';
 import { ReaderTour } from '@/components/reader-tour';
 import type { ReviewFeedback, ReviewResultIntent } from '@/components/review-session';
 import { useAccount, useTourCheckpoint } from '@/lib/auth';
@@ -276,7 +277,7 @@ export function TodayHost() {
         onResume={(docId) => router.push(`/read/${encodeURIComponent(docId)}`)}
         onPlan={() => router.push('/study-plan')}
         onTutorial={() => {
-          void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'replay'));
+          void saveTourCheckpoint(guideCheckpoint('smriti'));
           router.push('/');
         }}
         onRecordReview={(intent) => {

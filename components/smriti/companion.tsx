@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useAccount } from '@/lib/auth';
+import { SmritiMascot } from './mascot';
 import styles from './companion.module.css';
 
 const Workspace = dynamic(() => import('./workspace'), {
@@ -16,15 +17,6 @@ const Workspace = dynamic(() => import('./workspace'), {
     </p>
   ),
 });
-
-function Mark() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" className={styles.mark}>
-      <path d="M4 14q9 0 14 6v15q-6-6-14-6zm32 0q-9 0-14 6v15q6-6 14-6z" fill="currentColor" />
-      <path d="M20 1q.9 7.7 8.5 8.5Q21 10 20 18q-1-8-8.5-8.5Q19 9 20 1" fill="var(--sun)" />
-    </svg>
-  );
-}
 
 export function SmritiCompanion() {
   const path = usePathname();
@@ -42,11 +34,12 @@ function Launcher({ path }: { path: string }) {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
         aria-label="Ask Smriti"
+        data-guide="smriti"
         title="Ask Smriti"
         className={styles.bubble}
         data-reader={path.startsWith('/read/')}
       >
-        <Mark />
+        <SmritiMascot portrait />
         <span>Ask Smriti</span>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -60,7 +53,7 @@ function Launcher({ path }: { path: string }) {
         >
           <header className={styles.head}>
             <span className={styles.seal}>
-              <Mark />
+              <SmritiMascot portrait />
             </span>
             <div>
               <Dialog.Title>
