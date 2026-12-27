@@ -73,6 +73,7 @@ function Reader({
   destination: ParsedPlanDestination;
 }) {
   const { settings } = useAppearance();
+  const smriti = useSearchParams().get('from') === 'smriti';
   const { update } = useSession();
   const [focus, setFocus] = useState(false);
   const save = usePosition(entry.id);
@@ -106,7 +107,7 @@ function Reader({
   const prose = useRef<HTMLDivElement>(null);
   const place = useRef<{ offset: number; y: number } | null>(null);
   const [notice, announce] = useState('');
-  const [planNotice, setPlanNotice] = useState(resolvedTarget.label);
+  const [planNotice, setPlanNotice] = useState(smriti ? '' : resolvedTarget.label);
   const saved = entry.mark !== undefined;
   const openingTitle = useMemo(
     () => deriveTitle(entry.text.split(/[\r\n]/, 1)[0].trim()),
@@ -159,12 +160,17 @@ function Reader({
       cancelAnimationFrame(frame);
     };
   }, [settings, save]);
-  useEffect(
-    () => () => {
-      CSS.highlights?.delete('source');
-    },
-    [],
-  );
+  useEffect(() => {
+    if (smriti && destination.kind === 'text-offset' && prose.current) {
+      const { startOffset: start, endOffset: end } = destination;
+      if (start < end && end <= entry.text.length) {
+        highlight(prose.current, {
+          start, end, quote: entry.text.slice(start, end), revision: 'notes-1',
+        });
+      }
+    }
+    return () => { CSS.highlights?.delete('source'); };
+  }, [smriti, destination, entry.text]);
   const ribbon = (
     <Ribbon
       marked={saved}

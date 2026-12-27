@@ -158,6 +158,21 @@ test('route is unavailable by default (503 feature_disabled) and never touches S
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
+test('enabled route requires a verified account even with a claimed user ID', async (t) => {
+  withEnv(t, {
+    [SMRITI_FEATURE_FLAG_ENV]: 'true',
+    NEXT_PUBLIC_SUPABASE_URL: undefined,
+  });
+  const fetchMock = t.mock.method(globalThis, 'fetch', () => {
+    throw new Error('Guest requests must not reach a provider');
+  });
+  const res = await POST(makeReq(makePayload(), { headers: { 'x-smriti-account': 'fake' } }));
+  assert.equal(res.status, 401);
+  assert.equal(validateSmritiResponse(await res.json()).ok, true);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+// Exercise the provider handler independently of the route's Supabase cookie check.
 test('origin forbidden and invalid requests return typed smriti-1 errors before calling Sarvam', async (t) => {
   withEnv(t, {
     [SMRITI_FEATURE_FLAG_ENV]: 'true',
@@ -167,17 +182,17 @@ test('origin forbidden and invalid requests return typed smriti-1 errors before 
     throw new Error('unexpected fetch');
   });
 
-  const badOrigin = await POST(makeReq(makePayload(), { headers: { origin: 'https://evil.example' } }));
+  const badOrigin = await smritiRequest(makeReq(makePayload(), { headers: { origin: 'https://evil.example' } }));
   assert.equal(badOrigin.status, 403);
   assert.equal((await badOrigin.json()).error.code, 'origin_forbidden');
 
-  const unconfirmed = await POST(makeReq(makePayload({ confirmed: false })));
+  const unconfirmed = await smritiRequest(makeReq(makePayload({ confirmed: false })));
   assert.equal(unconfirmed.status, 400);
   const unconfirmedBody = await unconfirmed.json();
   assert.equal(unconfirmedBody.error.code, 'invalid_request');
   assert.equal(unconfirmedBody.error.retryable, false);
 
-  const malformedJson = await POST(makeReq('{not json'));
+  const malformedJson = await smritiRequest(makeReq('{not json'));
   assert.equal(malformedJson.status, 400);
   assert.equal((await malformedJson.json()).error.code, 'invalid_request');
 
@@ -229,7 +244,7 @@ test('returns verified grounded response and treats hostile passage/turns as esc
     });
   });
 
-  const res = await POST(
+  const res = await smritiRequest(
     makeReq(
       makePayload({
         passage: hostilePassage,
@@ -260,7 +275,7 @@ test('retries once on transient 503 or malformed/ungrounded output, then respect
     if (attempt === 1) return new Response('upstream busy', { status: 503 });
     return completionResponse(groundedModelOutput());
   });
-  const transientOk = await POST(makeReq(makePayload()));
+  const transientOk = await smritiRequest(makeReq(makePayload()));
   assert.equal(transientOk.status, 200);
   assert.equal(attempt, 2);
 
@@ -271,7 +286,7 @@ test('retries once on transient 503 or malformed/ungrounded output, then respect
     if (attempt === 1) return completionResponse('not json {');
     return completionResponse(groundedModelOutput());
   });
-  const jsonOk = await POST(makeReq(makePayload()));
+  const jsonOk = await smritiRequest(makeReq(makePayload()));
   assert.equal(jsonOk.status, 200);
   assert.equal(attempt, 2);
 
@@ -287,7 +302,7 @@ test('retries once on transient 503 or malformed/ungrounded output, then respect
       citations: [{ quote: 'made up quote', partIndex: 0, start: null, end: null, revision: 'rev-1' }],
     });
   });
-  const ungrounded = await POST(makeReq(makePayload()));
+  const ungrounded = await smritiRequest(makeReq(makePayload()));
   assert.equal(ungrounded.status, 422);
   assert.equal((await ungrounded.json()).error.code, 'ungrounded_output');
   assert.equal(attempt, 2);
@@ -304,7 +319,7 @@ test('quota denial (429) fails immediately with quota_exceeded and zero retries'
     'fetch',
     async () => new Response('sensitive provider quota trace', { status: 429 }),
   );
-  const res = await POST(makeReq(makePayload()));
+  const res = await smritiRequest(makeReq(makePayload()));
   assert.equal(res.status, 429);
   const raw = await res.text();
   assert.doesNotMatch(raw, /sensitive provider/);
@@ -331,7 +346,7 @@ test('AbortSignal cancellation and timeout return typed errors with no retries',
 
   const preAborted = new AbortController();
   preAborted.abort();
-  const resPre = await POST(makeReq(makePayload(), { signal: preAborted.signal }));
+  const resPre = await smritiRequest(makeReq(makePayload(), { signal: preAborted.signal }));
   assert.equal(resPre.status, 499);
   assert.equal((await resPre.json()).error.code, 'aborted');
   assert.equal(fetchMock.mock.callCount(), 0);
@@ -339,7 +354,7 @@ test('AbortSignal cancellation and timeout return typed errors with no retries',
   // Mid-flight abort -> 499 aborted, 1 fetch call (no retry)
   const midAbort = new AbortController();
   setTimeout(() => midAbort.abort(), 15);
-  const resMid = await POST(makeReq(makePayload(), { signal: midAbort.signal }));
+  const resMid = await smritiRequest(makeReq(makePayload(), { signal: midAbort.signal }));
   assert.equal(resMid.status, 499);
   const midBody = await resMid.json();
   assert.equal(midBody.error.code, 'aborted');
@@ -427,7 +442,7 @@ test('two-passage compare route verifies per-passage citations and rejects cross
     });
   });
 
-  const okRes = await POST(
+  const okRes = await smritiRequest(
     makeReq({
       version: SMRITI_CONTRACT_VERSION,
       confirmed: true,
@@ -468,7 +483,7 @@ test('two-passage compare route verifies per-passage citations and rejects cross
     });
   });
 
-  const crossedRes = await POST(
+  const crossedRes = await smritiRequest(
     makeReq({
       version: SMRITI_CONTRACT_VERSION,
       confirmed: true,
@@ -502,7 +517,7 @@ test('route honors paused memory, includes approved voiceTranscript, and denies 
       preferences: { memoryPaused: true, remembered: [{ id: 'r1', text: 'must omit' }] },
     }),
   ]) {
-    const res = await POST(makeReq(payload));
+    const res = await smritiRequest(makeReq(payload));
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error.code, 'invalid_request');
   }
@@ -537,7 +552,7 @@ test('route honors paused memory, includes approved voiceTranscript, and denies 
     return completionResponse(groundedModelOutput());
   });
 
-  const okRes = await POST(
+  const okRes = await smritiRequest(
     makeReq(
       makePayload({
         preferences: { memoryPaused: true, goals: ['Understand mechanisms'] },

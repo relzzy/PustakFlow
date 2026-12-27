@@ -1,3 +1,4 @@
+import { SmritiCompanion } from '@/components/smriti/companion';
 import '@fontsource-variable/source-serif-4/standard.css';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/noto-sans-kannada';
@@ -24,7 +25,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           Skip to content
         </a>
         <AccountProvider>
-          <SessionProvider>{children}</SessionProvider>
+          <SessionProvider>
+            {children}
+            <SmritiCompanion />
+          </SessionProvider>
         </AccountProvider>
       </body>
     </html>
