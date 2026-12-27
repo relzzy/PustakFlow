@@ -32,8 +32,20 @@ export type LessonCacheLookup = (args: {
 
 const modeNames: Record<LessonMode, string> = {
   visual: 'Visual',
-  simplified: 'Simple',
-  exam: 'Exam',
+  simplified: 'Explanation',
+  exam: 'Exam ready',
+};
+
+const modeCtaLabels: Record<LessonMode, string> = {
+  visual: 'Create visual diagram',
+  simplified: 'Create explanation',
+  exam: 'Create exam-ready guide',
+};
+
+const modeLoadingLabels: Record<LessonMode, string> = {
+  visual: 'Building visual diagram…',
+  simplified: 'Building explanation…',
+  exam: 'Building exam-ready guide…',
 };
 
 const languageNames: Record<LessonLanguage, string> = LESSON_LANGUAGE_LABELS;
@@ -45,6 +57,7 @@ export function LessonPanel({
   loadCachedLesson,
   unavailable,
   onSpeak,
+  initialMode = 'visual',
 }: {
   passage: Passage;
   jump: (citation: Citation) => void;
@@ -52,8 +65,9 @@ export function LessonPanel({
   unavailable?: string;
   loadCachedLesson?: LessonCacheLookup;
   onSpeak?: TtsHandler;
+  initialMode?: LessonMode;
 }) {
-  const [mode, setMode] = useState<LessonMode>('visual');
+  const [mode, setMode] = useState<LessonMode>(initialMode);
   const [language, setLanguage] = useState<LessonLanguage>('en');
   const [lesson, setLesson] = useState<VerifiedLesson>();
   const [busy, setBusy] = useState(false);
@@ -206,11 +220,15 @@ export function LessonPanel({
             </label>
           </div>
           <p className="disclosure">
-            Send only this text and its block IDs to Sarvam for a flowchart or concept map.
+            {mode === 'exam'
+              ? 'Send only this text and its block IDs to Sarvam for key exam points, terms, tables, and a diagram.'
+              : mode === 'simplified'
+                ? 'Send only this text and its block IDs to Sarvam for a clear simplified explanation and diagram.'
+                : 'Send only this text and its block IDs to Sarvam for a flowchart or concept map.'}
           </p>
           {busy ? (
             <div className="diagram-loading" role="status">
-              <LoaderCircle /> Building diagram…
+              <LoaderCircle /> {modeLoadingLabels[mode]}
               <Button variant="quiet" onClick={cancel}>
                 Cancel
               </Button>
@@ -222,7 +240,7 @@ export function LessonPanel({
               disabled={!requestLesson || !!unavailable}
             >
               <Network />
-              {message ? 'Try again' : 'Create diagram'}
+              {message ? 'Try again' : modeCtaLabels[mode]}
             </Button>
           )}
           {unavailable && <p role="alert">{unavailable}</p>}
