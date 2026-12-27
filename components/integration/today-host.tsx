@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TodayView } from '@/components/today';
+import { TodayView, type TodaySharedPlanContext } from '@/components/today';
 import { ReaderTour } from '@/components/reader-tour';
 import type { ReviewFeedback, ReviewResultIntent } from '@/components/review-session';
 import { useAccount, useTourCheckpoint } from '@/lib/auth';
@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 import { listMastery, type ConceptMastery } from '@/lib/repository';
 import { recallStats as computeRecallStats, type ReviewCard } from '@/lib/recall';
 import {
-  buildTodayStudyBlocks,
+  computeScopedSchedule,
   getActiveTourCheckpoint,
   nextTourCheckpoint,
   readLastOpened,
@@ -19,12 +19,22 @@ import {
   openScopedReviewStore,
   reviewNamespaceForScope,
 } from '@/lib/integration/review-store';
+import {
+  useDocumentPlanMeta,
+  useLocalIsoDay,
+  useStudyPlanPrefs,
+} from '@/lib/study-plan-store';
+import type { StudyBlock } from '@/lib/study-plan';
 
 export function TodayHost() {
   const router = useRouter();
   const { status, scope, preferences } = useAccount();
   const { entries, ready, unavailable } = useSession();
   const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  const todayIso = useLocalIsoDay();
+  const { hydrated: prefsHydrated, prefs, updatePrefs } = useStudyPlanPrefs(scope, todayIso);
+  const docMeta = useDocumentPlanMeta(scope, entries);
+
   const [masteryState, setMasteryState] = useState<{ scope: string; records: ConceptMastery[] }>({
     scope,
     records: [],
@@ -91,16 +101,27 @@ export function TodayHost() {
   );
   const activeNow = reviewState.scope === scope && reviewState.now > 0 ? reviewState.now : undefined;
 
-  const blocks = useMemo(
-    () => buildTodayStudyBlocks(entries, activeMastery),
-    [entries, activeMastery],
+  // Single shared schedule computation matching `/study-plan` identically.
+  const schedule = useMemo(
+    () =>
+      computeScopedSchedule({
+        entries,
+        mastery: activeMastery,
+        prefs,
+        todayIso,
+        docMeta,
+      }),
+    [entries, activeMastery, prefs, todayIso, docMeta],
   );
+
+  const blocks = schedule.todayBlocks;
 
   const stats = useMemo(
     () => (activeNow !== undefined ? computeRecallStats(activeCards, activeNow) : undefined),
     [activeCards, activeNow],
   );
 
+  // Separate review-card queue projection (never injects excluded docs into scheduled blocks).
   const reviewProjection = useMemo(
     () =>
       activeNow !== undefined
@@ -113,6 +134,70 @@ export function TodayHost() {
           })
         : undefined,
     [entries, activeMastery, blocks, activeCards, activeNow],
+  );
+
+  const handleToggleBlock = useCallback(
+    (blockId: string) => {
+      updatePrefs((prev) => {
+        const next = new Set(prev.completedWorkIds);
+        if (next.has(blockId)) next.delete(blockId);
+        else next.add(blockId);
+        return { ...prev, completedWorkIds: [...next] };
+      });
+    },
+    [updatePrefs],
+  );
+
+  const handleOpenBlock = useCallback(
+    (block: StudyBlock) => {
+      if (block.href) router.push(block.href);
+      else if (block.docId) router.push(`/read/${encodeURIComponent(block.docId)}`);
+    },
+    [router],
+  );
+
+  const handleResetSelection = useCallback(() => {
+    updatePrefs((prev) => ({
+      ...prev,
+      selectionMode: 'default',
+      selectedIds: [],
+    }));
+  }, [updatePrefs]);
+
+  const sharedPlan: TodaySharedPlanContext = useMemo(
+    () => ({
+      todayIso,
+      effectiveExamDate: schedule.effectiveExamDate,
+      regularExamDate: prefs.examDate,
+      emergencyActive: schedule.emergencyActive,
+      sprintExpired: schedule.sprintExpired,
+      selectionExhausted: schedule.selectionExhausted,
+      selectedDocCount: schedule.selectedDocs.length,
+      dailyBudgetMinutes: schedule.plan.dailyBudgetMinutes,
+      focusMinutes: schedule.todayDay?.focusMinutes ?? 0,
+      recallMinutes: schedule.todayDay?.recallMinutes ?? 0,
+      breakMinutes: schedule.todayDay?.breakMinutes ?? 0,
+      totalStudyMinutes: schedule.todayDay?.totalStudyMinutes ?? 0,
+      totalScheduledMinutes: schedule.todayDay?.totalScheduledMinutes ?? 0,
+      unallocatedMinutes: schedule.todayDay?.unallocatedMinutes ?? 0,
+      completedWorkIds: prefs.completedWorkIds,
+      todayActionBlocks: schedule.todayActionBlocks,
+      todayCompletedActionBlocks: schedule.todayCompletedActionBlocks,
+      scheduledWeakConceptCount: schedule.plan.scheduledWeakConceptCount,
+      outsideScopeWeakCount: schedule.outsideScopeWeakCount,
+      onToggleBlock: handleToggleBlock,
+      onOpenBlock: handleOpenBlock,
+      onResetSelection: handleResetSelection,
+    }),
+    [
+      todayIso,
+      schedule,
+      prefs.examDate,
+      prefs.completedWorkIds,
+      handleToggleBlock,
+      handleOpenBlock,
+      handleResetSelection,
+    ],
   );
 
   const handleRecordReview = useCallback(
@@ -173,12 +258,13 @@ export function TodayHost() {
         />
       )}
       <TodayView
-        ready={ready && status !== 'pending'}
+        ready={ready && status !== 'pending' && prefsHydrated}
         guest={status !== 'signed-in'}
         unavailable={unavailable}
         entries={entries}
         mastery={activeMastery}
         blocks={blocks}
+        sharedPlan={sharedPlan}
         lastOpenedId={lastOpenedId}
         reviewCards={activeCards}
         recallStats={stats}
@@ -187,7 +273,7 @@ export function TodayHost() {
         scopeKey={scope}
         lastReviewFeedback={lastFeedback}
         onImport={() => router.push('/')}
-        onResume={(docId) => router.push(`/read/${docId}`)}
+        onResume={(docId) => router.push(`/read/${encodeURIComponent(docId)}`)}
         onPlan={() => router.push('/study-plan')}
         onTutorial={() => {
           void saveTourCheckpoint(nextTourCheckpoint(checkpoint, 'replay'));
@@ -196,7 +282,7 @@ export function TodayHost() {
         onRecordReview={(intent) => {
           void handleRecordReview(intent);
         }}
-        onOpenReviewSource={(card) => router.push(`/read/${card.documentId}`)}
+        onOpenReviewSource={(card) => router.push(`/read/${encodeURIComponent(card.documentId)}`)}
         onDismissStaleCard={(cardId) => {
           void handleDismissStaleCard(cardId);
         }}

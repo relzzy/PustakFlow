@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   ReviewSession,
   type ReviewFeedback,
@@ -20,6 +21,8 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  CheckCircle2,
+  Circle,
   Coffee,
   Compass,
   FileText,
@@ -34,6 +37,31 @@ import {
 } from 'lucide-react';
 import styles from './today-view.module.css';
 
+export type TodaySharedPlanContext = {
+  todayIso: string;
+  effectiveExamDate: string;
+  regularExamDate: string;
+  emergencyActive: boolean;
+  sprintExpired: boolean;
+  selectionExhausted: boolean;
+  selectedDocCount: number;
+  dailyBudgetMinutes: number;
+  focusMinutes: number;
+  recallMinutes: number;
+  breakMinutes: number;
+  totalStudyMinutes: number;
+  totalScheduledMinutes: number;
+  unallocatedMinutes: number;
+  completedWorkIds: string[];
+  todayActionBlocks: number;
+  todayCompletedActionBlocks: number;
+  scheduledWeakConceptCount: number;
+  outsideScopeWeakCount: number;
+  onToggleBlock?: (blockId: string) => void;
+  onOpenBlock?: (block: StudyBlock) => void;
+  onResetSelection?: () => void;
+};
+
 export type TodayProps = {
   ready: boolean;
   guest: boolean;
@@ -41,6 +69,7 @@ export type TodayProps = {
   entries: Entry[];
   mastery: ConceptMastery[];
   blocks: StudyBlock[];
+  sharedPlan?: TodaySharedPlanContext;
   lastOpenedId?: string;
   onImport: () => void;
   onResume: (docId: string) => void;
@@ -111,6 +140,7 @@ export function TodayView({
   entries,
   mastery,
   blocks,
+  sharedPlan,
   lastOpenedId,
   onImport,
   onResume,
@@ -129,6 +159,8 @@ export function TodayView({
   onOpenReviewSource,
   onDismissStaleCard,
 }: TodayProps) {
+  const [showAllBlocks, setShowAllBlocks] = useState(false);
+
   if (!ready) {
     return (
       <section className={styles.root} aria-busy="true" aria-label="Today">
@@ -394,29 +426,172 @@ export function TodayView({
                 Study plan
               </h2>
               <p className={styles.cardMeta}>
-                {projection
-                  ? projection.totalUniqueCount === 0
-                    ? 'No study items scheduled yet.'
-                    : `${projection.scheduledItems.length} of ${projection.totalUniqueCount} unique ${
-                        projection.totalUniqueCount === 1 ? 'item' : 'items'
-                      } scheduled today.`
-                  : plan.totalCount === 0
-                    ? 'No study blocks scheduled yet.'
-                    : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
-                        plan.breakBlockCount > 0
-                          ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
-                          : ''
-                      }`}
+                {sharedPlan
+                  ? sharedPlan.selectionExhausted
+                    ? 'All selected documents were removed from your library.'
+                    : plan.totalCount === 0
+                      ? 'No study blocks scheduled for today.'
+                      : `${sharedPlan.todayCompletedActionBlocks} of ${sharedPlan.todayActionBlocks} done · ${sharedPlan.focusMinutes}m focus · ${sharedPlan.recallMinutes}m recall · ${sharedPlan.breakMinutes}m break · ${sharedPlan.totalScheduledMinutes}m total${
+                          sharedPlan.unallocatedMinutes > 0
+                            ? ` · ${sharedPlan.unallocatedMinutes}m unallocated`
+                            : ''
+                        }`
+                  : projection
+                    ? projection.totalUniqueCount === 0
+                      ? 'No study items scheduled yet.'
+                      : `${projection.scheduledItems.length} of ${projection.totalUniqueCount} unique ${
+                          projection.totalUniqueCount === 1 ? 'item' : 'items'
+                        } scheduled today.`
+                    : plan.totalCount === 0
+                      ? 'No study blocks scheduled yet.'
+                      : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
+                          plan.breakBlockCount > 0
+                            ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
+                            : ''
+                        }`}
               </p>
+              {sharedPlan && !sharedPlan.selectionExhausted && (
+                <p className={styles.cardMeta}>
+                  {sharedPlan.emergencyActive
+                    ? `Emergency sprint · target ${sharedPlan.effectiveExamDate} (paused ${sharedPlan.regularExamDate})`
+                    : `${sharedPlan.selectedDocCount} ${sharedPlan.selectedDocCount === 1 ? 'document' : 'documents'} in scope · target ${sharedPlan.effectiveExamDate}`}
+                </p>
+              )}
             </div>
-            {(projection ? projection.totalUniqueCount > 0 : plan.totalCount > 0) && (
+            {(sharedPlan ? view.hasBooks : projection ? projection.totalUniqueCount > 0 : plan.totalCount > 0) && (
               <button type="button" className={styles.quietButton} onClick={onPlan}>
                 View full plan
               </button>
             )}
           </div>
 
-          {projection ? (
+          {sharedPlan ? (
+            sharedPlan.selectionExhausted ? (
+              <div className={styles.cardEmpty}>
+                <p>
+                  Your previously selected documents are no longer in your library. Reselect
+                  documents in Study plan or include all current documents.
+                </p>
+                <div className={styles.heroActions}>
+                  {sharedPlan.onResetSelection && (
+                    <button
+                      type="button"
+                      className={styles.primaryButton}
+                      onClick={sharedPlan.onResetSelection}
+                    >
+                      Include all current documents
+                    </button>
+                  )}
+                  <button type="button" className={styles.outlineButton} onClick={onPlan}>
+                    <CalendarDays size={17} aria-hidden="true" />
+                    Choose documents
+                  </button>
+                </div>
+              </div>
+            ) : plan.totalCount === 0 ? (
+              <div className={styles.cardEmpty}>
+                <p>
+                  {view.hasBooks
+                    ? 'Build a schedule from your imported reading and quiz history.'
+                    : 'Once you add a document, build a schedule around your target exam date.'}
+                </p>
+                <button type="button" className={styles.outlineButton} onClick={onPlan}>
+                  <CalendarDays size={17} aria-hidden="true" />
+                  {view.hasBooks ? 'Build study plan' : 'Open study plan'}
+                </button>
+              </div>
+            ) : (
+              <>
+                <ol className={styles.list}>
+                  {(showAllBlocks ? plan.orderedBlocks : plan.visibleBlocks).map(
+                    ({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => {
+                      const done =
+                        !isBreak && sharedPlan.completedWorkIds.includes(block.id);
+                      return (
+                        <li
+                          key={block.id}
+                          className={`${styles.blockRow} ${isBreak ? styles.blockBreak : ''} ${
+                            isPriority ? styles.blockPriority : ''
+                          } ${done ? styles.blockDone : ''}`}
+                        >
+                          {!isBreak && sharedPlan.onToggleBlock ? (
+                            <button
+                              type="button"
+                              className={styles.checkButton}
+                              aria-label={
+                                done
+                                  ? `Mark ${block.label} incomplete`
+                                  : `Mark ${block.label} done`
+                              }
+                              aria-pressed={done}
+                              onClick={() => sharedPlan.onToggleBlock?.(block.id)}
+                            >
+                              {done ? (
+                                <CheckCircle2 size={18} aria-hidden="true" />
+                              ) : (
+                                <Circle size={18} aria-hidden="true" />
+                              )}
+                            </button>
+                          ) : (
+                            <span className={styles.blockIcon}>
+                              <BlockKindIcon kind={block.kind} />
+                            </span>
+                          )}
+                          <div className={styles.blockBody}>
+                            <div className={styles.blockTop}>
+                              <span
+                                className={`${styles.blockLabel} ${done ? styles.blockLabelDone : ''}`}
+                                dir="auto"
+                              >
+                                {block.label}
+                              </span>
+                              {displayMinutes !== null && (
+                                <span className={styles.chip}>{displayMinutes} min</span>
+                              )}
+                              {isPriority && (
+                                <span className={`${styles.chip} ${styles.chipClay}`}>Priority</span>
+                              )}
+                            </div>
+                            {block.detail && (
+                              <p className={styles.blockDetail} dir="auto">
+                                {block.detail}
+                              </p>
+                            )}
+                          </div>
+                          {!isBreak && hasValidDoc && block.docId && (
+                            <button
+                              type="button"
+                              className={`${styles.quietButton} ${styles.rowAction}`}
+                              aria-label={`Open ${block.label}`}
+                              onClick={() =>
+                                sharedPlan.onOpenBlock
+                                  ? sharedPlan.onOpenBlock(block)
+                                  : onResume(block.docId!)
+                              }
+                            >
+                              Open
+                            </button>
+                          )}
+                        </li>
+                      );
+                    },
+                  )}
+                </ol>
+                {plan.hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.quietButton}
+                    aria-expanded={showAllBlocks}
+                    onClick={() => setShowAllBlocks((prev) => !prev)}
+                  >
+                    {showAllBlocks
+                      ? 'Show fewer blocks'
+                      : `Show all ${plan.totalCount} scheduled blocks`}
+                  </button>
+                )}
+              </>
+            )
+          ) : projection ? (
             projection.scheduledItems.length === 0 ? (
               <div className={styles.cardEmpty}>
                 <p>
@@ -578,14 +753,16 @@ export function TodayView({
                 }`}
               >
                 <Target size={19} aria-hidden="true" />
-                Weak concepts
+                {sharedPlan ? 'Weak concepts (library-wide)' : 'Weak concepts'}
               </h2>
               <p className={styles.cardMeta}>
-                {weakConcepts.state === 'has-weak'
-                  ? `From real quiz counts below 60% accuracy (${weakConcepts.totalQuizAnswers} quiz ${
-                      weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'
-                    }).`
-                  : 'Derived strictly from real quiz answers for current books.'}
+                {sharedPlan && sharedPlan.outsideScopeWeakCount > 0
+                  ? `Separate from your active plan (${sharedPlan.scheduledWeakConceptCount} scheduled · ${sharedPlan.outsideScopeWeakCount} outside scope).`
+                  : weakConcepts.state === 'has-weak'
+                    ? `From real quiz counts below 60% accuracy (${weakConcepts.totalQuizAnswers} quiz ${
+                        weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'
+                      }).`
+                    : 'Derived strictly from real quiz answers for current books.'}
               </p>
             </div>
           </div>

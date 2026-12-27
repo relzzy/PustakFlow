@@ -405,19 +405,26 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
               </div>
 
               {filtered.length === 0 ? (
-                <div className={styles.empty}>
-                  <p>No matches for “{query}”. Try another word or clear the search.</p>
-                  <button
-                    type="button"
-                    className={styles.quietButton}
-                    onClick={() => {
-                      setQuery('');
-                      searchRef.current?.focus();
-                    }}
-                  >
-                    Clear search
-                  </button>
-                </div>
+                shortcuts.length > 0 ? (
+                  <p className={styles.questionHelp} role="status">
+                    No additional options match “{query}” at this step. Choose a shortcut above or
+                    clear the search.
+                  </p>
+                ) : (
+                  <div className={styles.empty}>
+                    <p>No matches for “{query}”. Try another word or clear the search.</p>
+                    <button
+                      type="button"
+                      className={styles.quietButton}
+                      onClick={() => {
+                        setQuery('');
+                        searchRef.current?.focus();
+                      }}
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )
               ) : (
                 <ul className={styles.options} aria-labelledby={questionId}>
                   {filtered.map((option) => {
