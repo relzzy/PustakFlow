@@ -15,7 +15,6 @@ import { LiveRegion, MotionPreferenceNote } from '@/components/accessibility';
 import { getCopy } from '@/lib/interface-copy';
 import { useAccount, usePrivatePreferences } from '@/lib/auth';
 import {
-  DATA_INVENTORY,
   buildLocalExportPayload,
   createLocalMemoryStore,
   readPrivacyFeatureFlags,
@@ -257,34 +256,6 @@ export function PrivacyHost({
         onReauthenticate={() => router.push('/auth?next=/profile')}
         onDismissError={() => setError(null)}
       />
-
-      <section
-        aria-label="Data inventory and feature gates"
-        style={{
-          background: 'var(--sheet)',
-          border: '1px solid var(--line)',
-          borderRadius: '16px',
-          padding: '1rem 1.25rem',
-          display: 'grid',
-          gap: '0.65rem',
-        }}
-      >
-        <h3 style={{ margin: 0, fontFamily: 'var(--literary)', fontSize: '1.05rem' }}>
-          Data inventory &amp; safety switches
-        </h3>
-        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted)' }}>
-          Free-form chat: {flags.freeFormChat ? 'Enabled' : 'Off (default)'} · Device sync:{' '}
-          {flags.deviceSync ? 'Enabled (opt-in)' : 'Off (default)'} · Live Rooms:{' '}
-          {flags.rooms ? 'Pilot enabled' : 'Hidden (default)'} · Cloud personalization for minors: Off pending review.
-        </p>
-        <ul style={{ margin: 0, paddingLeft: '1.2rem', display: 'grid', gap: '0.35rem', fontSize: '0.84rem' }}>
-          {DATA_INVENTORY.map((item) => (
-            <li key={item.category}>
-              <strong>{item.category}</strong> — {item.storedWhere}. {item.retention}
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <WeeklyRecapView recap={weeklyRecap} />
 
