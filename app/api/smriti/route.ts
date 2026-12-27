@@ -1,10 +1,15 @@
 import { isSmritiEnabled, smritiRequest } from '@/lib/server/smriti';
+import { readPlatformFeatureFlags } from '@/lib/server/platform-status';
 import { available, reply } from '@/lib/server/sarvam';
 import { getVerifiedServerUser } from '@/lib/supabase/server';
 import { makeSmritiError } from '@/lib/smriti-contract';
 
 export function GET() {
-  return reply({ enabled: isSmritiEnabled() && !available() });
+  const features = readPlatformFeatureFlags();
+  return reply({
+    enabled: isSmritiEnabled() && !available(),
+    features,
+  });
 }
 
 export async function POST(request: Request) {

@@ -1,7 +1,15 @@
 import type { SmritiPassage, SmritiVerifiedCitation } from '../smriti-contract';
 import { buildStudyBlockHref } from '../study-plan';
 
-export type Intent = 'today' | 'next' | 'tomorrow' | 'week' | 'weak' | 'exam' | 'search';
+export type Intent =
+  | 'today'
+  | 'next'
+  | 'tomorrow'
+  | 'week'
+  | 'weak'
+  | 'exam'
+  | 'platform'
+  | 'search';
 
 export function questionIntent(input: string): Intent {
   const query = input
@@ -14,6 +22,27 @@ export function questionIntent(input: string): Intent {
     )
   )
     return 'search';
+  if (
+    /\b(?:live chat|group chat|course chat|study rooms?|rooms?|talk to people|similar track|peers?|community)\b/.test(
+      query,
+    ) ||
+    /\b(?:feature status|platform status|which features|what features|what(?:'s| is) (?:on|off|enabled|disabled)|feature flags?|env vars?|what can you do|smriti tools|school cohorts?|progress sync|whole[- ]document|exam ready)\b/.test(
+      query,
+    ) ||
+    /\b(?:dark|night|light|paper)\s+(?:mode|theme)\b|\b(?:sans|serif)\s+font\b|\b(?:bigger|larger|smaller|increase|decrease)\s+(?:text|font)\b/.test(
+      query,
+    ) ||
+    /^(?:open|go to|take me to|navigate to|visit)\s+(?:the\s+)?(?:rooms?|live chat|group chat|library|today|study plan|plan|profile|settings|account|sign in|login)\b/.test(
+      query,
+    ) ||
+    /\b(?:switch|change|set|use)\s+(?:my\s+)?(?:language|theme|font|display name|name)\b|\b(?:switch|change|set)\s+(?:to\s+)?(?:hindi|kannada|english)\b|\bcall me\s+[a-z]/i.test(
+      query,
+    ) ||
+    /\b(?:set|change|update|make)\s+(?:my\s+)?(?:daily\s+)?(?:study\s+)?(?:hours?|exam date)\b|\b(?:turn on|turn off|enable|disable|activate|deactivate)\s+(?:the\s+)?(?:live chat|group chat|rooms?|progress sync|sync|school cohort|school pilot|emergency sprint|exam tomorrow|dark mode|night mode|light mode|paper mode)\b/.test(
+      query,
+    )
+  )
+    return 'platform';
   if (
     /\b(?:weak(?:est|nesses)? (?:topics?|areas?|concepts?)|struggling with|should i revise)\b|कमज़ोर|ದುರ್ಬಲ/.test(
       query,

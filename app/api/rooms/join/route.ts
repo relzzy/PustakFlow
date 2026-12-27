@@ -118,23 +118,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error: upsertErr } = await client.from('room_memberships').upsert(
-    {
-      room_id: parsed.data.roomId,
-      user_id: auth.user.id,
-      alias: cleanAlias,
-      role: 'member',
-      status: 'active',
-    },
-    { onConflict: 'room_id,user_id' },
-  );
+  const { error: insertErr } = await client.from('room_memberships').insert({
+    room_id: parsed.data.roomId,
+    user_id: auth.user.id,
+    alias: cleanAlias,
+    role: 'member',
+    status: 'active',
+  });
 
-  if (upsertErr) {
-    const isAliasConflict = upsertErr.code === '23505';
+  if (insertErr) {
+    const isAliasConflict = insertErr.code === '23505';
     return NextResponse.json(
       {
         error: isAliasConflict
-          ? 'That alias is already taken in this room. Try another.'
+          ? 'That alias or membership already exists in this room. Try another alias.'
           : 'Could not join room.',
       },
       { status: isAliasConflict ? 409 : 403, headers: NO_STORE },

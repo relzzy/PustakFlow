@@ -1,7 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LibraryBig, CalendarDays, Compass, UserRound, Sun, Moon } from 'lucide-react';
+import {
+  LibraryBig,
+  CalendarDays,
+  Compass,
+  MessagesSquare,
+  UserRound,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import { useAppearance } from '@/lib/session';
 import { IconButton } from './ui';
 import { Appearance } from './appearance';
@@ -10,6 +18,7 @@ const sections = [
   { name: 'Today', href: '/today', guide: 'today', icon: Compass },
   { name: 'Library', href: '/', guide: 'library', icon: LibraryBig },
   { name: 'Study plan', href: '/study-plan', guide: 'plan', icon: CalendarDays },
+  { name: 'Rooms', href: '/rooms', guide: 'rooms', icon: MessagesSquare },
   { name: 'Profile', href: '/profile', guide: 'profile', icon: UserRound },
 ];
 function NavItem({ item, active }: { item: (typeof sections)[number]; active: boolean }) {

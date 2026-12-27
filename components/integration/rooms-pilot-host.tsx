@@ -83,7 +83,7 @@ export function RoomsPilotHost({
   initialCases = [],
   isModerator = false,
 }: RoomsPilotHostProps) {
-  const { scope, user } = useAccount();
+  const { scope, user, status: accountStatus } = useAccount();
   const { preferences } = usePrivatePreferences();
   const [rooms, setRooms] = useState<readonly ApiRoom[]>(initialRooms);
   const [filters, setFilters] = useState<RoomFilters>({});
@@ -145,10 +145,22 @@ export function RoomsPilotHost({
     try {
       const res = await fetch('/api/rooms', { cache: 'no-store' });
       if (scopeRef.current !== activeScope) return;
+      if (res.status === 401) {
+        setStatusMessage('Sign in with a verified account to view and join Live Rooms.');
+        return;
+      }
       if (!res.ok) return;
-      const payload = (await res.json()) as { rooms?: ApiRoom[] };
-      if (scopeRef.current === activeScope && Array.isArray(payload.rooms)) {
+      const payload = (await res.json()) as { rooms?: ApiRoom[]; adultEligible?: boolean };
+      if (scopeRef.current !== activeScope) return;
+      if (Array.isArray(payload.rooms)) {
         setRooms(payload.rooms);
+      }
+      if (payload.adultEligible === false) {
+        setStatusMessage(
+          'Your account is not yet verified for adult Live Rooms. School tracks stay separate.',
+        );
+      } else {
+        setStatusMessage(undefined);
       }
     } catch {
       /* Offline: retain current room snapshot gracefully. */
@@ -157,6 +169,13 @@ export function RoomsPilotHost({
 
   useEffect(() => {
     if (initialRooms.length === 0) {
+      if (accountStatus === 'guest') {
+        void Promise.resolve().then(() =>
+          setStatusMessage('Sign in with a verified account to view and join Live Rooms.'),
+        );
+        return;
+      }
+      if (accountStatus !== 'signed-in') return;
       let live = true;
       void Promise.resolve().then(() => {
         if (live) return refreshRooms();
@@ -165,7 +184,7 @@ export function RoomsPilotHost({
         live = false;
       };
     }
-  }, [scope, initialRooms.length, refreshRooms]);
+  }, [scope, accountStatus, initialRooms.length, refreshRooms]);
 
   const fetchMessages = useCallback(
     async (roomId: string, opts?: { before?: string }) => {
