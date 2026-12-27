@@ -1,4 +1,5 @@
 'use client';
+import { SmritiMascot } from '../smriti/mascot';
 import { getTourCopy } from '@/lib/reader-tour/copy';
 import {
   TOUR_STEPS,
@@ -144,6 +145,7 @@ export function ReaderTour({
       data-tour-target={targetAvailable ? 'present' : 'absent'}
     >
       <div className={styles.header}>
+        <span style={{ width: 38, flexShrink: 0 }}><SmritiMascot portrait mood="read" /></span>
         <p className={styles.meta} lang={language} dir="auto">
           {copy.progressLabel(position, TOUR_STEPS.length)}
         </p>

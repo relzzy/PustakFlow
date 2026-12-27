@@ -1,0 +1,75 @@
+.panda {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.head {
+  transform-origin: 90px 102px;
+}
+.panda[data-mood='curious'] .head {
+  transform: rotate(-4deg);
+}
+.panda[data-mood='read'] .look {
+  transform: translateY(2px);
+}
+.panda[data-mood='wink'] .head {
+  transform: rotate(5deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eyes {
+    transform-origin: 61px 77px;
+    animation: blink 5s infinite;
+  }
+  .wave {
+    transform-origin: 44px 142px;
+    animation: wave 0.45s ease-in-out alternate 4;
+  }
+  .tail {
+    transform-origin: 122px 145px;
+    animation: sway 1.8s ease-in-out alternate infinite;
+  }
+  .spark {
+    transform-origin: 175px 38px;
+    animation: shine 1.3s ease-in-out alternate infinite;
+  }
+  .smile {
+    transform-origin: 90px 98px;
+    animation: talk 0.21s ease-in-out 5 alternate;
+  }
+}
+@keyframes blink {
+  0%,
+  92%,
+  98%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.05);
+  }
+}
+@keyframes wave {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@keyframes sway {
+  to {
+    transform: rotate(-9deg);
+  }
+}
+@keyframes shine {
+  to {
+    transform: scale(0.72);
+    opacity: 0.6;
+  }
+}
+@keyframes talk {
+  to {
+    transform: scaleY(0.62);
+  }
+}

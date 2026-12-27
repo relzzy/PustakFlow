@@ -7,14 +7,14 @@ import { IconButton } from './ui';
 import { Appearance } from './appearance';
 
 const sections = [
-  { name: 'Today', href: '/today', icon: Compass },
-  { name: 'Library', href: '/', icon: LibraryBig },
-  { name: 'Study plan', href: '/study-plan', icon: CalendarDays },
-  { name: 'Profile', href: '/profile', icon: UserRound },
+  { name: 'Today', href: '/today', guide: 'today', icon: Compass },
+  { name: 'Library', href: '/', guide: 'library', icon: LibraryBig },
+  { name: 'Study plan', href: '/study-plan', guide: 'plan', icon: CalendarDays },
+  { name: 'Profile', href: '/profile', guide: 'profile', icon: UserRound },
 ];
 function NavItem({ item, active }: { item: (typeof sections)[number]; active: boolean }) {
   return (
-    <Link href={item.href} aria-current={active ? 'page' : undefined}>
+    <Link data-guide={item.guide} href={item.href} aria-current={active ? 'page' : undefined}>
       <item.icon />
       {item.name}
     </Link>

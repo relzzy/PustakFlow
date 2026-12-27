@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAppearance, useSession } from '@/lib/session';
 import { type Page, type Entry, type Position, writePage, pageNumbers } from '@/lib/repository';
 import { current, version, type Citation } from '@/lib/source';
@@ -110,6 +111,7 @@ function Book({
   const { update } = useSession(),
     { settings } = useAppearance();
   const save = usePosition(entry.id);
+  const smriti = useSearchParams().get('from') === 'smriti';
   const initialTarget = (() => {
     if (destination?.kind === 'pdf-page') {
       if (destination.startPage < 1 || destination.startPage > doc.numPages) {
@@ -129,7 +131,7 @@ function Book({
           page: destination.startPage,
           offset: 0,
         },
-        notice: label,
+        notice: smriti ? `Smriti source · Page ${destination.startPage}` : label,
       };
     }
     if (destination?.kind === 'invalid') {

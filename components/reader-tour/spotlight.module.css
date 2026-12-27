@@ -1,0 +1,198 @@
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  font: 500 1rem/1.45 var(--tools);
+  color: var(--ink);
+  --shade: rgb(12 29 24 / 0.68);
+}
+.frame {
+  position: absolute;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 3px #ffcf70,
+    0 0 0 100vmax var(--shade);
+  outline: 4px solid var(--sheet);
+  outline-offset: -4px;
+}
+.guide[data-smriti-step='smriti'] .frame {
+  border-radius: 60px;
+}
+.card {
+  pointer-events: auto;
+  position: absolute;
+  max-width: calc(100vw - 28px);
+  background: var(--sheet);
+  border-radius: 23px;
+  box-shadow: 0 16px 54px #0a211c40;
+}
+.card:before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: var(--arrow);
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--sheet);
+  border-radius: 3px;
+}
+.guide[data-side='above'] .card:before {
+  bottom: -7px;
+}
+.guide[data-side='below'] .card:before {
+  top: -7px;
+}
+.speech {
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 19px 17px;
+}
+.rail,
+.row,
+.progress,
+.action {
+  display: flex;
+  align-items: center;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sheet);
+  justify-content: space-between;
+  color: var(--primary);
+  font-size: 0.84rem;
+  gap: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rail button {
+  font: 600 0.86rem var(--tools);
+  color: var(--muted);
+  min-height: 44px;
+  padding: 0 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rail button:hover {
+  color: var(--primary);
+}
+.progress {
+  gap: 4px;
+  flex: 1;
+  max-width: 140px;
+  margin-right: auto;
+}
+.progress i {
+  background: var(--line);
+  height: 5px;
+  border-radius: 5px;
+  flex: 1;
+}
+.progress i[data-done='true'] {
+  background: var(--primary);
+}
+.row {
+  gap: 15px;
+  padding-block: 6px 15px;
+}
+.art {
+  width: 33%;
+  flex: none;
+  background: radial-gradient(ellipse at 50% 52%, var(--parchment), transparent 72%);
+  align-self: center;
+}
+.words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.words h2 {
+  font: 650 1.5rem/1.14 var(--literary);
+  letter-spacing: -0.035em;
+  margin: 0 0 6px;
+}
+.speech p {
+  margin: 0;
+}
+.words p {
+  font-weight: 400;
+  font-size: 0.95rem;
+  line-height: 1.44;
+}
+.action {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--primary);
+  gap: 9px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  justify-content: center;
+  text-align: center;
+}
+.action:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e5a433;
+  box-shadow: 0 0 0 4px #e5a43328;
+  flex: none;
+}
+.guide:not([data-ready='true']) {
+  background: var(--shade);
+}
+.guide:not([data-ready='true']) .card {
+  left: 50% !important;
+  top: 50% !important;
+  bottom: auto !important;
+  width: min(390px, 90vw);
+  transform: translate(-50%, -50%);
+}
+.guide:not([data-ready='true']) .card:before,
+.guide:not([data-ready='true']) :is(.frame, .row, .action),
+.guide[data-ready='true'] .wait {
+  display: none;
+}
+.guide[data-compact='true'] .art {
+  width: 20%;
+}
+.guide[data-compact='true'] .words h2 {
+  font-size: 1.2rem;
+}
+.guide[data-compact='true'] .row {
+  padding-block: 0 8px;
+}
+.guide[data-compact='true'] .words p {
+  font-size: 0.88rem;
+}
+@media (max-width: 390px) {
+  .speech {
+    padding: 4px 14px 14px;
+  }
+  .row {
+    gap: 10px;
+  }
+  .words h2 {
+    font-size: 1.3rem;
+  }
+  .art {
+    width: 30%;
+  }
+  .words p {
+    font-size: 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide[data-ready='true'] .card {
+    animation: arrive 0.23s var(--ease);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.975);
+    }
+  }
+}

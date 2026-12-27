@@ -656,3 +656,15 @@
     transform: none;
   }
 }
+
+.roomsLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  gap: 8px;
+  color: var(--primary);
+  font: 600 .94rem var(--tools);
+  text-underline-offset: 4px;
+}
+.roomsLink:hover { text-decoration: underline; }

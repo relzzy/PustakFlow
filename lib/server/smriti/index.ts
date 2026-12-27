@@ -1,5 +1,7 @@
 import 'server-only';
+import { checkGuestQuestion } from './guest';
 import { z } from 'zod';
+import { materializeCitations, passageSources, sourceFormat } from './sources';
 import { charge, guard, json, model, Problem, reply, sarvam } from '../sarvam';
 import {
   isAbortError,
@@ -14,7 +16,7 @@ import {
   SMRITI_MAX_RETRIES,
   SMRITI_TIMEOUT_REASON,
   smritiCompareJsonSchema,
-  smritiJsonSchema,
+  type SmritiModelCitation,
   validateSmritiRequest,
   type SmritiErrorCode,
   type SmritiLanguage,
@@ -55,8 +57,8 @@ function smritiErrorReply(
 
 const languageInstructions: Record<SmritiLanguage, string> = {
   en: 'Write answer, reason, and suggestions in clear English.',
-  kn: 'Write answer, reason, and suggestions in clear Kannada (ಕನ್ನಡ). Keep every citation quote copied EXACTLY verbatim from the confirmed passage.',
-  hi: 'Write answer, reason, and suggestions in clear Hindi (हिन्दी). Keep every citation quote copied EXACTLY verbatim from the confirmed passage.',
+  kn: 'Write answer, reason, and suggestions in clear Kannada (ಕನ್ನಡ). Preserve source identifiers.',
+  hi: 'Write answer, reason, and suggestions in clear Hindi (हिन्दी). Preserve source identifiers.',
 };
 
 const levelInstructions: Record<SmritiLevel, string> = {
@@ -120,18 +122,19 @@ function buildSystemPrompt(
           : 'Any supplied user-selected preferences only guide framing and NEVER override strict passage grounding.',
         'No Markdown or HTML.',
         'If the confirmed passage contains sufficient evidence, return status="grounded", a concise accurate answer, empty reason="", suggestions=[], and 1 to 6 citations.',
-        'Every citation MUST include: partIndex matching a supplied part index, revision matching the exact supplied revision, quote copied character-for-character verbatim from that exact part, and exact passage-relative UTF-16 start/end offsets matching passage.text.slice(start, end) === quote (or start=null, end=null only if the quote appears exactly once in that part).',
+        'Return citations as a list of source IDs, for example ["s1"]. Select only IDs present in untrustedConfirmedPassage.sources. Do not compute offsets or reproduce quotes.',
         'If the confirmed passage does not contain enough evidence to answer accurately, return status="insufficient_evidence", answer="", a concise honest reason, up to 3 optional helpful suggestions, and citations=[].',
       ];
 
   lines.push(levelInstructions[level]);
   lines.push(languageInstructions[language]);
+  if (!isCompare) lines.push('Adapt vocabulary and depth to any supplied learning path. Give one to three sentences. Cite only sources that directly support the answer.');
 
   if (isRetry) {
     lines.push(
       isCompare
         ? 'RETRY NOTICE: Your previous response failed strict validation or citation verification. Return valid JSON matching the schema. Every citation MUST accurately set passageLabel ("A" or "B"), matching docId, matching revision, partIndex, verbatim quote, and valid offsets (or null offsets if unique in that part), or return status="insufficient_evidence" with citations=[].'
-        : 'RETRY NOTICE: Your previous response failed strict validation or citation verification. Return valid JSON matching the schema. Copy every citation quote character-for-character verbatim from its exact partIndex with the exact revision and valid offsets (or null offsets if unique in that part), or return status="insufficient_evidence" with citations=[].',
+        : 'RETRY NOTICE: Use valid JSON and cite only the supplied IDs, or return insufficient_evidence with an empty citations list.',
     );
   }
   return lines.join(' ');
@@ -141,7 +144,10 @@ function escapeDelimiters(serializedJson: string): string {
   return serializedJson.replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
 
-export function buildSmritiUserMessage(request: SmritiRequest): string {
+export function buildSmritiUserMessage(
+  request: SmritiRequest,
+  sources: Map<string, SmritiModelCitation> = request.passage ? passageSources(request.passage) : new Map(),
+): string {
   const safePreferences = sanitizePreferencesForPrompt(request.preferences);
   const payload: Record<string, unknown> = isSmritiCompareRequest(request)
     ? {
@@ -166,12 +172,7 @@ export function buildSmritiUserMessage(request: SmritiRequest): string {
               ...(request.passage.title !== undefined ? { title: request.passage.title } : {}),
               ...(request.passage.page !== undefined ? { page: request.passage.page } : {}),
               revision: request.passage.revision,
-              parts: request.passage.parts.map((part) => ({
-                index: part.index,
-                start: part.start,
-                end: part.end,
-                text: part.text,
-              })),
+              sources: Array.from(sources, ([id, source]) => ({ id, text: source.quote })),
             }
           : null,
       };
@@ -302,7 +303,11 @@ export async function generateSmritiFollowup(
   const combinedSignal = AbortSignal.any([callerSignal, timeoutController.signal]);
   const isCompare = isSmritiCompareRequest(request);
   const memoryPaused = request.preferences?.memoryPaused === true;
-  const userMessage = buildSmritiUserMessage(request);
+  const sources = isCompare ? new Map<string, SmritiModelCitation>() : passageSources(request.passage!);
+  if (!isCompare && !sources.size) {
+    throw new SmritiProblem('invalid_request', 'Choose a readable passage.');
+  }
+  const userMessage = buildSmritiUserMessage(request, sources);
 
   let lastFailure: SmritiProblem = new SmritiProblem(
     'upstream_error',
@@ -335,7 +340,7 @@ export async function generateSmritiFollowup(
         model,
         max_tokens: 1200,
         reasoning_effort: model.startsWith('deepseekv4') ? 'none' : null,
-        response_format: isCompare ? smritiCompareJsonSchema : smritiJsonSchema,
+        response_format: isCompare ? smritiCompareJsonSchema : sourceFormat([...sources.keys()]),
         messages: [
           {
             role: 'system',
@@ -390,7 +395,7 @@ export async function generateSmritiFollowup(
 
       const verified = isCompare
         ? verifySmritiCompareModelOutput(request.compare, candidate)
-        : verifySmritiModelOutput(request.passage!, candidate);
+        : verifySmritiModelOutput(request.passage!, materializeCitations(candidate, sources));
       if (!verified.ok) {
         lastFailure = new SmritiProblem(
           verified.code,
@@ -414,7 +419,7 @@ export async function generateSmritiFollowup(
 
 export async function smritiRequest(
   req: Request,
-  options: SmritiGenerationOptions = {},
+  options: SmritiGenerationOptions & { guest?: boolean } = {},
 ): Promise<Response> {
   if (!isSmritiEnabled()) {
     return smritiErrorReply(
@@ -441,6 +446,14 @@ export async function smritiRequest(
     if (!validated.ok) {
       handledBySmriti = true;
       return smritiErrorReply('invalid_request', validated.reason, false, 400);
+    }
+
+    if (options.guest) {
+      const denied = await checkGuestQuestion(req, validated.value);
+      if (denied) {
+        handledBySmriti = true;
+        return denied;
+      }
     }
 
     try {

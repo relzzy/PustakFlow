@@ -81,7 +81,16 @@ export function createMemoryUsageStore(): UsageStore {
   const hourlySpends = new Map<string, Array<{ ts: number; units: number }>>();
   const leases = new Map<string, UsageLease>();
 
+  let lastSweep = 0;
   function prune(bucket: string, nowMs: number) {
+    // Guest network buckets may only be visited once. Discard expired counters.
+    if (nowMs - lastSweep >= 60000) {
+      lastSweep = nowMs;
+      for (const [key, spends] of hourlySpends) {
+        if (!spends.length || nowMs - spends[spends.length - 1].ts >= 3600000)
+          hourlySpends.delete(key);
+      }
+    }
     const min = minuteHits.get(bucket);
     if (min) {
       while (min.length && nowMs - min[0] >= 60000) min.shift();

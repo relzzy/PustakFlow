@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useId, type FormEvent, type ReactNode } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   LockKeyhole,
   LogIn,
   LogOut,
+  MessagesSquare,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -136,6 +138,9 @@ export function ProfileView({
           <p className={styles.subtitle}>
             Manage your private preferences, learning path, and local-first privacy settings.
           </p>
+          <Link prefetch={false} className={styles.roomsLink} data-guide="rooms" href="/rooms">
+            <MessagesSquare size={18} aria-hidden="true" /> Explore Rooms
+          </Link>
         </div>
 
         <p className={statusPillClass} role="status" aria-live="polite">

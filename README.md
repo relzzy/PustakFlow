@@ -48,7 +48,7 @@ flowchart LR
 | Sarvam Product | Model / Endpoint | Role in PustakFlow |
 |---|---|---|
 | **Document AI** | `doc-ai/v1/job/parse` | Opt-in OCR for scanned English/Kannada/Hindi pages with bounding boxes & reading order |
-| **Chat Completions V2** | `sarvam-105b` (default) | Strict-JSON explanations, visual lessons, quizzes, adaptive rewrites & teach-back grading |
+| **Chat Completions V2** | `deepseekv4.1-flash-1214` (default) | Strict-JSON explanations, visual lessons, quizzes, adaptive rewrites & teach-back grading |
 | **Translate** | `sarvam-translate:v1` | Formal English ↔ Kannada / Hindi explanation translation |
 | **Bulbul TTS** | `bulbul:v3` | Read-aloud narration (`audio/wav`) for explanations, lesson summaries & adaptive notes |
 | **Saaras STT** | `saaras:v4` | Multilingual speech transcription for voice **Teach it back** evaluation |
@@ -75,7 +75,7 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Local guest reading works w
 | Variable | Purpose | Default |
 |---|---|---|
 | `SARVAM_API_KEY` | Server-only Sarvam subscription key | *(required for AI)* |
-| `SARVAM_MODEL` | Chat V2 model ID | `sarvam-105b` |
+| `SARVAM_MODEL` | Chat V2 model ID | `deepseekv4.1-flash-1214` |
 | `PUSTAKFLOW_REQUEST_LIMIT` | Max upload payload in bytes | `4194304` (4 MiB) |
 | `PUSTAKFLOW_ALLOW_HOSTED` | Set to `1` to enable paid routes in production | *(unset = local-only)* |
 | `PUSTAKFLOW_ALLOWED_ORIGIN` | Comma-separated exact `https://...` origins when hosted | *(required when hosted)* |
