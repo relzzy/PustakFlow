@@ -20,6 +20,7 @@ import { current, version, type Citation } from '@/lib/source';
 import { openPDF, extractPage } from '@/lib/pdf';
 import { readingStyle } from '@/lib/reading-style';
 import { usePosition } from '@/lib/use-position';
+import type { ParsedPlanDestination } from '@/lib/study-plan';
 import { ReaderToolbar, Ribbon } from './reader-toolbar';
 import { IconButton, Button, Modal } from './ui';
 import { Outline } from './outline';
@@ -61,7 +62,15 @@ function PageJump({ n, count, go }: { n: number; count: number; go: (n: number) 
   );
 }
 
-export function PDFReader({ entry, file }: { entry: Entry; file: Blob }) {
+export function PDFReader({
+  entry,
+  file,
+  destination,
+}: {
+  entry: Entry;
+  file: Blob;
+  destination?: ParsedPlanDestination;
+}) {
   const [doc, setDoc] = useState<PDFDocumentProxy>(),
     [error, fail] = useState(false);
   useEffect(() => {
@@ -87,13 +96,52 @@ export function PDFReader({ entry, file }: { entry: Entry; file: Blob }) {
         </p>
       </main>
     );
-  return <Book entry={entry} doc={doc} />;
+  return <Book entry={entry} doc={doc} destination={destination} />;
 }
-function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
+function Book({
+  entry,
+  doc,
+  destination,
+}: {
+  entry: Entry;
+  doc: PDFDocumentProxy;
+  destination?: ParsedPlanDestination;
+}) {
   const { update } = useSession(),
     { settings } = useAppearance();
   const save = usePosition(entry.id);
-  const [pos, setPos] = useState<Position>(entry.position ?? { offset: 0, page: 1 });
+  const initialTarget = (() => {
+    if (destination?.kind === 'pdf-page') {
+      if (destination.startPage < 1 || destination.startPage > doc.numPages) {
+        return {
+          position: entry.position ?? { offset: 0, page: 1 },
+          notice: `Assigned page ${destination.startPage} is unavailable (document has ${doc.numPages} ${doc.numPages === 1 ? 'page' : 'pages'}). Showing your saved position.`,
+        };
+      }
+      const clampedEnd = Math.min(doc.numPages, Math.max(destination.startPage, destination.endPage));
+      const label =
+        destination.startPage === clampedEnd
+          ? `Study block: Page ${destination.startPage} of ${doc.numPages}`
+          : `Study block: Pages ${destination.startPage}–${clampedEnd} of ${doc.numPages}`;
+      return {
+        position: {
+          ...(entry.position ?? {}),
+          page: destination.startPage,
+          offset: 0,
+        },
+        notice: label,
+      };
+    }
+    if (destination?.kind === 'invalid') {
+      return {
+        position: entry.position ?? { offset: 0, page: 1 },
+        notice: 'Assigned target link is invalid — showing your saved position.',
+      };
+    }
+    return { position: entry.position ?? { offset: 0, page: 1 }, notice: '' };
+  })();
+  const [pos, setPos] = useState<Position>(initialTarget.position);
+  const [planNotice, setPlanNotice] = useState(initialTarget.notice);
   const n = pos.page ?? 1,
     zoom = pos.zoom ?? 1;
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -391,6 +439,14 @@ function Book({ entry, doc }: { entry: Entry; doc: PDFDocumentProxy }) {
         )}
         {error && <span role="alert">{error}</span>}
       </div>
+      {planNotice && (
+        <div className="plan-target-banner" role="status">
+          <span>{planNotice}</span>
+          <button type="button" className="button quiet" onClick={() => setPlanNotice('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
       {source && (
         <div className="source-note">
           <span>

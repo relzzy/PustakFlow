@@ -155,3 +155,23 @@ test.todo('Increase .pf-node-shell / NODE_HEIGHT (or allow auto height) so 3-lin
 test.todo('Add bottom scroll padding when .reading-dock is visible inside .pdf-reader.focused');
 test.todo('Restore >= 44px touch targets for pdf-tools icon-buttons, segments, page-jump, and reader-tools <= 25rem/23rem');
 test.todo('Preserve ReaderToolbar study panel state when jumping to a citation on another page or switching mode');
+
+test('QA-09: .passage-options reserves non-shrinking 4-digit number column with nowrap', () => {
+  const firstSpan = readerCss.match(/\.passage-options button span:first-child\s*\{([^}]*)\}/);
+  assert.ok(firstSpan, '.passage-options button span:first-child rule missing');
+  assert.match(firstSpan[1], /flex:\s*0 0 auto/);
+  assert.match(firstSpan[1], /white-space:\s*nowrap/);
+  assert.match(firstSpan[1], /min-width:\s*4\.5ch/);
+  assert.match(firstSpan[1], /tabular-nums/);
+
+  const lastSpan = readerCss.match(/\.passage-options button span:last-child\s*\{([^}]*)\}/);
+  assert.ok(lastSpan, '.passage-options button span:last-child rule missing');
+  assert.match(lastSpan[1], /min-width:\s*0/);
+  assert.match(lastSpan[1], /overflow-wrap:\s*anywhere/);
+});
+
+test('QA-10: LearningPathPicker suppresses "No matches" when shortcuts exist', () => {
+  const pickerTsx = read('components/learning-paths/learning-path-picker.tsx');
+  assert.match(pickerTsx, /filtered\.length === 0 \?\s*\(\s*shortcuts\.length > 0 \?/);
+  assert.match(pickerTsx, /No additional options match/);
+});

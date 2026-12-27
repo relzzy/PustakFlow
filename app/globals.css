@@ -1176,6 +1176,70 @@ textarea.input {
   min-height: 40px;
   padding: 0 14px;
 }
+.plan-field-error {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--clay);
+  font-weight: 520;
+}
+.plan-sprint-note {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--clay) 10%, var(--sheet));
+  border: 1px solid color-mix(in srgb, var(--clay) 30%, var(--line));
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.plan-scope-note {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--clay);
+  font-weight: 520;
+}
+.plan-horizon-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.plan-meta-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.plan-meta-notes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-outside-weak {
+  color: var(--muted);
+  font-weight: 520;
+}
+.plan-day-empty {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--recess);
+  border: 1px dashed var(--line);
+}
+.plan-target-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--sheet));
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.88rem;
+}
 @media (max-width: 54rem) {
   .plan-grid {
     grid-template-columns: 1fr;

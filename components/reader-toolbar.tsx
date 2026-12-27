@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { IconButton, Modal } from './ui';
-import { ParagraphPicker } from './paragraph-picker';
+import { ParagraphPicker, pickerSourceKey, type PickerDraft } from './paragraph-picker';
 import { Study, type StudyTab } from './study';
 import { ReaderTour } from './reader-tour';
 import { useAccount, useTourCheckpoint } from '@/lib/auth';
@@ -94,8 +94,16 @@ export function ReaderToolbar({
     anchor: number;
     id: number;
   }>();
-  const { preferences } = useAccount();
+  const { scope: accountScope, preferences } = useAccount();
   const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
+  const [pickerDraft, setPickerDraft] = useState<PickerDraft>();
+  const currentSourceKey = pickerSourceKey(source);
+  const activePickerDraft =
+    pickerDraft &&
+    pickerDraft.sourceKey === currentSourceKey &&
+    pickerDraft.scope === accountScope
+      ? pickerDraft
+      : undefined;
   const tour = getActiveTourCheckpoint(checkpoint);
   const emitTour = (event: Parameters<typeof nextTourCheckpoint>[1]) => {
     void saveTourCheckpoint(nextTourCheckpoint(checkpoint, event));
@@ -325,8 +333,12 @@ export function ReaderToolbar({
           {panel &&
             (picking ? (
               <ParagraphPicker
+                key={`${accountScope}:${currentSourceKey}`}
                 source={source}
+                scope={accountScope}
                 anchor={panel.anchor}
+                draft={activePickerDraft}
+                onDraftChange={setPickerDraft}
                 back={() => setPicking(false)}
                 apply={(passage) => {
                   setPanel({ ...panel, passage, anchor: passage.parts[0].start });

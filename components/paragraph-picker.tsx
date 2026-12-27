@@ -6,24 +6,74 @@ import { Button, IconButton } from './ui';
 
 const pageSize = 24;
 
+export type PickerDraft = {
+  sourceKey: string;
+  scope: string;
+  picked: number[];
+  offset: number;
+};
+
+export function pickerSourceKey(source: Pick<StudySource, 'doc' | 'page' | 'version'>): string {
+  return `${source.doc}:${source.page ?? 0}:${source.version?.revision ?? 'notes-1'}`;
+}
+
 export function ParagraphPicker({
   source,
+  scope,
   anchor,
+  draft,
+  onDraftChange,
   apply,
   back,
 }: {
   source: StudySource;
+  scope?: string;
   anchor: number;
+  draft?: PickerDraft;
+  onDraftChange?: (next: PickerDraft) => void;
   apply: (p: Passage) => void;
   back: () => void;
 }) {
   const { notes, version } = source;
+  const activeScope = scope ?? 'guest';
+  const sourceKey = pickerSourceKey(source);
   const choices = useMemo(() => paragraphChoices({ notes, version }), [notes, version]);
+  const validDraft =
+    draft && draft.sourceKey === sourceKey && draft.scope === activeScope ? draft : undefined;
+
   const [offset, setOffset] = useState(() => {
+    if (validDraft && Number.isInteger(validDraft.offset) && validDraft.offset >= 0) {
+      const maxOffset = Math.max(0, Math.floor(Math.max(0, choices.length - 1) / pageSize) * pageSize);
+      return Math.min(validDraft.offset, maxOffset);
+    }
     const i = choices.findIndex((p) => p.start + p.text.length > anchor);
-    return Math.max(0, Math.floor(i / pageSize) * pageSize);
+    return Math.max(0, Math.floor(Math.max(0, i) / pageSize) * pageSize);
   });
-  const [picked, setPicked] = useState(new Set<number>());
+  const [picked, setPicked] = useState<Set<number>>(() => {
+    if (!validDraft) return new Set<number>();
+    return new Set(validDraft.picked.filter((i) => Number.isInteger(i) && i >= 0 && i < choices.length));
+  });
+
+  function updatePicked(next: Set<number>) {
+    setPicked(next);
+    onDraftChange?.({
+      sourceKey,
+      scope: activeScope,
+      picked: [...next].sort((a, b) => a - b),
+      offset,
+    });
+  }
+
+  function updateOffset(nextOffset: number) {
+    setOffset(nextOffset);
+    onDraftChange?.({
+      sourceKey,
+      scope: activeScope,
+      picked: [...picked].sort((a, b) => a - b),
+      offset: nextOffset,
+    });
+  }
+
   const { parts, length, error } = selectedParts(choices, picked);
   return (
     <section className="passage-picker">
@@ -40,10 +90,10 @@ export function ParagraphPicker({
                 const next = new Set(picked);
                 if (next.has(i)) next.delete(i);
                 else next.add(i);
-                setPicked(next);
+                updatePicked(next);
               }}
             >
-              <span>{picked.has(i) ? <Check /> : i + 1}</span>
+              <span>{picked.has(i) ? <Check aria-hidden="true" /> : i + 1}</span>
               <span dir="auto">{part.text}</span>
             </button>
           );
@@ -54,7 +104,7 @@ export function ParagraphPicker({
           <IconButton
             label="Earlier paragraphs"
             disabled={!offset}
-            onClick={() => setOffset(offset - pageSize)}
+            onClick={() => updateOffset(Math.max(0, offset - pageSize))}
           >
             <ArrowLeft />
           </IconButton>
@@ -62,7 +112,7 @@ export function ParagraphPicker({
           <IconButton
             label="Later paragraphs"
             disabled={offset + pageSize >= choices.length}
-            onClick={() => setOffset(offset + pageSize)}
+            onClick={() => updateOffset(offset + pageSize)}
           >
             <ArrowRight />
           </IconButton>
@@ -76,8 +126,21 @@ export function ParagraphPicker({
           Back
         </Button>
         <Button
+          variant="quiet"
+          disabled={!picked.size}
+          onClick={() => updatePicked(new Set())}
+        >
+          Clear
+        </Button>
+        <Button
           disabled={!picked.size || !!error}
-          onClick={() =>
+          onClick={() => {
+            onDraftChange?.({
+              sourceKey,
+              scope: activeScope,
+              picked: [...picked].sort((a, b) => a - b),
+              offset,
+            });
             apply({
               doc: source.doc,
               page: source.page,
@@ -85,8 +148,8 @@ export function ParagraphPicker({
               selection: true,
               parts,
               truncated: false,
-            })
-          }
+            });
+          }}
         >
           Preview <ArrowRight />
         </Button>

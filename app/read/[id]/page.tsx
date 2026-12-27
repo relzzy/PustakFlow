@@ -1,6 +1,6 @@
 'use client';
 import { readingStyle } from '@/lib/reading-style';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { highlight } from '@/components/show-source';
 import { PDFReader } from '@/components/pdf-reader';
@@ -11,6 +11,7 @@ import { ArrowLeft, BookOpen } from 'lucide-react';
 import { type Entry, useSession, useAppearance } from '@/lib/session';
 import { useAccountScope } from '@/lib/auth';
 import { recordLastOpened } from '@/lib/integration/adapters';
+import { parsePlanDestinationParams, type ParsedPlanDestination } from '@/lib/study-plan';
 import { ReaderToolbar, Ribbon } from '@/components/reader-toolbar';
 import { deriveTitle } from '@/lib/title';
 import { Paper, Heading } from '@/components/paper';
@@ -64,15 +65,48 @@ function ReadingTitle({ title }: { title: string }) {
   );
 }
 
-function Reader({ entry }: { entry: Entry & { text: string } }) {
+function Reader({
+  entry,
+  destination,
+}: {
+  entry: Entry & { text: string };
+  destination: ParsedPlanDestination;
+}) {
   const { settings } = useAppearance();
   const { update } = useSession();
   const [focus, setFocus] = useState(false);
   const save = usePosition(entry.id);
-  const initial = useRef(entry.position?.offset);
+  const resolvedTarget = useMemo(() => {
+    if (destination.kind === 'text-offset') {
+      if (destination.startOffset >= entry.text.length && entry.text.length > 0) {
+        return {
+          offset: entry.position?.offset,
+          label: 'Assigned section is no longer in range — showing your saved position.',
+        };
+      }
+      const clampedStart = Math.max(0, Math.min(entry.text.length - 1, destination.startOffset));
+      const rangeText =
+        destination.startParagraph && destination.endParagraph
+          ? destination.startParagraph === destination.endParagraph
+            ? `Paragraph ${destination.startParagraph}`
+            : `Paragraphs ${destination.startParagraph}–${destination.endParagraph}`
+          : 'Assigned study section';
+      return { offset: clampedStart, label: `Study block: ${rangeText}` };
+    }
+    if (destination.kind === 'invalid') {
+      return {
+        offset: entry.position?.offset,
+        label: 'Assigned target link is invalid — showing your saved position.',
+      };
+    }
+    return { offset: entry.position?.offset, label: '' };
+  }, [destination, entry.position?.offset, entry.text.length]);
+  const initial = useRef(resolvedTarget.offset);
+  const isTextTargetRef = useRef(destination.kind === 'text-offset');
   const prose = useRef<HTMLDivElement>(null);
   const place = useRef<{ offset: number; y: number } | null>(null);
   const [notice, announce] = useState('');
+  const [planNotice, setPlanNotice] = useState(resolvedTarget.label);
   const saved = entry.mark !== undefined;
   const openingTitle = useMemo(
     () => deriveTitle(entry.text.split(/[\r\n]/, 1)[0].trim()),
@@ -95,9 +129,14 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
   }
   useLayoutEffect(() => {
     const text = prose.current!.firstChild as Text;
-    if (initial.current) {
-      const y = lineTop(document.createRange(), text, initial.current);
-      window.scrollBy(0, y - readingTop());
+    if (initial.current !== undefined) {
+      if (initial.current === 0 && isTextTargetRef.current) {
+        window.scrollTo(0, 0);
+      } else if (initial.current > 0) {
+        const safeOffset = Math.min(text.length - 1, Math.max(0, initial.current));
+        const y = lineTop(document.createRange(), text, safeOffset);
+        window.scrollBy(0, y - readingTop());
+      }
       initial.current = undefined;
     }
     const anchor = place.current;
@@ -171,6 +210,14 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
       <span role="status" className="sr-only">
         {notice}
       </span>
+      {planNotice && (
+        <div className="plan-target-banner" role="status">
+          <span>{planNotice}</span>
+          <button type="button" className="button quiet" onClick={() => setPlanNotice('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <main id="content" tabIndex={-1} className="reading-sheet">
         <div className="mark-track">{ribbon}</div>
         <article>
@@ -198,6 +245,12 @@ function Reader({ entry }: { entry: Entry & { text: string } }) {
 
 export default function ReaderPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const destination = useMemo(
+    () => parsePlanDestinationParams(searchParams),
+    [searchParams],
+  );
+  const destinationKey = searchParams.toString();
   const { entries, ready } = useSession();
   const scope = useAccountScope();
   const entry = entries.find((e) => e.id === id);
@@ -220,9 +273,9 @@ export default function ReaderPage() {
         </Paper>
       </main>
     );
-  return <Loaded key={id} entry={entry} />;
+  return <Loaded key={`${id}:${destinationKey}`} entry={entry} destination={destination} />;
 }
-function Loaded({ entry }: { entry: Entry }) {
+function Loaded({ entry, destination }: { entry: Entry; destination: ParsedPlanDestination }) {
   const [data, setData] = useState<Blob | string>();
   const [error, fail] = useState(false);
   useEffect(() => {
@@ -256,9 +309,9 @@ function Loaded({ entry }: { entry: Entry }) {
         </p>
       )}
       {typeof data === 'string' ? (
-        <Reader entry={{ ...entry, text: data }} />
+        <Reader entry={{ ...entry, text: data }} destination={destination} />
       ) : (
-        <PDFReader entry={entry} file={data} />
+        <PDFReader entry={entry} file={data} destination={destination} />
       )}
     </>
   );
