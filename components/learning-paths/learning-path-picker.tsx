@@ -221,8 +221,8 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
           Learning paths
         </h2>
         <p className={styles.intro}>
-          Optional. Add one or more paths to tune explanations and recommendations. These choices stay
-          in your profile draft and never grant room access or verify your age.
+          Add or update your learning path to personalize explanations and automatically join your
+          matching course room. Changes save right away when you click Save path.
         </p>
       </header>
 
