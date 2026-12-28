@@ -71,6 +71,27 @@ export function ProfileHost() {
     setBundle(null);
   }
 
+  async function handlePathsChange(next: LearningPath[]) {
+    setSaveError(undefined);
+    clearError();
+    const res = await savePaths(next);
+    if (!res.ok) {
+      setBundle({ scope, draft: activeDraft, paths: next });
+      setSaveError('Could not save your learning path. Check your connection and retry.');
+      return;
+    }
+    const draftChanged =
+      activeDraft.displayName !== savedDraft.displayName ||
+      activeDraft.language !== savedDraft.language;
+    setBundle(draftChanged ? { scope, draft: activeDraft, paths: next } : null);
+    if (status === 'signed-in') {
+      // Automatically place the user into the fixed room for their newly saved track.
+      void fetch('/api/rooms/sync-track', { method: 'POST' }).catch(() => {
+        /* Rooms page also auto-syncs on load. */
+      });
+    }
+  }
+
   return (
     <ProfileView
       state={toProfileState(status)}
@@ -86,8 +107,7 @@ export function ProfileHost() {
         <LearningPathPicker
           value={activePaths}
           onChange={(next) => {
-            setSaveError(undefined);
-            setBundle({ scope, draft: activeDraft, paths: next });
+            void handlePathsChange(next);
           }}
           onSkip={() => {
             setBundle({ scope, draft: activeDraft, paths: savedPaths });
