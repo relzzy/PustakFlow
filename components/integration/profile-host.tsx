@@ -62,6 +62,12 @@ export function ProfileHost() {
       setSaveError('Could not save your profile preferences. Check your connection and retry.');
       return;
     }
+    if (!pathsEqual(activePaths, savedPaths) && status === 'signed-in') {
+      // Automatically move the user into the fixed room for their newly saved track.
+      void fetch('/api/rooms/sync-track', { method: 'POST' }).catch(() => {
+        /* Rooms page also auto-syncs on load. */
+      });
+    }
     setBundle(null);
   }
 

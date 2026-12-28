@@ -1,11 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  RoomDirectory,
-  type EligibleRoomSummary,
-  type RoomFilters,
-} from '@/components/room-directory';
+import type { EligibleRoomSummary } from '@/components/room-directory';
 import {
   RoomsView,
   type RoomAcknowledgeIntent,
@@ -33,14 +30,13 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
   MAX_IMAGE_BYTES,
   MAX_PDF_BYTES,
-  matchRoomsForTracks,
   privateRoomChannelName,
+  resolveAssignedRoomSpec,
   type RoomAttachmentSummary,
   type RoomInvalidationPayload,
   type TrackAudience,
 } from '@/lib/rooms-transport';
 import {
-  ROOMS_PILOT_DECISION,
   applyPilotRoomEvent,
   createInitialPilotSnapshot,
   createLocalReplyBookmarkStore,
@@ -86,8 +82,20 @@ export function RoomsPilotHost({
   const { scope, user, status: accountStatus } = useAccount();
   const { preferences } = usePrivatePreferences();
   const [rooms, setRooms] = useState<readonly ApiRoom[]>(initialRooms);
-  const [filters, setFilters] = useState<RoomFilters>({});
-  const [activeRoomId, setActiveRoomId] = useState<string | undefined>(undefined);
+  const [assignState, setAssignState] = useState<
+    | 'loading'
+    | 'guest'
+    | 'no_track'
+    | 'school_track'
+    | 'ineligible'
+    | 'banned'
+    | 'room_not_found'
+    | 'assigned'
+  >(initialRooms.length > 0 ? 'assigned' : 'loading');
+  const [expectedRoomTitle, setExpectedRoomTitle] = useState<string | undefined>(undefined);
+  const [activeRoomId, setActiveRoomId] = useState<string | undefined>(
+    initialRooms[0]?.roomId,
+  );
   const [snapshot, setSnapshot] = useState(() => createInitialPilotSnapshot(scope));
   const [attachmentsByMessage, setAttachmentsByMessage] = useState<
     Record<string, readonly RoomAttachmentSummary[]>
@@ -125,7 +133,9 @@ export function RoomsPilotHost({
       }),
     );
     setRooms(initialRooms);
-    setActiveRoomId(undefined);
+    setAssignState(initialRooms.length > 0 ? 'assigned' : 'loading');
+    setExpectedRoomTitle(undefined);
+    setActiveRoomId(initialRooms[0]?.roomId);
     setAttachmentsByMessage({});
     setPendingAttachments([]);
     setHasOlderByRoom({});
@@ -139,29 +149,78 @@ export function RoomsPilotHost({
 
   const bookmarkStore = useMemo(() => createLocalReplyBookmarkStore(scope), [scope]);
 
-  // Load eligible rooms from /api/rooms when signed in.
+  // Load & auto-assign the user's single track room from /api/rooms + /api/rooms/sync-track.
   const refreshRooms = useCallback(async () => {
     const activeScope = scopeRef.current;
     try {
       const res = await fetch('/api/rooms', { cache: 'no-store' });
       if (scopeRef.current !== activeScope) return;
       if (res.status === 401) {
-        setStatusMessage('Sign in with a verified account to view and join Live Rooms.');
+        setAssignState('guest');
+        setRooms([]);
+        setActiveRoomId(undefined);
         return;
       }
-      if (!res.ok) return;
-      const payload = (await res.json()) as { rooms?: ApiRoom[]; adultEligible?: boolean };
+      if (!res.ok) {
+        setErrorMessage('Could not load your assigned room right now.');
+        return;
+      }
+      const payload = (await res.json()) as {
+        status?: string;
+        expectedRoomTitle?: string;
+        roomTitle?: string;
+        assignedRoom?: ApiRoom | null;
+        rooms?: ApiRoom[];
+      };
       if (scopeRef.current !== activeScope) return;
-      if (Array.isArray(payload.rooms)) {
-        setRooms(payload.rooms);
-      }
-      if (payload.adultEligible === false) {
-        setStatusMessage(
-          'Your account is not yet verified for adult Live Rooms. School tracks stay separate.',
+      setExpectedRoomTitle(payload.expectedRoomTitle ?? payload.roomTitle);
+
+      if (payload.status === 'needs_sync') {
+        const syncRes = await fetch('/api/rooms/sync-track', { method: 'POST' });
+        if (scopeRef.current !== activeScope) return;
+        const syncPayload = (await syncRes.json().catch(() => ({}))) as {
+          status?: string;
+          roomTitle?: string;
+          assignedRoom?: ApiRoom | null;
+        };
+        if (syncPayload.roomTitle) setExpectedRoomTitle(syncPayload.roomTitle);
+        if (syncPayload.status === 'assigned' && syncPayload.assignedRoom) {
+          setRooms([syncPayload.assignedRoom]);
+          setActiveRoomId(syncPayload.assignedRoom.roomId);
+          setAssignState('assigned');
+          setStatusMessage(undefined);
+          return;
+        }
+        setRooms([]);
+        setActiveRoomId(undefined);
+        setAssignState(
+          syncPayload.status === 'school_track' ||
+            syncPayload.status === 'no_track' ||
+            syncPayload.status === 'banned' ||
+            syncPayload.status === 'room_not_found'
+            ? syncPayload.status
+            : 'ineligible',
         );
-      } else {
-        setStatusMessage(undefined);
+        return;
       }
+
+      if (payload.assignedRoom) {
+        setRooms([payload.assignedRoom]);
+        setActiveRoomId(payload.assignedRoom.roomId);
+        setAssignState(payload.status === 'banned' ? 'banned' : 'assigned');
+        setStatusMessage(undefined);
+        return;
+      }
+
+      setRooms([]);
+      setActiveRoomId(undefined);
+      setAssignState(
+        payload.status === 'school_track' ||
+          payload.status === 'no_track' ||
+          payload.status === 'banned'
+          ? payload.status
+          : 'ineligible',
+      );
     } catch {
       /* Offline: retain current room snapshot gracefully. */
     }
@@ -170,9 +229,11 @@ export function RoomsPilotHost({
   useEffect(() => {
     if (initialRooms.length === 0) {
       if (accountStatus === 'guest') {
-        void Promise.resolve().then(() =>
-          setStatusMessage('Sign in with a verified account to view and join Live Rooms.'),
-        );
+        void Promise.resolve().then(() => {
+          setAssignState('guest');
+          setRooms([]);
+          setActiveRoomId(undefined);
+        });
         return;
       }
       if (accountStatus !== 'signed-in') return;
@@ -262,23 +323,16 @@ export function RoomsPilotHost({
     [],
   );
 
-  // Track-match user's saved learning paths while keeping school cohorts isolated.
-  const trackMatch = useMemo(
+  const primaryPath = preferences.paths[0];
+  const primarySpec = useMemo(
     () =>
-      matchRoomsForTracks({
-        rooms,
-        paths: preferences.paths.map(({ role, steps }) => ({ role, steps })),
-      }),
-    [rooms, preferences.paths],
+      primaryPath
+        ? resolveAssignedRoomSpec({ role: primaryPath.role, steps: primaryPath.steps })
+        : undefined,
+    [primaryPath],
   );
-
-  const orderedRooms = useMemo(() => {
-    const matchedIds = new Set(trackMatch.matched.map((m) => m.roomId));
-    const rest = rooms.filter((r) => !matchedIds.has(r.roomId));
-    return [...trackMatch.matched, ...rest];
-  }, [trackMatch.matched, rooms]);
-
-  const activeRoom = orderedRooms.find((r) => r.roomId === activeRoomId);
+  const orderedRooms = rooms;
+  const activeRoom = orderedRooms[0];
 
   // Subscribe to private Supabase Realtime ID-only invalidation channel for the active joined room.
   useEffect(() => {
@@ -702,137 +756,215 @@ export function RoomsPilotHost({
   const moderationCaps = resolvePilotModerationCapabilities(isModerator);
 
   return (
-    <div style={{ display: 'grid', gap: '1.5rem' }}>
-      <aside
-        role="note"
-        style={{
-          background: 'var(--recess)',
-          border: '1px solid var(--clay)',
-          borderRadius: '12px',
-          padding: '0.85rem 1rem',
-          fontSize: '0.85rem',
-        }}
-      >
-        <strong>Pilot decision: {ROOMS_PILOT_DECISION.decision}</strong> —{' '}
-        {ROOMS_PILOT_DECISION.cohortPolicy}. Local reading remains independent of this flag.
-      </aside>
-
-      {trackMatch.schoolCohortTracks.length > 0 && (
-        <aside
-          role="note"
+    <div style={{ display: 'grid', gap: '1.25rem' }}>
+      {assignState === 'loading' && (
+        <section
+          aria-live="polite"
           style={{
             background: 'var(--sheet)',
             border: '1px solid var(--line)',
-            borderRadius: '12px',
-            padding: '0.85rem 1rem',
-            fontSize: '0.88rem',
+            borderRadius: '16px',
+            padding: '2rem',
+            textAlign: 'center',
+            color: 'var(--muted)',
           }}
         >
-          <strong>School cohort isolation:</strong> Your saved track (
-          {trackMatch.schoolCohortTracks.map((t) => t.label).join(', ')}) belongs to a separate
-          guardian/school-managed cohort and is never pooled into adult Live Rooms. School cohorts
-          stay gated until <code>PUSTAKFLOW_SCHOOL_PILOT_ENABLED=1</code> and consent approval.
-        </aside>
+          Opening your assigned course room…
+        </section>
       )}
 
-      <RoomDirectory
-        rooms={orderedRooms}
-        paths={preferences.paths.map(({ role, steps }) => ({ role, steps }))}
-        filters={filters}
-        onFiltersChange={setFilters}
-        onSelectRoom={(roomId) => {
-          setActiveRoomId(roomId);
-          setPendingAttachments([]);
-          setUploadError(undefined);
-        }}
-        onInterest={(intent) => {
-          setStatusMessage(`Noted opt-in interest for ${intent.label}.`);
-        }}
-      />
+      {assignState === 'guest' && (
+        <section
+          style={{
+            background: 'var(--sheet)',
+            border: '1px solid var(--line)',
+            borderRadius: '16px',
+            padding: '2rem',
+            display: 'grid',
+            gap: '0.75rem',
+            justifyItems: 'center',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ margin: 0, fontFamily: 'var(--literary)' }}>Your track room</h2>
+          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '46ch' }}>
+            Each course category has one dedicated room (for example, BCA · Semester 1 or
+            Engineering Entrance). Sign in and pick your track in Profile to be placed into it
+            automatically.
+          </p>
+          <Link
+            href="/auth?next=/rooms"
+            className="button primary"
+            style={{ textDecoration: 'none' }}
+          >
+            Sign in to join your room
+          </Link>
+        </section>
+      )}
 
-      <RoomsView
-        scopeKey={scope}
-        rooms={roomSummaries}
-        activeRoomId={activeRoomId}
-        messages={activeMessages}
-        memberState={
-          activeRoom
-            ? {
-                roomId: activeRoom.roomId,
-                alias: activeRoom.alias,
-                joined: Boolean(activeRoom.joined),
-                following: true,
-                muted: false,
-                blockedAuthorIds: [],
-                accessState: activeRoom.accessState,
-                unreadCursor: activeRoom.unreadCursor,
-                slowModeUntil: activeRoom.mutedUntil,
-              }
-            : undefined
-        }
-        connectionState={snapshot.connection}
-        statusMessage={statusMessage ?? shareStatus}
-        errorMessage={errorMessage}
-        busy={{
-          joiningRoomId,
-          sending,
-          fetchingOlder: loadingOlder,
-          uploadingAttachment,
-          reporting,
-        }}
-        pendingAttachments={pendingAttachments}
-        uploadError={uploadError}
-        onUploadAttachment={(roomId, file) => {
-          void handleUploadAttachment(roomId, file);
-        }}
-        onRemovePendingAttachment={(id) => {
-          setPendingAttachments((prev) => prev.filter((a) => a.id !== id));
-        }}
-        onSelectRoom={(roomId) => {
-          setActiveRoomId(roomId);
-          setPendingAttachments([]);
-          setUploadError(undefined);
-        }}
-        onJoin={(intent) => {
-          void handleJoin(intent);
-        }}
-        onSend={handleSend}
-        onRetry={handleRetry}
-        onFetchOlder={(roomId) => {
-          void handleFetchOlder(roomId);
-        }}
-        onAcknowledge={(intent) => {
-          void handleAcknowledge(intent);
-        }}
-        onFollow={(roomId, following) => {
-          setStatusMessage(`${following ? 'Following' : 'Unfollowed'} ${roomId}.`);
-        }}
-        onMute={(roomId, muted) => {
-          setStatusMessage(`${muted ? 'Muted' : 'Unmuted'} ${roomId}.`);
-        }}
-        onLeave={(roomId) => {
-          setSnapshot((prev) =>
-            applyPilotRoomEvent(prev, {
-              type: 'room_access_updated',
-              roomId,
-              access: 'left',
-            }),
-          );
-          setActiveRoomId(undefined);
-          setPendingAttachments([]);
-        }}
-        onBlock={(_roomId, authorId) => {
-          setSnapshot((prev) =>
-            applyPilotRoomEvent(prev, {
-              type: 'member_blocked',
-              authorId,
-            }),
-          );
-        }}
-        onReport={(intent) => {
-          void handleReport(intent);
-        }}
-      />
+      {assignState === 'no_track' && (
+        <section
+          style={{
+            background: 'var(--sheet)',
+            border: '1px solid var(--line)',
+            borderRadius: '16px',
+            padding: '2rem',
+            display: 'grid',
+            gap: '0.75rem',
+            justifyItems: 'center',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ margin: 0, fontFamily: 'var(--literary)' }}>Pick your track first</h2>
+          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '46ch' }}>
+            PustakFlow automatically places you in the single group chat for your chosen track —
+            for example, BCA · Semester 1 or BE / B.Tech · Semester 3. Choose your learning path in
+            Profile to get added right away.
+          </p>
+          <Link href="/profile" className="button primary" style={{ textDecoration: 'none' }}>
+            Choose track in Profile
+          </Link>
+        </section>
+      )}
+
+      {assignState === 'school_track' && (
+        <section
+          style={{
+            background: 'var(--sheet)',
+            border: '1px solid var(--line)',
+            borderRadius: '16px',
+            padding: '2rem',
+            display: 'grid',
+            gap: '0.75rem',
+            justifyItems: 'center',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ margin: 0, fontFamily: 'var(--literary)' }}>School tracks stay separate</h2>
+          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '50ch' }}>
+            Your saved track ({primarySpec?.label ?? expectedRoomTitle ?? 'School'}) belongs to a
+            separate K–12 cohort and is kept isolated from adult rooms for student safety. Your
+            Library, Study plan, and Smriti remain available.
+          </p>
+          <Link href="/profile" className="button" style={{ textDecoration: 'none' }}>
+            Manage track in Profile
+          </Link>
+        </section>
+      )}
+
+      {(assignState === 'ineligible' || assignState === 'room_not_found' || assignState === 'banned') && (
+        <section
+          style={{
+            background: 'var(--sheet)',
+            border: '1px solid var(--line)',
+            borderRadius: '16px',
+            padding: '2rem',
+            display: 'grid',
+            gap: '0.75rem',
+            justifyItems: 'center',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ margin: 0, fontFamily: 'var(--literary)' }}>
+            {expectedRoomTitle ?? primarySpec?.title ?? 'Your track room'}
+          </h2>
+          <p style={{ margin: 0, color: 'var(--muted)', maxWidth: '50ch' }}>
+            {assignState === 'banned'
+              ? 'Your access to this track room has been suspended.'
+              : assignState === 'room_not_found'
+                ? 'This track room is not active yet. Change your track in Profile or check back soon.'
+                : 'Your account is not yet verified for adult Live Rooms. Once verified, you will be added automatically to this single track room.'}
+          </p>
+          <Link href="/profile" className="button" style={{ textDecoration: 'none' }}>
+            Open Profile
+          </Link>
+        </section>
+      )}
+
+      {assignState === 'assigned' && (
+        <RoomsView
+          assignedMode
+          headerSubtitle={
+            activeRoom
+              ? `Assigned from your track: ${activeRoom.title}`
+              : 'Your single course room, assigned automatically from your profile track.'
+          }
+          changeTrackHref="/profile"
+          scopeKey={scope}
+          rooms={roomSummaries}
+          activeRoomId={activeRoomId}
+          messages={activeMessages}
+          memberState={
+            activeRoom
+              ? {
+                  roomId: activeRoom.roomId,
+                  alias: activeRoom.alias,
+                  joined: Boolean(activeRoom.joined),
+                  following: true,
+                  muted: false,
+                  blockedAuthorIds: [],
+                  accessState: activeRoom.accessState,
+                  unreadCursor: activeRoom.unreadCursor,
+                  slowModeUntil: activeRoom.mutedUntil,
+                }
+              : undefined
+          }
+          connectionState={snapshot.connection}
+          statusMessage={statusMessage ?? shareStatus}
+          errorMessage={errorMessage}
+          busy={{
+            joiningRoomId,
+            sending,
+            fetchingOlder: loadingOlder,
+            uploadingAttachment,
+            reporting,
+          }}
+          pendingAttachments={pendingAttachments}
+          uploadError={uploadError}
+          onUploadAttachment={(roomId, file) => {
+            void handleUploadAttachment(roomId, file);
+          }}
+          onRemovePendingAttachment={(id) => {
+            setPendingAttachments((prev) => prev.filter((a) => a.id !== id));
+          }}
+          onSelectRoom={(roomId) => {
+            setActiveRoomId(roomId);
+            setPendingAttachments([]);
+            setUploadError(undefined);
+          }}
+          onJoin={(intent) => {
+            void handleJoin(intent);
+          }}
+          onSend={handleSend}
+          onRetry={handleRetry}
+          onFetchOlder={(roomId) => {
+            void handleFetchOlder(roomId);
+          }}
+          onAcknowledge={(intent) => {
+            void handleAcknowledge(intent);
+          }}
+          onFollow={(roomId, following) => {
+            setStatusMessage(`${following ? 'Following' : 'Unfollowed'} ${roomId}.`);
+          }}
+          onMute={(roomId, muted) => {
+            setStatusMessage(`${muted ? 'Muted' : 'Unmuted'} ${roomId}.`);
+          }}
+          onLeave={() => {
+            setStatusMessage('To switch rooms, change your learning track in Profile.');
+          }}
+          onBlock={(_roomId, authorId) => {
+            setSnapshot((prev) =>
+              applyPilotRoomEvent(prev, {
+                type: 'member_blocked',
+                authorId,
+              }),
+            );
+          }}
+          onReport={(intent) => {
+            void handleReport(intent);
+          }}
+        />
+      )}
 
       {shareOpen && (
         <RoomShare
