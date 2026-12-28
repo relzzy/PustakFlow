@@ -85,10 +85,24 @@ export async function GET() {
     );
   }
 
-  if (!adultEligible) {
+  if (eligRes.data?.revoked_at) {
     return NextResponse.json(
       {
         status: 'ineligible',
+        trackLabel: spec.label,
+        expectedRoomTitle: spec.title,
+        rooms: [],
+        assignedRoom: null,
+        adultEligible: false,
+      },
+      { status: 200, headers: NO_STORE },
+    );
+  }
+
+  if (!adultEligible) {
+    return NextResponse.json(
+      {
+        status: 'needs_sync',
         trackLabel: spec.label,
         expectedRoomTitle: spec.title,
         rooms: [],
