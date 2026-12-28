@@ -288,6 +288,11 @@ export function RoomsPilotHost({
         });
         setSnapshot((prev) => {
           let next = applyPilotRoomEvent(prev, {
+            type: 'connection_changed',
+            connection:
+              typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'online',
+          });
+          next = applyPilotRoomEvent(next, {
             type: 'room_access_updated',
             roomId,
             access: 'joined',
@@ -334,39 +339,77 @@ export function RoomsPilotHost({
   const orderedRooms = rooms;
   const activeRoom = orderedRooms[0];
 
-  // Subscribe to private Supabase Realtime ID-only invalidation channel for the active joined room.
+  // Track real browser connectivity so chat only shows Offline when internet is actually down.
+  useEffect(() => {
+    const syncNetwork = () => {
+      setSnapshot((prev) =>
+        applyPilotRoomEvent(prev, {
+          type: 'connection_changed',
+          connection: navigator.onLine ? 'online' : 'offline',
+        }),
+      );
+    };
+    window.addEventListener('online', syncNetwork);
+    window.addEventListener('offline', syncNetwork);
+    return () => {
+      window.removeEventListener('online', syncNetwork);
+      window.removeEventListener('offline', syncNetwork);
+    };
+  }, []);
+
+  // Subscribe to private Supabase Realtime channel with non-blocking HTTP polling fallback.
+  // Never pause sending on CHANNEL_ERROR/TIMED_OUT while the browser is online.
   useEffect(() => {
     if (!activeRoomId || !activeRoom?.joined) return;
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    const channel = supabase
-      .channel(privateRoomChannelName(activeRoomId), { config: { private: true } })
-      .on('broadcast', { event: 'invalidation' }, () => {
-        void fetchMessages(activeRoomId);
-      })
-      .subscribe((status) => {
-        setSnapshot((prev) =>
-          applyPilotRoomEvent(prev, {
-            type: 'connection_changed',
-            connection:
-              status === 'SUBSCRIBED'
-                ? 'online'
-                : status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'
-                  ? 'reconnecting'
-                  : prev.connection,
-          }),
-        );
-      });
-
-    channelRef.current = channel;
     let live = true;
+    const poll = setInterval(() => {
+      if (live && document.visibilityState === 'visible' && navigator.onLine !== false) {
+        void fetchMessages(activeRoomId);
+      }
+    }, 4000);
+
     void Promise.resolve().then(() => {
       if (live) return fetchMessages(activeRoomId);
     });
 
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      return () => {
+        live = false;
+        clearInterval(poll);
+      };
+    }
+
+    const channel = supabase
+      .channel(privateRoomChannelName(activeRoomId), { config: { private: true } })
+      .on('broadcast', { event: 'invalidation' }, () => {
+        if (live) void fetchMessages(activeRoomId);
+      })
+      .subscribe((status) => {
+        if (!live) return;
+        if (status === 'SUBSCRIBED') {
+          setSnapshot((prev) =>
+            applyPilotRoomEvent(prev, {
+              type: 'connection_changed',
+              connection: 'online',
+            }),
+          );
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          // Stay usable via HTTP + polling instead of locking the composer on "Reconnecting…".
+          setSnapshot((prev) =>
+            applyPilotRoomEvent(prev, {
+              type: 'connection_changed',
+              connection: navigator.onLine === false ? 'offline' : 'online',
+            }),
+          );
+        }
+      });
+
+    channelRef.current = channel;
+
     return () => {
       live = false;
+      clearInterval(poll);
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
