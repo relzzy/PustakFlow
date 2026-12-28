@@ -35,6 +35,13 @@ export {
 } from './attachments';
 
 export {
+  buildFixedAdultRoomCatalog,
+  derivePseudonymousAlias,
+  resolveAssignedRoomSpec,
+  type FixedRoomSpec,
+} from './assigned-room';
+
+export {
   buildTrackKey,
   classifyTrackAudience,
   matchRoomsForTracks,

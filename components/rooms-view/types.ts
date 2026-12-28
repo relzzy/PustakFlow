@@ -147,6 +147,12 @@ export type RoomsProps = {
   pendingAttachments?: readonly RoomAttachmentSummary[];
   /** Optional upload error shown inside the composer. */
   uploadError?: string;
+  /** When true, opens the user's single track-assigned room directly without a room switcher sidebar. */
+  assignedMode?: boolean;
+  /** Optional subtitle shown in the Rooms header (e.g. assigned track label). */
+  headerSubtitle?: string;
+  /** Optional action link rendered next to the header (e.g. Change track in Profile). */
+  changeTrackHref?: string;
   onUploadAttachment?: (roomId: string, file: File) => void;
   onRemovePendingAttachment?: (attachmentId: string) => void;
   onSelectRoom: (roomId: string) => void;

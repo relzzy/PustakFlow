@@ -31,6 +31,9 @@ function RoomsWorkspace(props: RoomsProps) {
     createClientSendId,
     pendingAttachments,
     uploadError,
+    assignedMode = false,
+    headerSubtitle,
+    changeTrackHref,
     onUploadAttachment,
     onRemovePendingAttachment,
     onSelectRoom,
@@ -83,8 +86,23 @@ function RoomsWorkspace(props: RoomsProps) {
             Rooms
           </h1>
           <p className="pf-rooms-subtitle">
-            Read and discuss shared passages under a separate room alias.
+            {headerSubtitle ?? 'Read and discuss shared passages under a separate room alias.'}
           </p>
+          {changeTrackHref && (
+            <a
+              href={changeTrackHref}
+              style={{
+                display: 'inline-block',
+                marginTop: '0.35rem',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                color: 'var(--primary)',
+                textDecoration: 'none',
+              }}
+            >
+              Change track in Profile →
+            </a>
+          )}
         </div>
 
         <span
@@ -128,6 +146,46 @@ function RoomsWorkspace(props: RoomsProps) {
             Back to Library
           </a>
         </section>
+      ) : assignedMode && selectedRoom ? (
+        <div className="pf-rooms-main">
+          {!selectedRoom.joined ? (
+            <section className="pf-rooms-empty-card" aria-label="Assigned room status">
+              <SmallArt rooms />
+              <h2 dir="auto">{selectedRoom.title}</h2>
+              <p>{statusMessage ?? 'Setting up your assigned course room…'}</p>
+              {changeTrackHref && (
+                <a className="pf-rooms-btn" data-variant="outline" href={changeTrackHref}>
+                  Change track in Profile
+                </a>
+              )}
+            </section>
+          ) : (
+            <ThreadPanel
+              key={roomResetKey}
+              room={selectedRoom}
+              messages={messages}
+              memberState={effectiveMemberState}
+              connectionState={connectionState}
+              now={now}
+              busy={busy}
+              createClientSendId={createClientSendId}
+              pendingAttachments={pendingAttachments}
+              uploadError={uploadError}
+              onUploadAttachment={onUploadAttachment}
+              onRemovePendingAttachment={onRemovePendingAttachment}
+              onSend={onSend}
+              onRetry={onRetry}
+              onFetchOlder={onFetchOlder}
+              onAcknowledge={onAcknowledge}
+              onFollow={onFollow}
+              onMute={onMute}
+              onLeave={onLeave}
+              onBlock={onBlock}
+              onReport={onReport}
+              onAnnounce={setLocalAnnouncement}
+            />
+          )}
+        </div>
       ) : (
         <div className="pf-rooms-shell">
           <RoomListSidebar
