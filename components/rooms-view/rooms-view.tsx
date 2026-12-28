@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AlertCircle, BookOpen, Wifi, WifiOff } from 'lucide-react';
 import { validateAlias } from '@/lib/rooms-view';
 import { SmallArt } from '../artwork';
+import { CasualChat } from './casual-chat';
 import { RoomListSidebar, RoomPreviewJoinPanel } from './room-list';
 import { ROOMS_VIEW_STYLES } from './styles';
 import { ThreadPanel } from './thread-panel';
@@ -67,6 +68,31 @@ function RoomsWorkspace(props: RoomsProps) {
 
   const liveNotice = errorMessage || statusMessage || localAnnouncement;
   const roomResetKey = selectedRoom?.roomId ?? 'none';
+
+  if (assignedMode && selectedRoom && selectedRoom.joined) {
+    return (
+      <CasualChat
+        room={selectedRoom}
+        messages={messages}
+        memberState={effectiveMemberState}
+        connectionState={connectionState}
+        busy={busy}
+        createClientSendId={createClientSendId}
+        pendingAttachments={pendingAttachments}
+        uploadError={uploadError}
+        changeTrackHref={changeTrackHref}
+        statusMessage={statusMessage}
+        errorMessage={errorMessage}
+        onUploadAttachment={onUploadAttachment}
+        onRemovePendingAttachment={onRemovePendingAttachment}
+        onSend={onSend}
+        onRetry={onRetry}
+        onFetchOlder={onFetchOlder}
+        onMute={onMute}
+        onReport={onReport}
+      />
+    );
+  }
 
   return (
     <div className="pf-rooms">

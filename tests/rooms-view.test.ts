@@ -643,7 +643,7 @@ test('static checks: zero Supabase imports, zero unsafe APIs, zero legal identit
       false,
       `Unexpected legal identity field in ${file}`,
     );
-    if (file.endsWith('thread-panel.tsx')) {
+    if (file.endsWith('thread-panel.tsx') || file.endsWith('casual-chat.tsx')) {
       const fileInputs = src.match(/<input[^>]*type\s*=\s*["']file["'][^>]*>/gs) ?? [];
       assert.ok(fileInputs.length <= 1, `Expected at most one file input in ${file}`);
       for (const input of fileInputs) {
