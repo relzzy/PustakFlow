@@ -1,9 +1,11 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { maxInput, type Fragment, type Passage } from './explanation';
-import { lessonMaxBlocks, type LessonMode } from './lesson';
+import type { Fragment, Passage } from './explanation';
+import { lessonMaxBlocks, lessonMaxInput, type LessonMode } from './lesson';
 import { extractPage, openPDF } from './pdf';
 import { content, type Entry } from './repository';
 import { current } from './source';
+
+export const WHOLE_DOC_PAGES_PER_BATCH = 50;
 
 export type WholeDocAction = 'visual' | 'explanation' | 'exam' | 'quiz';
 
@@ -26,6 +28,49 @@ export function actionLabel(action: WholeDocAction): string {
   }
 }
 
+export function nextBatchCtaLabel(action: WholeDocAction, range: WholeDocPageRange): string {
+  const count = range.endPage - range.startPage + 1;
+  const suffix =
+    count === WHOLE_DOC_PAGES_PER_BATCH ? `next ${count} pages` : `remaining ${count} ${count === 1 ? 'page' : 'pages'}`;
+  switch (action) {
+    case 'visual':
+      return `Visual diagram for pages ${range.startPage}–${range.endPage} (${suffix})`;
+    case 'explanation':
+      return `Explain pages ${range.startPage}–${range.endPage} (${suffix})`;
+    case 'exam':
+      return `Exam ready for pages ${range.startPage}–${range.endPage} (${suffix})`;
+    case 'quiz':
+      return `Quiz on pages ${range.startPage}–${range.endPage} (${suffix})`;
+  }
+}
+
+export type WholeDocPageRange = {
+  batchIndex: number;
+  startPage: number;
+  endPage: number;
+  label: string;
+};
+
+export function buildWholeDocBatchRanges(
+  totalPages: number,
+  batchSize: number = WHOLE_DOC_PAGES_PER_BATCH,
+): WholeDocPageRange[] {
+  const total = Math.max(0, Math.floor(totalPages));
+  const size = Math.max(1, Math.floor(batchSize));
+  if (total === 0) return [];
+  const ranges: WholeDocPageRange[] = [];
+  for (let start = 1, idx = 0; start <= total; start += size, idx++) {
+    const end = Math.min(total, start + size - 1);
+    ranges.push({
+      batchIndex: idx,
+      startPage: start,
+      endPage: end,
+      label: start === end ? `p. ${start}` : `${start}–${end}`,
+    });
+  }
+  return ranges;
+}
+
 export type DocPageText = {
   /** 1-based page number for PDFs, or section index for text/notes. */
   page: number;
@@ -37,6 +82,13 @@ export type WholeDocPassageResult = {
   passage: Passage;
   pagesCovered: number[];
   totalPages: number;
+  startPage: number;
+  endPage: number;
+  batchIndex: number;
+  ranges: WholeDocPageRange[];
+  hasMorePages: boolean;
+  nextRange?: WholeDocPageRange;
+  prevRange?: WholeDocPageRange;
   totalChars: number;
   sampledChars: number;
   pageByBlockId: Record<string, number>;
@@ -53,19 +105,22 @@ function trimToWordBoundary(text: string, maxChars: number): string {
 }
 
 /**
- * Deterministically builds a single grounded `Passage` representing an entire document
- * within the server's `3,200` character / `24` block verified-citation budget.
- * - Includes 100% of the document when it already fits.
- * - Otherwise picks evenly spaced non-empty pages/sections across start, middle, and end.
+ * Deterministically builds a grounded `Passage` covering up to 50 pages verbatim
+ * within the server's `90,000` character / `60` block verified-citation budget.
+ * - Includes 100% of every page in the batch whenever it fits (e.g. a 38-page unit PDF).
+ * - If a 50-page batch exceeds `90,000` chars, preserves every page in the range with a fair share.
  */
 export function buildWholeDocPassage(args: {
   docId: string;
   revision: string;
   pages: readonly DocPageText[];
+  totalDocPages?: number;
+  startPage?: number;
+  endPage?: number;
   maxChars?: number;
   maxBlocks?: number;
 }): WholeDocPassageResult {
-  const limitChars = args.maxChars ?? maxInput;
+  const limitChars = args.maxChars ?? lessonMaxInput;
   const limitBlocks = args.maxBlocks ?? lessonMaxBlocks;
   const nonEmpty = args.pages
     .map((p) => ({
@@ -75,7 +130,17 @@ export function buildWholeDocPassage(args: {
     }))
     .filter((p) => p.text.length > 0);
 
-  const totalPages = args.pages.length;
+  const totalPages = args.totalDocPages ?? args.pages.length;
+  const startPage = args.startPage ?? (args.pages[0]?.page ?? 1);
+  const endPage = args.endPage ?? (args.pages[args.pages.length - 1]?.page ?? totalPages);
+  const ranges = buildWholeDocBatchRanges(totalPages, WHOLE_DOC_PAGES_PER_BATCH);
+  const currentIdx = Math.max(
+    0,
+    ranges.findIndex((r) => r.startPage === startPage && r.endPage === endPage),
+  );
+  const prevRange = currentIdx > 0 ? ranges[currentIdx - 1] : undefined;
+  const nextRange = currentIdx + 1 < ranges.length ? ranges[currentIdx + 1] : undefined;
+
   const totalChars = nonEmpty.reduce((sum, p) => sum + p.text.length, 0);
   const pageByBlockId: Record<string, number> = {};
 
@@ -88,17 +153,24 @@ export function buildWholeDocPassage(args: {
         selection: false,
         parts: [],
         truncated: false,
-        error: 'No readable text found in this document. Try Extract text on scanned pages first.',
+        error: 'No readable text found in these pages. Try Extract text on scanned pages first.',
       },
       pagesCovered: [],
       totalPages,
+      startPage,
+      endPage,
+      batchIndex: currentIdx,
+      ranges,
+      hasMorePages: Boolean(nextRange),
+      nextRange,
+      prevRange,
       totalChars: 0,
       sampledChars: 0,
       pageByBlockId,
     };
   }
 
-  // Case 1: entire document fits verbatim!
+  // Case 1: entire batch fits verbatim!
   if (totalChars <= limitChars && nonEmpty.length <= limitBlocks) {
     const parts: Fragment[] = nonEmpty.map((p) => {
       pageByBlockId[p.blockId] = p.page;
@@ -115,13 +187,20 @@ export function buildWholeDocPassage(args: {
       },
       pagesCovered: nonEmpty.map((p) => p.page),
       totalPages,
+      startPage,
+      endPage,
+      batchIndex: currentIdx,
+      ranges,
+      hasMorePages: Boolean(nextRange),
+      nextRange,
+      prevRange,
       totalChars,
       sampledChars: totalChars,
       pageByBlockId,
     };
   }
 
-  // Case 2: pick evenly spaced representative pages/sections spanning the whole document.
+  // Case 2: trim proportionally while keeping every page in this batch represented.
   const targetSlots = Math.min(
     nonEmpty.length,
     limitBlocks,
@@ -167,6 +246,13 @@ export function buildWholeDocPassage(args: {
     },
     pagesCovered,
     totalPages,
+    startPage,
+    endPage,
+    batchIndex: currentIdx,
+    ranges,
+    hasMorePages: Boolean(nextRange),
+    nextRange,
+    prevRange,
     totalChars,
     sampledChars,
     pageByBlockId,
@@ -184,7 +270,7 @@ export function pageFromBlockId(blockId: string, lookup?: Record<string, number>
 
 /**
  * Resolves the real PDF page for a citation produced from a whole-document passage
- * by matching the quote verbatim against the sampled fragments.
+ * by matching the quote verbatim against the included fragments.
  */
 export function resolveCitationPage(
   result: WholeDocPassageResult | undefined,
@@ -199,16 +285,18 @@ export function resolveCitationPage(
       if (resolved) return resolved;
     }
   }
-  return 1;
+  return result?.startPage ?? 1;
 }
 
 /**
- * Loads all pages/sections of a document locally in the browser.
- * Reuses an already-open `PDFDocumentProxy` when invoked from inside the PDF reader.
+ * Loads a single 50-page batch (default: pages 1–50) of a PDF locally in the browser,
+ * or full TXT/Notes text. Reuses an already-open `PDFDocumentProxy` when inside the PDF reader.
  */
 export async function loadWholeDocPassage(args: {
   entry: Entry;
   pdfDoc?: PDFDocumentProxy;
+  startPage?: number;
+  endPage?: number;
   signal: AbortSignal;
   onProgress?: (loaded: number, total: number) => void;
 }): Promise<WholeDocPassageResult> {
@@ -229,10 +317,16 @@ export async function loadWholeDocPassage(args: {
       }
 
       const total = doc.numPages;
+      const startPage = Math.max(1, Math.min(total, args.startPage ?? 1));
+      const endPage = Math.max(
+        startPage,
+        Math.min(total, args.endPage ?? Math.min(total, startPage + WHOLE_DOC_PAGES_PER_BATCH - 1)),
+      );
+      const batchTotal = endPage - startPage + 1;
       const pages: DocPageText[] = [];
-      for (let pageNo = 1; pageNo <= total; pageNo++) {
+      for (let pageNo = startPage; pageNo <= endPage; pageNo++) {
         signal.throwIfAborted();
-        onProgress?.(pageNo, total);
+        onProgress?.(pageNo - startPage + 1, batchTotal);
         const extracted = await extractPage(doc, entry.id, pageNo, signal);
         const ver = current(extracted);
         pages.push({
@@ -244,8 +338,11 @@ export async function loadWholeDocPassage(args: {
 
       return buildWholeDocPassage({
         docId: entry.id,
-        revision: `whole-pdf-${total}`,
+        revision: `pdf-p${startPage}-${endPage}-of-${total}`,
         pages,
+        totalDocPages: total,
+        startPage,
+        endPage,
       });
     } finally {
       if (ownedDoc) {
@@ -262,24 +359,34 @@ export async function loadWholeDocPassage(args: {
   }
   const fullText = typeof data === 'string' ? data : (await data.text()).trim();
   const rawParagraphs = fullText.split(/\n{2,}/).filter((chunk) => chunk.trim().length > 0);
-  const pages: DocPageText[] = [];
+  const allPages: DocPageText[] = [];
   let cursor = 0;
   for (let i = 0; i < rawParagraphs.length; i++) {
     const text = rawParagraphs[i].trim();
     const pos = fullText.indexOf(text, cursor);
     const offset = pos >= 0 ? pos : cursor;
     cursor = offset + text.length;
-    pages.push({
+    allPages.push({
       page: i + 1,
       blockId: `s${offset}-b0`,
       text,
     });
   }
+  const total = Math.max(1, allPages.length);
+  const startPage = Math.max(1, Math.min(total, args.startPage ?? 1));
+  const endPage = Math.max(
+    startPage,
+    Math.min(total, args.endPage ?? Math.min(total, startPage + WHOLE_DOC_PAGES_PER_BATCH - 1)),
+  );
+  const slice = allPages.slice(startPage - 1, endPage);
   onProgress?.(1, 1);
 
   return buildWholeDocPassage({
     docId: entry.id,
-    revision: `whole-text-${fullText.length}`,
-    pages,
+    revision: `text-s${startPage}-${endPage}-of-${total}-${fullText.length}`,
+    pages: slice,
+    totalDocPages: total,
+    startPage,
+    endPage,
   });
 }

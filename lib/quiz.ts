@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { maxInput, verifyQuote, type Fragment, type Passage } from './explanation';
+import { verifyQuote, type Fragment, type Passage } from './explanation';
 
 export const quizPromptVersion = 'quiz-1';
-export const quizMaxInput = maxInput;
-export const quizMaxBlocks = 24;
+export const quizMaxInput = 90000;
+export const quizMaxBlocks = 60;
 export const quizBlockIdPattern = /^[ps]\d+-b\d+$/;
 
 export const quizLanguages = ['en', 'kn', 'hi'] as const;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   lessonCacheKey,
   lessonJsonSchema,
+  lessonMaxInput,
   lessonPromptVersion,
   resolveLessonResponse,
   validateLessonGraph,
@@ -98,7 +99,7 @@ test('validates lesson request bounds and rejects bad block IDs', () => {
   }
 
   assert.equal(
-    validateLessonRequest({ parts: [{ id: 'p4-b0', text: 'x'.repeat(3201) }] }).ok,
+    validateLessonRequest({ parts: [{ id: 'p4-b0', text: 'x'.repeat(lessonMaxInput + 1) }] }).ok,
     false,
   );
   assert.equal(
@@ -244,7 +245,7 @@ test('lessonCacheKey varies with mode, language, model, and prompt version', asy
     parts,
     truncated: false,
   };
-  assert.equal(lessonPromptVersion, 'lesson-3');
+  assert.equal(lessonPromptVersion, 'lesson-4');
   const k1 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k2 = await lessonCacheKey(passage, 'visual', 'en', 'model-a');
   const k3 = await lessonCacheKey(passage, 'exam', 'en', 'model-a');

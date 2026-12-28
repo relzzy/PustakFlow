@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { lessonPromptVersion, resolveLessonResponse, type LessonModelOutput } from '../lib/lesson';
+import {
+  lessonMaxInput,
+  lessonPromptVersion,
+  resolveLessonResponse,
+  type LessonModelOutput,
+} from '../lib/lesson';
 import { lessonRequest } from '../lib/server/lesson';
 
 type Limits = { calls: number[]; running: number; spending: number[] };
@@ -138,7 +143,8 @@ test('missing key, foreign origin, and invalid requests fail before calling Sarv
     403,
   );
   assert.equal(
-    (await lessonRequest(request({ parts: [{ id: 'p1-b0', text: 'A'.repeat(3201) }] }))).status,
+    (await lessonRequest(request({ parts: [{ id: 'p1-b0', text: 'A'.repeat(lessonMaxInput + 1) }] })))
+      .status,
     400,
   );
   assert.equal(
@@ -189,6 +195,77 @@ test('returns verified lesson, uses strict schema with max_tokens=2400, and coal
   );
   assert.equal(other.status, 200);
   assert.equal(calls, 2);
+});
+
+test('accepts a 38-page (~58 KB) batch request with compact source enum and max_tokens=3200', async (t) => {
+  configure(t);
+  let seenSources = 0;
+  let seenMaxTokens = 0;
+  const chunk = 'feature engineering selection extraction polynomial interaction pca '.repeat(22);
+  const batchParts = Array.from({ length: 38 }, (_, i) => ({
+    id: `p${i + 1}-b0`,
+    text: `Page ${i + 1}: ${chunk}`,
+  }));
+
+  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    const body = JSON.parse(String(options.body));
+    seenMaxTokens = body.max_tokens;
+    const enumIds: string[] =
+      body.response_format.json_schema.schema.properties.sections.items.properties.citations.items
+        .properties.sourceId.enum;
+    seenSources = enumIds.length;
+    const firstId = enumIds[0];
+    const midId = enumIds[Math.floor(enumIds.length / 2)];
+    const lastId = enumIds[enumIds.length - 1];
+    assert.equal(body.response_format.json_schema.schema.properties.sections.maxItems, 4);
+    assert.equal(body.response_format.json_schema.schema.properties.terms.maxItems, 6);
+    assert.equal(
+      body.response_format.json_schema.schema.properties.diagram.properties.nodes.maxItems,
+      6,
+    );
+    return completion({
+      supported: true,
+      title: 'Feature Engineering Notes',
+      summary: 'Overview across all 38 pages.',
+      sections: [
+        {
+          heading: 'Problem and Selection',
+          explanation: 'Covers initial techniques across the unit.',
+          citations: [{ sourceId: firstId }],
+        },
+        {
+          heading: 'Extraction',
+          explanation: 'Covers middle concepts in the unit.',
+          citations: [{ sourceId: midId }],
+        },
+        {
+          heading: 'Dimensionality Reduction',
+          explanation: 'Covers PCA and closing topics.',
+          citations: [{ sourceId: lastId }],
+        },
+      ],
+      terms: [],
+      table: null,
+      equations: [],
+      diagram: {
+        kind: 'flowchart',
+        nodes: [
+          { id: 'n1', label: 'Start unit', summary: 'Initial concepts.', sourceId: firstId },
+          { id: 'n2', label: 'Mid unit', summary: 'Middle concepts.', sourceId: midId },
+          { id: 'n3', label: 'End unit', summary: 'Later concepts.', sourceId: lastId },
+        ],
+        edges: [
+          { id: 'e1', from: 'n1', to: 'n2', label: 'then' },
+          { id: 'e2', from: 'n2', to: 'n3', label: 'then' },
+        ],
+      },
+    });
+  });
+
+  const res = await lessonRequest(request({ parts: batchParts, mode: 'visual', language: 'en' }));
+  assert.equal(res.status, 200);
+  assert.equal(seenMaxTokens, 3200);
+  assert.ok(seenSources > 0 && seenSources <= 120, `Expected 1..120 sources, got ${seenSources}`);
 });
 
 test('retries once on bad JSON or bad quote and succeeds when retry fixes output', async (t) => {

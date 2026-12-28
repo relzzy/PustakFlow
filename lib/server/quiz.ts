@@ -177,7 +177,7 @@ const pendingAdapt = new Map<string, ReturnType<typeof generateAdapt>>();
 
 export function quizRequest(req: Request) {
   return guard(req, async () => {
-    const validated = validateQuizRequest(await json(req));
+    const validated = validateQuizRequest(await json(req, 524288));
     if (!validated.ok) throw new Problem(validated.reason);
     const data = validated.value;
 
@@ -199,7 +199,7 @@ export function quizRequest(req: Request) {
 
 export function adaptRequest(req: Request) {
   return guard(req, async () => {
-    const validated = validateAdaptRequest(await json(req));
+    const validated = validateAdaptRequest(await json(req, 524288));
     if (!validated.ok) throw new Problem(validated.reason);
     const data = validated.value;
 

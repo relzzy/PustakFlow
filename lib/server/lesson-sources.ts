@@ -15,11 +15,49 @@ import {
 
 type Source = { blockId: string; quote: string };
 
+const MAX_BATCH_SOURCES = 120;
+const BATCH_THRESHOLD_CHARS = 6000;
+
 // The model selects a passage span. Only the server copies the actual text into a citation.
 export function lessonSources(parts: LessonRequest['parts']) {
   const sources = new Map<string, Source>();
   const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+  const totalChars = parts.reduce((sum, p) => sum + p.text.length, 0);
+
+  if (totalChars > BATCH_THRESHOLD_CHARS) {
+    // Keep JSON schema enum compact on 50-page batches while sampling verbatim quotes from every part.
+    const perPart = Math.max(1, Math.floor(MAX_BATCH_SOURCES / Math.max(1, parts.length)));
+    for (const part of parts) {
+      if (sources.size >= MAX_BATCH_SOURCES) break;
+      const clean = part.text.trim();
+      if (!clean) continue;
+      if (clean.length <= lessonMaxQuote) {
+        sources.set('s' + (sources.size + 1), { blockId: part.id, quote: clean });
+        continue;
+      }
+      const slots = Math.min(perPart, MAX_BATCH_SOURCES - sources.size);
+      for (let i = 0; i < slots; i++) {
+        const approxStart =
+          slots === 1 ? 0 : Math.floor((i * (clean.length - Math.min(clean.length, lessonMaxQuote))) / (slots - 1));
+        let start = approxStart;
+        if (start > 0 && start < clean.length) {
+          const nextSpace = clean.indexOf(' ', start);
+          if (nextSpace >= 0 && nextSpace - start < 40) start = nextSpace + 1;
+        }
+        let end = Math.min(clean.length, start + lessonMaxQuote);
+        if (end < clean.length) {
+          const lastSpace = clean.lastIndexOf(' ', end);
+          if (lastSpace > start + 80) end = lastSpace;
+        }
+        const quote = clean.slice(start, end).trim();
+        if (quote) sources.set('s' + (sources.size + 1), { blockId: part.id, quote });
+        if (sources.size >= MAX_BATCH_SOURCES) break;
+      }
+    }
+    return sources;
+  }
+
   for (const part of parts) {
     for (const { segment } of segmenter.segment(part.text)) {
       let remaining = segment.trim();
@@ -51,12 +89,12 @@ const draftSchema = lessonModelOutputSchema.extend({
         citations: z.array(z.strictObject(ref)).length(1),
       }),
     )
-    .max(2),
-  terms: z.array(lessonTermSchema.omit(evidence).extend(ref)).max(3),
+    .max(4),
+  terms: z.array(lessonTermSchema.omit(evidence).extend(ref)).max(6),
   table: lessonTableSchema.omit({ blockId: true }).extend(ref).nullable(),
-  equations: z.array(lessonEquationSchema.omit({ blockId: true }).extend(ref)).max(2),
+  equations: z.array(lessonEquationSchema.omit({ blockId: true }).extend(ref)).max(3),
   diagram: lessonDiagramSchema.extend({
-    nodes: z.array(lessonDiagramNodeSchema.omit(evidence).extend(ref)).max(5),
+    nodes: z.array(lessonDiagramNodeSchema.omit(evidence).extend(ref)).max(6),
   }),
 });
 

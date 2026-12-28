@@ -327,6 +327,48 @@
 .whole-doc-coverage strong {
   color: var(--ink);
 }
+.whole-doc-batches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.whole-doc-batch-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  color: var(--muted);
+  font: 600 0.82rem/1.2 var(--tools);
+  cursor: pointer;
+  transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+.whole-doc-batch-pill:hover {
+  background: var(--recess);
+  color: var(--ink);
+}
+.whole-doc-batch-pill[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--sheet);
+}
+.whole-doc-batch-pill:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.whole-doc-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.whole-doc-pager .button.primary {
+  margin-left: auto;
+}
 .whole-doc-study .study-tabs {
   flex-wrap: wrap;
 }
