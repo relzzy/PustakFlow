@@ -790,7 +790,7 @@ export function TodayView({
                     ? `From real quiz counts below 60% accuracy (${weakConcepts.totalQuizAnswers} quiz ${
                         weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'
                       }).`
-                    : 'Derived strictly from real quiz answers for current books.'}
+                    : pageCopy('today.weakDerived', locale)}
               </p>
             </div>
           </div>

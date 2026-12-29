@@ -1,6 +1,14 @@
+import { BN_MESSAGES } from './locales/bn';
 import { EN_MESSAGES } from './locales/en';
+import { GU_MESSAGES } from './locales/gu';
 import { HI_MESSAGES } from './locales/hi';
 import { KN_MESSAGES } from './locales/kn';
+import { ML_MESSAGES } from './locales/ml';
+import { MR_MESSAGES } from './locales/mr';
+import { OD_MESSAGES } from './locales/od';
+import { PA_MESSAGES } from './locales/pa';
+import { TA_MESSAGES } from './locales/ta';
+import { TE_MESSAGES } from './locales/te';
 import {
   DEFAULT_LOCALE,
   INTERFACE_LOCALES,
@@ -31,12 +39,18 @@ export {
   type ScreenAuditItem,
 } from './types';
 
-// @i18n-integrator: wire BN/TA/TE/ML/MR/GU/PA/OD imports here after merge
-export const INTERFACE_COPY: Partial<Record<InterfaceLocale, LocaleDictionary>> &
-  Record<'en' | 'kn' | 'hi', LocaleDictionary> = {
+export const INTERFACE_COPY: Record<InterfaceLocale, LocaleDictionary> = {
   en: EN_MESSAGES,
-  kn: KN_MESSAGES,
   hi: HI_MESSAGES,
+  bn: BN_MESSAGES,
+  ta: TA_MESSAGES,
+  te: TE_MESSAGES,
+  kn: KN_MESSAGES,
+  ml: ML_MESSAGES,
+  mr: MR_MESSAGES,
+  gu: GU_MESSAGES,
+  pa: PA_MESSAGES,
+  od: OD_MESSAGES,
 };
 
 /**

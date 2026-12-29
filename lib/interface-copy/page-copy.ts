@@ -1,7 +1,7 @@
 'use client';
 
-import { usePrivatePreferences } from '@/lib/auth';
 import { normalizePageLocale, type PageLocale } from './page-copy-data';
+import { useInterfaceLocale } from './use-locale';
 
 export {
   PAGE_LOCALES,
@@ -14,14 +14,9 @@ export {
 } from './page-copy-data';
 
 /**
- * Live client hook reading `usePrivatePreferences().preferences.language`.
- * Falls back safely to `'en'` when rendered outside `<AccountProvider>` (e.g. SSR unit tests).
+ * Live client hook backed by `useInterfaceLocale()` (same account preference
+ * as the shell, with safe `'en'` fallback outside `<InterfaceLocaleProvider>`).
  */
 export function usePageLocale(): PageLocale {
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    return normalizePageLocale(usePrivatePreferences().preferences.language);
-  } catch {
-    return 'en';
-  }
+  return normalizePageLocale(useInterfaceLocale().locale);
 }
