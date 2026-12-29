@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { smritiExtraCopy, type SmritiExtraCopyKey } from '@/lib/interface-copy/smriti-extra-copy';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import { rawDaysBetweenIso } from '@/lib/study-plan';
 import { ArrowUpRight, Check, Coffee } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -11,13 +13,13 @@ import type { Intent } from '@/lib/smriti-companion/search';
 import s from './companion.module.css';
 
 type StudyIntent = Exclude<Intent, 'search' | 'platform'>;
-const headings: Record<StudyIntent, string> = {
-  today: 'Today’s plan',
-  tomorrow: 'Tomorrow’s plan',
-  next: 'Up next',
-  week: 'The next seven days',
-  weak: 'What to revisit',
-  exam: 'Exam target',
+const headingKeys: Record<StudyIntent, SmritiExtraCopyKey> = {
+  today: 'agenda.heading.today',
+  tomorrow: 'agenda.heading.tomorrow',
+  next: 'agenda.heading.next',
+  week: 'agenda.heading.week',
+  weak: 'agenda.heading.weak',
+  exam: 'agenda.heading.exam',
 };
 
 export default function Agenda({
@@ -31,6 +33,7 @@ export default function Agenda({
   intent: StudyIntent;
   close: () => void;
 }) {
+  const { locale } = useInterfaceLocale();
   const todayIso = useLocalIsoDay();
   const { prefs, hydrated } = useStudyPlanPrefs(scope, todayIso);
   const docMeta = useDocumentPlanMeta(scope, entries);
@@ -63,13 +66,13 @@ export default function Agenda({
   if (state === null)
     return (
       <p role="alert">
-        I couldn’t read your progress.{' '}
+        {smritiExtraCopy(locale, 'agenda.readError')}{' '}
         <Link href="/study-plan" onClick={close}>
-          Check your plan
+          {smritiExtraCopy(locale, 'agenda.checkPlanLink')}
         </Link>
       </p>
     );
-  if (!state || !hydrated) return <p role="status">Checking your plan…</p>;
+  if (!state || !hydrated) return <p role="status">{smritiExtraCopy(locale, 'agenda.checking')}</p>;
   const { plan, completedSet, scheduledWeakTopics, selectionExhausted, effectiveExamDate } =
     schedule;
   const countdown = rawDaysBetweenIso(todayIso, effectiveExamDate);
@@ -80,35 +83,36 @@ export default function Agenda({
     .filter((b) => b.kind !== 'break' && !completedSet.has(b.id))
     .reduce((sum, b) => sum + b.minutes, 0);
   return (
-    <section className={s.agenda}>
-      <h3>{headings[intent]}</h3>
+    <section className={s.agenda} lang={locale}>
+      <h3>{smritiExtraCopy(locale, headingKeys[intent])}</h3>
       {intent === 'exam' ? (
         <p>
           {effectiveExamDate}
           {countdown !== null &&
             (countdown < 0
-              ? ' · Date passed'
+              ? smritiExtraCopy(locale, 'agenda.datePassed')
               : countdown === 0
-                ? ' · Today'
+                ? smritiExtraCopy(locale, 'agenda.today')
                 : countdown === 1
-                  ? ' · Tomorrow'
-                  : ' · ' + countdown + ' days left')}
-          {schedule.emergencyActive ? ' · Emergency sprint' : ''}
+                  ? smritiExtraCopy(locale, 'agenda.tomorrow')
+                  : smritiExtraCopy(locale, 'agenda.daysLeft', { count: countdown }))}
+          {schedule.emergencyActive ? smritiExtraCopy(locale, 'agenda.emergencySprint') : ''}
         </p>
       ) : selectionExhausted ? (
-        <p>Choose a document for your plan. The previous selection is no longer available.</p>
+        <p>{smritiExtraCopy(locale, 'agenda.selectionExhausted')}</p>
       ) : !entries.length ? (
-        <p>Add a book or paste notes to start a study plan.</p>
+        <p>{smritiExtraCopy(locale, 'agenda.noEntries')}</p>
       ) : intent === 'weak' ? (
         <>
           {scheduledWeakTopics.length === 0 ? (
-            <p>
-              No weak topics in your selected documents yet. Try a quiz to check your understanding.
-            </p>
+            <p>{smritiExtraCopy(locale, 'agenda.noWeak')}</p>
           ) : (
             scheduledWeakTopics.map((t, i) => (
               <p key={i}>
-                {t.concept} · {Math.round(t.accuracy * 100)}% correct
+                {smritiExtraCopy(locale, 'agenda.weakAccuracy', {
+                  concept: t.concept,
+                  accuracy: Math.round(t.accuracy * 100),
+                })}
                 <br />
                 <small>{entries.find((e) => e.id === t.docId)?.title}</small>
               </p>
@@ -118,17 +122,24 @@ export default function Agenda({
       ) : intent === 'week' ? (
         plan.days.slice(0, 7).map((d) => (
           <p key={d.date}>
-            {d.date} · {d.totalStudyMinutes} min study · {d.breakMinutes} min breaks
+            {smritiExtraCopy(locale, 'agenda.weekLine', {
+              date: d.date,
+              study: d.totalStudyMinutes,
+              breaks: d.breakMinutes,
+            })}
           </p>
         ))
       ) : !day ? (
-        <p>No blocks scheduled for that day.</p>
+        <p>{smritiExtraCopy(locale, 'agenda.noBlocks')}</p>
       ) : (
         <>
           <p>
-            {remaining} min of study left · {day.breakMinutes} min in breaks planned
+            {smritiExtraCopy(locale, 'agenda.daySummary', {
+              remaining,
+              breaks: day.breakMinutes,
+            })}
           </p>
-          {intent === 'next' && !next ? <p>No more tasks scheduled today.</p> : null}
+          {intent === 'next' && !next ? <p>{smritiExtraCopy(locale, 'agenda.noMoreTasks')}</p> : null}
           {(intent === 'next' ? (next ? [next] : []) : blocks).map((b) => {
             const done = completedSet.has(b.id);
             const inner = (
@@ -137,12 +148,12 @@ export default function Agenda({
                   {b.kind === 'break' ? (
                     <Coffee size={15} />
                   ) : done ? (
-                    <Check aria-label="Completed" size={16} />
+                    <Check aria-label={smritiExtraCopy(locale, 'agenda.completed')} size={16} />
                   ) : null}{' '}
                   {b.label}
                   <small>{b.detail}</small>
                 </span>
-                <b>{b.minutes}m</b>
+                <b>{smritiExtraCopy(locale, 'agenda.minutesShort', { min: b.minutes })}</b>
               </>
             );
             return b.href ? (
@@ -158,11 +169,12 @@ export default function Agenda({
         </>
       )}
       <Link className={s.link} href="/study-plan" onClick={close}>
-        Open study plan <ArrowUpRight size={16} />
+        {smritiExtraCopy(locale, 'agenda.openPlan')} <ArrowUpRight size={16} />
       </Link>
       {state.due > 0 && (
         <Link className={s.link} href="/today" onClick={close}>
-          Library review · {state.due} due <ArrowUpRight size={16} />
+          {smritiExtraCopy(locale, 'agenda.libraryReview', { count: state.due })}{' '}
+          <ArrowUpRight size={16} />
         </Link>
       )}
     </section>
