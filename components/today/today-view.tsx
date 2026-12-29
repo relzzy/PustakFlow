@@ -225,9 +225,7 @@ export function TodayView({
     ? Object.fromEntries(entries.map((entry) => [entry.id, entry.title]))
     : undefined;
 
-  const sessionNote = guest
-    ? 'Guest session · Stored only in this browser'
-    : 'Signed in · Stored locally in this browser';
+  const sessionNote = guest ? 'Guest' : 'Signed in';
 
   return (
     <section className={styles.root} aria-label="Today">
@@ -276,8 +274,7 @@ export function TodayView({
         <div className={styles.alertBanner} role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>
-            Browser storage is unavailable right now. Changes cannot be saved permanently in this
-            browser.
+            Storage is unavailable right now. Changes won’t be saved after closing this tab.
           </span>
         </div>
       )}
@@ -354,8 +351,7 @@ export function TodayView({
               Import something to start reading
             </h2>
             <p className={styles.emptyLead}>
-              Add a PDF, a UTF-8 TXT file, or pasted study notes. Everything stays in this browser
-              until you ask to explain, translate, or parse a passage.
+              Add a PDF, text file, or study notes to start reading and build your plan.
             </p>
           </div>
           <div className={styles.heroActions}>

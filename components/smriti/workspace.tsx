@@ -316,8 +316,8 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               <>
                 <h3>Ask about your documents</h3>
                 <p>
-                  I’ll find a passage on this device. Review it before sending, then tap the quote
-                  in my answer to see it in your document.
+                  Ask anything about your documents — tap any quote in my answer to jump straight to
+                  its page.
                 </p>
                 <p>Guests can ask up to 5 questions an hour on this network.</p>
                 <label>
@@ -360,11 +360,11 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               )}
               <button
                 onClick={() =>
-                  void submit('Where is the live chat and what features are enabled?', 'platform')
+                  void submit('Where are study rooms and what can you help with?', 'platform')
                 }
               >
                 <MessagesSquare size={18} />
-                Live Rooms &amp; platform status
+                Study rooms &amp; app help
                 <ChevronRight size={15} />
               </button>
             </div>
@@ -439,8 +439,8 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                     {turns.length === 0 && (
                       <>
                         <p className={s.kicker}>
-                          On this device · {results.matches.length}{' '}
-                          {results.matches.length === 1 ? 'match' : 'matches'}
+                          {results.matches.length}{' '}
+                          {results.matches.length === 1 ? 'matching passage' : 'matching passages'}
                         </p>
                         {results.matches.length > 1 && (
                           <select
@@ -476,7 +476,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                         <blockquote dir="auto">{selected.text}</blockquote>
                       ) : (
                         <details>
-                          <summary>Approved passage</summary>
+                          <summary>Selected passage</summary>
                           <blockquote dir="auto">{selected.text}</blockquote>
                         </details>
                       )}
@@ -518,14 +518,14 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
         <div role="status">
           {busy && (
             <p className={s.notice}>
-              {busy === 'search' ? 'Searching this device…' : 'Checking the source…'}
+              {busy === 'search' ? 'Searching your library…' : 'Reading passage…'}
             </p>
           )}
           {error && <p className={s.notice}>{error}</p>}
         </div>
       </div>
       {selected && !turns.length && enabled ? (
-        <section className={s.footer} aria-label="Review before sending">
+        <section className={s.footer} aria-label="Ask about this passage">
           {trackLabel && (
             <label className={s.check}>
               <input
@@ -537,10 +537,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               Tailor the explanation to {trackLabel.slice(0, 120)}
             </label>
           )}
-          <small>
-            Send the question and this passage{share ? ' with your path' : ''} to Sarvam. Answer in{' '}
-            {languages[language]}.
-          </small>
+          <small>Answering in {languages[language]} with clickable source quotes.</small>
           <div className={s.actions}>
             <button
               className={s.link}
@@ -639,15 +636,9 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
             )}
           </div>
           <small>
-            {!member
-              ? follow
-                ? 'Sarvam receives only this question and the approved passage.'
-                : 'Search stays on this device. No profile or plan is used.'
-              : follow
-                ? 'Sarvam receives this passage, your question' +
-                  (share ? ', your path' : '') +
-                  ' and up to two previous exchanges.'
-                : 'Plan and search stay on this device.'}
+            {follow
+              ? 'Follow-ups stay grounded in the selected passage with source quotes.'
+              : 'Ask about your books, study plan, or settings.'}
           </small>
         </form>
       )}

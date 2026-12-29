@@ -95,7 +95,14 @@ async function generate(request: LessonRequest, signal: AbortSignal): Promise<Le
       ],
     });
 
-    const res = await sarvam('v2/chat/completions', signal, body);
+    const res = await sarvam(
+      'v2/chat/completions',
+      signal,
+      body,
+      undefined,
+      undefined,
+      isBatch ? 45000 : 30000,
+    );
     const parsed = responseSchema.safeParse(res);
     if (!parsed.success) continue;
 

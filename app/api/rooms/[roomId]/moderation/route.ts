@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient, getVerifiedServerUser } from '@/lib/supabase/server';
+import { Problem, readBoundedJson } from '@/lib/server/sarvam';
 import { isRoomsEnabled } from '@/lib/rooms-transport';
 import { validateModerationIntent } from '@/lib/integration/rooms-pilot';
 
@@ -32,9 +33,13 @@ export async function POST(
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400, headers: NO_STORE });
+    rawBody = await readBoundedJson(request, 16384);
+  } catch (error) {
+    const status = error instanceof Problem ? error.status : 400;
+    return NextResponse.json(
+      { error: status === 413 ? 'Request payload too large.' : 'Invalid JSON payload.' },
+      { status, headers: NO_STORE },
+    );
   }
 
   const validated = validateModerationIntent(rawBody);
@@ -79,22 +84,38 @@ export async function POST(
   }
 
   const intent = validated.value;
-  if (intent.action === 'set_slow_mode' && typeof intent.durationSeconds === 'number') {
-    const clamped = Math.min(300, Math.max(0, intent.durationSeconds));
-    const { error } = await client
-      .from('rooms')
-      .update({ slow_mode_seconds: clamped })
-      .eq('id', roomId);
-    if (error) {
-      return NextResponse.json({ error: 'Could not update slow mode.' }, { status: 403, headers: NO_STORE });
-    }
+  if (intent.action !== 'set_slow_mode') {
+    return NextResponse.json(
+      {
+        error: `Moderation action "${intent.action}" is not yet implemented on the server.`,
+        action: intent.action,
+        implemented: false,
+      },
+      { status: 501, headers: NO_STORE },
+    );
+  }
+
+  if (typeof intent.durationSeconds !== 'number') {
+    return NextResponse.json(
+      { error: 'Slow mode duration is required.' },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  const clamped = Math.min(300, Math.max(0, intent.durationSeconds));
+  const { error } = await client
+    .from('rooms')
+    .update({ slow_mode_seconds: clamped })
+    .eq('id', roomId);
+  if (error) {
+    return NextResponse.json({ error: 'Could not update slow mode.' }, { status: 403, headers: NO_STORE });
   }
 
   const { error: auditErr } = await client.from('room_audit_log').insert({
     room_id: roomId,
     actor_id: auth.user.id,
     action: intent.action,
-    target_id: null,
+    target_id: roomId,
   });
 
   if (auditErr) {

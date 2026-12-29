@@ -8,16 +8,11 @@ import {
   Check,
   Info,
   RotateCcw,
-  ShieldAlert,
   SlidersHorizontal,
 } from 'lucide-react';
 import { useAccount, type AccountPreferences, type SupportedLanguage } from '@/lib/auth';
 import { describePath, pathFlags } from '@/lib/learning-paths/path';
-import {
-  resolveFeatureStatuses,
-  type FeatureStatusSummary,
-  type PlatformFeatureFlags,
-} from '@/lib/platform/catalog';
+import { type PlatformFeatureFlags } from '@/lib/platform/catalog';
 import { useAppearance, type Entry } from '@/lib/session';
 import { rawDaysBetweenIso } from '@/lib/study-plan';
 import { useLocalIsoDay, useStudyPlanPrefs } from '@/lib/study-plan-store';
@@ -43,14 +38,6 @@ type Props = {
   aiEnabled?: boolean;
   close: () => void;
 };
-
-const SUMMARY_FEATURE_IDS = new Set([
-  'live-rooms',
-  'smriti',
-  'sarvam-ai',
-  'progress-sync',
-  'school-cohorts',
-]);
 
 export default function PlatformAssistant({
   question,
@@ -247,7 +234,7 @@ export default function PlatformAssistant({
           records.push({
             call,
             status: 'info',
-            message: `${call.envVar} is currently ${call.currentState.toUpperCase()} — server-controlled.`,
+            message: call.explanation,
           });
         }
       }
@@ -359,22 +346,16 @@ export default function PlatformAssistant({
   if (loading) {
     return (
       <p className={s.notice} role="status">
-        Checking live platform status &amp; tools…
+        Checking app help &amp; tools…
       </p>
     );
   }
 
   if (!response) return null;
 
-  const statusChips: FeatureStatusSummary[] = (
-    response.features.length ? response.features : resolveFeatureStatuses(flags)
-  ).filter((f) => SUMMARY_FEATURE_IDS.has(f.id));
-
   return (
     <section className={s.agenda} aria-label="Platform assistant">
-      <p className={s.kicker}>
-        Platform &amp; tools · {response.source === 'ai' ? 'Live AI' : 'Instant local'}
-      </p>
+      <p className={s.kicker}>App help &amp; tools</p>
       <p lang={language} dir="auto">
         {response.answer}
       </p>
@@ -400,11 +381,9 @@ export default function PlatformAssistant({
               return (
                 <div key={idx} className={s.toolCard} role="note">
                   <div className={s.toolRow}>
-                    <ShieldAlert size={15} />
-                    <strong>{item.call.envVar}</strong>
-                    <span className={s.chipOff}>{item.call.currentState.toUpperCase()}</span>
+                    <Info size={15} />
+                    <span>{item.call.explanation}</span>
                   </div>
-                  <small>{item.call.explanation}</small>
                 </div>
               );
             }
@@ -438,21 +417,6 @@ export default function PlatformAssistant({
         </div>
       )}
 
-      <div className={s.statusBlock}>
-        <p className={s.kicker}>Live feature status</p>
-        <div className={s.statusChips}>
-          {statusChips.map((f) => (
-            <span
-              key={f.id}
-              className={`${s.chip} ${f.status === 'on' ? s.chipOn : s.chipOff}`}
-              title={f.statusLabel}
-            >
-              {f.name.replace(' (Group Chat)', '').replace(' (K–12)', '')}:{' '}
-              {f.status.toUpperCase()}
-            </span>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

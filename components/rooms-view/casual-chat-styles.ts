@@ -65,19 +65,11 @@ export const CASUAL_CHAT_STYLES = `
   text-overflow: ellipsis;
 }
 
-.pf-cc-dotOnline,
 .pf-cc-dotOffline {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   flex: none;
-}
-
-.pf-cc-dotOnline {
-  background: #2f9e66;
-}
-
-.pf-cc-dotOffline {
   background: var(--clay);
 }
 
@@ -98,12 +90,21 @@ export const CASUAL_CHAT_STYLES = `
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.pf-cc-iconBtn:hover {
-  background: var(--recess);
-  color: var(--ink);
+.pf-cc-iconBtn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-iconBtn:hover {
+    background: var(--recess);
+    color: var(--ink);
+  }
 }
 
 .pf-cc-infoPopover {
@@ -152,8 +153,10 @@ export const CASUAL_CHAT_STYLES = `
   text-decoration: none;
 }
 
-.pf-cc-changeTrackLink:hover {
-  border-color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-changeTrackLink:hover {
+    border-color: var(--primary);
+  }
 }
 
 .pf-cc-alertStrip {
@@ -200,9 +203,11 @@ export const CASUAL_CHAT_STYLES = `
   cursor: pointer;
 }
 
-.pf-cc-loadOlder:hover {
-  color: var(--ink);
-  border-color: var(--outline);
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-loadOlder:hover {
+    color: var(--ink);
+    border-color: var(--outline);
+  }
 }
 
 .pf-cc-dayPill {
@@ -407,12 +412,17 @@ export const CASUAL_CHAT_STYLES = `
   align-items: center;
   gap: 2px;
   opacity: 0;
-  transition: opacity 0.14s;
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
   flex: none;
 }
 
-.pf-cc-row:hover .pf-cc-quickActions,
-.pf-cc-rowSelf:hover .pf-cc-quickActions,
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-row:hover .pf-cc-quickActions,
+  .pf-cc-rowSelf:hover .pf-cc-quickActions {
+    opacity: 1;
+  }
+}
+
 .pf-cc-row:focus-within .pf-cc-quickActions,
 .pf-cc-rowSelf:focus-within .pf-cc-quickActions {
   opacity: 1;
@@ -430,9 +440,15 @@ export const CASUAL_CHAT_STYLES = `
   cursor: pointer;
 }
 
-.pf-cc-tinyBtn:hover {
-  color: var(--primary);
-  background: var(--sheet);
+.pf-cc-tinyBtn:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-tinyBtn:hover {
+    color: var(--primary);
+    background: var(--sheet);
+  }
 }
 
 .pf-cc-retryBtn {
@@ -554,9 +570,15 @@ export const CASUAL_CHAT_STYLES = `
   flex: none;
 }
 
-.pf-cc-attachBtn:hover:not(:disabled) {
-  background: var(--recess);
-  color: var(--primary);
+.pf-cc-attachBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-attachBtn:hover:not(:disabled) {
+    background: var(--recess);
+    color: var(--primary);
+  }
 }
 
 .pf-cc-attachBtn:disabled {
@@ -592,12 +614,20 @@ export const CASUAL_CHAT_STYLES = `
   place-items: center;
   cursor: pointer;
   flex: none;
-  transition: transform 0.12s, background 0.15s;
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.pf-cc-sendBtn:hover:not(:disabled) {
-  background: var(--hover);
-  transform: scale(1.03);
+.pf-cc-sendBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pf-cc-sendBtn:hover:not(:disabled) {
+    background: var(--hover);
+    transform: scale(1.03);
+  }
 }
 
 .pf-cc-sendBtn:disabled {
@@ -675,6 +705,22 @@ export const CASUAL_CHAT_STYLES = `
   .pf-cc-attImg {
     max-width: 210px;
     max-height: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-cc-iconBtn,
+  .pf-cc-quickActions,
+  .pf-cc-sendBtn {
+    transition: none;
+  }
+
+  .pf-cc-iconBtn:active,
+  .pf-cc-tinyBtn:active,
+  .pf-cc-attachBtn:active,
+  .pf-cc-sendBtn:active,
+  .pf-cc-sendBtn:hover {
+    transform: none;
   }
 }
 `;

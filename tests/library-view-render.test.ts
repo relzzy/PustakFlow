@@ -131,22 +131,24 @@ const lessons = [
 const loadingHtml = renderToStaticMarkup(React.createElement(LibraryView, { ...baseProps, ready: false }));
 assert.match(loadingHtml, /aria-busy="true"/);
 assert.match(loadingHtml, /Opening your library/);
-assert.match(loadingHtml, /Stored only on this device/);
+assert.doesNotMatch(loadingHtml, /Stored only on this device/);
+assert.doesNotMatch(loadingHtml, /Sarvam/);
 assertNoNestedInteractive(loadingHtml, 'loading');
 
 // 2. Truly empty library (device & temporary + alerts)
 const emptyDeviceHtml = renderToStaticMarkup(React.createElement(LibraryView, baseProps));
 assert.match(emptyDeviceHtml, /What would you like to read\?/);
 assert.match(emptyDeviceHtml, /Add document/);
-assert.match(emptyDeviceHtml, /Stored only on this device/);
+assert.doesNotMatch(emptyDeviceHtml, /Stored only on this device/);
+assert.doesNotMatch(emptyDeviceHtml, /Sarvam/);
 assertNoNestedInteractive(emptyDeviceHtml, 'empty-device');
 
 const emptyTempHtml = renderToStaticMarkup(
   React.createElement(LibraryView, { ...baseProps, scope: 'temporary', unavailable: true, storageFull: true }),
 );
 assert.match(emptyTempHtml, /Temporary mode/);
-assert.match(emptyTempHtml, /Browser storage unavailable/);
-assert.match(emptyTempHtml, /Browser storage is full/);
+assert.match(emptyTempHtml, /Storage unavailable/);
+assert.match(emptyTempHtml, /Storage is full/);
 assert.match(emptyTempHtml, /role="alert"/);
 assertNoNestedInteractive(emptyTempHtml, 'empty-temp-alerts');
 

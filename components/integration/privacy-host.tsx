@@ -11,8 +11,7 @@ import {
   type PrivacyResultState,
 } from '@/components/privacy-view';
 import { WeeklyRecapView, buildWeeklyRecap } from '@/components/weekly-recap';
-import { LiveRegion, MotionPreferenceNote } from '@/components/accessibility';
-import { getCopy } from '@/lib/interface-copy';
+import { LiveRegion } from '@/components/accessibility';
 import { useAccount, usePrivatePreferences } from '@/lib/auth';
 import {
   buildLocalExportPayload,
@@ -122,11 +121,11 @@ export function PrivacyHost({
     a.href = url;
     a.download = `pustakflow-export-${scope.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setLastResult({
       operation: 'localExport',
       status: 'confirmed',
-      message: 'Exported local preferences and explicit memory notes (no raw books).',
+      message: 'Exported your saved preferences and notes.',
     });
   }, [scope, preferences, memoryPaused, clearOnSignOut, optInProgressSync, memoryItems]);
 
@@ -165,11 +164,10 @@ export function PrivacyHost({
         });
         return;
       }
-      if (clearOnSignOut) memoryStore.clear();
       setLastResult({
         operation: 'accountDeletion',
         status: 'pending-host',
-        message: 'Account deletion request recorded. Re-authentication verified.',
+        message: 'Account deletion request recorded. Saved notes stay until deletion is confirmed.',
       });
     } catch {
       setError({
@@ -180,7 +178,7 @@ export function PrivacyHost({
     } finally {
       setBusy({});
     }
-  }, [clearOnSignOut, memoryStore]);
+  }, []);
 
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
@@ -262,10 +260,6 @@ export function PrivacyHost({
       <LiveRegion politeness="polite">
         {lastResult?.message ?? ''}
       </LiveRegion>
-      <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }} lang={preferences.language} dir="auto">
-        {getCopy('profile.localOnlyNote', preferences.language)}
-      </p>
-      <MotionPreferenceNote locale={preferences.language} />
     </div>
   );
 }

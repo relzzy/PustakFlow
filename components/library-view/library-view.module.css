@@ -225,14 +225,14 @@
   line-height: 1.2;
   text-align: center;
   transition:
-    background-color 0.16s var(--ease),
-    color 0.16s var(--ease),
-    border-color 0.16s var(--ease),
-    transform 0.14s var(--ease);
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 
 .btn:focus-visible,
@@ -511,11 +511,13 @@
   display: grid;
   gap: 0;
   overflow: hidden;
-  transition: border-color 0.16s var(--ease);
+  transition: border-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.entryCard:hover {
-  border-color: var(--outline);
+@media (hover: hover) and (pointer: fine) {
+  .entryCard:hover {
+    border-color: var(--outline);
+  }
 }
 
 .entryCardMissing {
@@ -549,8 +551,10 @@
   min-height: 44px;
 }
 
-.entryMainBtn:hover:not(:disabled) .entryTitle {
-  color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+  .entryMainBtn:hover:not(:disabled) .entryTitle {
+    color: var(--primary);
+  }
 }
 
 .entryMainBtn:disabled {
@@ -742,11 +746,13 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
-  transition: border-color 0.16s var(--ease);
+  transition: border-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.lessonCard:hover {
-  border-color: var(--outline);
+@media (hover: hover) and (pointer: fine) {
+  .lessonCard:hover {
+    border-color: var(--outline);
+  }
 }
 
 .lessonMainBtn {

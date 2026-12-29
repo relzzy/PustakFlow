@@ -161,8 +161,8 @@ test('TodayView renders loading state when ready is false without flashing empty
 
 test('TodayView renders empty library with guest note, storage warning, single import CTA, and optional tour', () => {
   const html = renderNode(TodayView(baseProps({ guest: true, unavailable: true })));
-  assert.match(html, /Guest session/);
-  assert.match(html, /Browser storage is unavailable/);
+  assert.match(html, /<span>Guest<\/span>/);
+  assert.match(html, /Storage is unavailable/);
   assert.match(html, /role="alert"/);
   assert.match(html, /Import reading/);
   assert.match(html, /Open study plan/);

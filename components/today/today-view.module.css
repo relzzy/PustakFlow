@@ -608,10 +608,10 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    background-color 0.16s var(--ease),
-    border-color 0.16s var(--ease),
-    color 0.16s var(--ease),
-    transform 0.15s var(--ease);
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .primaryButton {
@@ -625,18 +625,10 @@
     0 2px 3px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.primaryButton:hover {
-  background: var(--hover);
-}
-
 .outlineButton {
   background: transparent;
   color: var(--primary);
   border: 1px solid var(--outline);
-}
-
-.outlineButton:hover {
-  background: var(--recess);
 }
 
 .quietButton {
@@ -646,8 +638,18 @@
   padding: 0 12px;
 }
 
-.quietButton:hover {
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:hover {
+    background: var(--hover);
+  }
+
+  .outlineButton:hover {
+    background: var(--recess);
+  }
+
+  .quietButton:hover {
+    background: var(--recess);
+  }
 }
 
 .rowAction {
@@ -660,7 +662,7 @@
 .primaryButton:active,
 .outlineButton:active,
 .quietButton:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 
 .primaryButton:focus-visible,

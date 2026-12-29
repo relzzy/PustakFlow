@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createSupabaseServerClient, getVerifiedServerUser } from '@/lib/supabase/server';
+import { bounded, Problem } from '@/lib/server/sarvam';
 import {
   MAX_PDF_BYTES,
   ROOM_ATTACHMENTS_BUCKET,
@@ -13,6 +14,7 @@ import {
 
 const NO_STORE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_MULTIPART_BYTES = MAX_PDF_BYTES + 262144;
 
 export async function POST(
   request: NextRequest,
@@ -38,10 +40,33 @@ export async function POST(
     );
   }
 
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('multipart/form-data')) {
+    return NextResponse.json(
+      { error: 'Expected multipart form upload.' },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+    return NextResponse.json(
+      { error: 'File exceeds the 15 MB upload limit.' },
+      { status: 413, headers: NO_STORE },
+    );
+  }
+
   let form: FormData;
   try {
-    form = await request.formData();
-  } catch {
+    const rawBlob = await bounded(request, MAX_MULTIPART_BYTES);
+    form = await new Response(rawBlob, { headers: { 'content-type': contentType } }).formData();
+  } catch (error) {
+    if (error instanceof Problem && error.status === 413) {
+      return NextResponse.json(
+        { error: 'File exceeds the 15 MB upload limit.' },
+        { status: 413, headers: NO_STORE },
+      );
+    }
     return NextResponse.json(
       { error: 'Expected multipart form upload.' },
       { status: 400, headers: NO_STORE },

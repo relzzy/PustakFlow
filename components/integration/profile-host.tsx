@@ -1,10 +1,12 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Moon, Sun } from 'lucide-react';
 import { ProfileView, type ProfileDraft } from '@/components/profile-view';
 import { LearningPathPicker, type LearningPath } from '@/components/learning-paths';
 import { PrivacyHost } from '@/components/integration/privacy-host';
 import { useAccount, usePrivatePreferences, useTourCheckpoint } from '@/lib/auth';
+import { useAppearance } from '@/lib/session';
 import { guideCheckpoint } from '@/lib/reader-tour/desk';
 import { pathsEqual, toProfileState } from '@/lib/integration/adapters';
 
@@ -19,6 +21,7 @@ export function ProfileHost() {
   const { status, scope, saving, error, signOut, clearError } = useAccount();
   const { preferences, saveDisplayName, saveLanguage, savePaths } = usePrivatePreferences();
   const { saveTourCheckpoint } = useTourCheckpoint();
+  const { settings, change: changeAppearance } = useAppearance();
   const [bundle, setBundle] = useState<DraftBundle | null>(null);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
 
@@ -127,6 +130,31 @@ export function ProfileHost() {
         router.push('/');
       }}
       onContinue={() => router.push('/')}
+      appearance={
+        <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+          <legend style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--ink)' }}>
+            Appearance
+          </legend>
+          <div className="segments" style={{ maxWidth: '18rem' }}>
+            <button
+              type="button"
+              aria-pressed={settings.theme === 'paper'}
+              onClick={() => changeAppearance({ theme: 'paper' })}
+            >
+              <Sun size={16} aria-hidden="true" />
+              Paper
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.theme === 'night'}
+              onClick={() => changeAppearance({ theme: 'night' })}
+            >
+              <Moon size={16} aria-hidden="true" />
+              Night
+            </button>
+          </div>
+        </fieldset>
+      }
       privacy={<PrivacyHost />}
     />
   );

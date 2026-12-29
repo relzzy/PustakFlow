@@ -58,10 +58,10 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     category: 'core',
     whereToFind: 'Main navigation → Library (/).',
     summary:
-      'Local-first document shelf for PDFs, TXT files, and notes. Each document menu (...) has whole-document Visual diagram, Explanation, Exam ready, and Quiz actions above Rename and Remove.',
+      'Your document shelf for PDFs, TXT files, and notes. Each document menu (...) has whole-document Visual diagram, Explanation, Exam ready, and Quiz actions above Rename and Remove.',
     keywords: ['library', 'books', 'pdf', 'upload', 'import', 'rename', 'remove', 'whole document', 'visual', 'exam ready', 'quiz'],
     controlScope: 'always-on',
-    safetyNote: 'Documents stay in this browser (IndexedDB); only passages/excerpts you approve are sent to AI.',
+    safetyNote: 'Documents are ready to read offline and seamlessly work with study tools.',
   },
   {
     id: 'reader',
@@ -97,19 +97,19 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
   },
   {
     id: 'live-rooms',
-    name: 'Live Rooms (Group Chat)',
+    name: 'Study Rooms',
     route: '/rooms',
     category: 'social',
-    whereToFind: 'Main navigation → Rooms (/rooms), and Profile → Explore Rooms.',
+    whereToFind: 'Main navigation → Rooms (/rooms).',
     summary:
-      'Course-track matched live group chat where verified adult learners can discuss questions with peers on similar tracks and share images (PNG/JPEG/WebP) or PDFs securely via Supabase Realtime and private signed storage.',
+      'Course-track group chat where adult learners can discuss questions with peers on similar tracks and share images or PDFs.',
     keywords: ['live chat', 'rooms', 'group chat', 'chat', 'community', 'peers', 'similar track', 'course chat', 'talk to people', 'message', 'upload image', 'share pdf'],
     envVar: 'PUSTAKFLOW_ROOMS_ENABLED',
     enableValue: '1',
     controlScope: 'server-flag',
     requiresAuth: true,
     safetyNote:
-      'Adult-only cohort pilot. Requires verified account + PUSTAKFLOW_ROOMS_ENABLED=1 on the server. Minor/school tracks are strictly isolated.',
+      'Available to signed-in adult learners. School tracks are kept separate for student safety.',
   },
   {
     id: 'school-cohorts',
@@ -125,7 +125,7 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
     controlScope: 'server-flag',
     requiresAuth: true,
     safetyNote:
-      'Kept OFF for student safety until guardian consent, moderation, and legal sign-off are complete.',
+      'Kept separate and unavailable until student safety and guardian consent workflows are complete.',
   },
   {
     id: 'profile',
@@ -152,24 +152,24 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
   },
   {
     id: 'sarvam-ai',
-    name: 'Sarvam AI & OCR Routes',
+    name: 'Study Assistant & OCR',
     category: 'ai',
-    whereToFind: 'Powers Explain, Lesson (Visual/Explanation/Exam ready), Quiz, Parse/OCR, Translate, Read Aloud (TTS), and Voice (STT).',
+    whereToFind: 'Powers Explain, Lesson (Visual/Explanation/Exam ready), Quiz, Extract text, Translate, Read Aloud, and Voice check.',
     summary:
-      'Server-side multilingual AI backend. Can be paused globally with PUSTAKFLOW_DISABLE_PAID=1 without affecting local reading or saved lessons.',
+      'Multilingual study tools that work across English, Kannada, and Hindi. When paused, reading and saved lessons remain available.',
     keywords: ['sarvam', 'ai', 'ocr', 'lesson', 'quiz', 'explain', 'translate', 'voice', 'tts', 'stt', 'paid'],
     envVar: 'PUSTAKFLOW_DISABLE_PAID',
-    enableValue: 'unset (and PUSTAKFLOW_ALLOW_HOSTED=1 with SARVAM_API_KEY in production)',
+    enableValue: 'available',
     controlScope: 'server-flag',
   },
   {
     id: 'progress-sync',
-    name: 'Cross-Device Progress Sync',
+    name: 'Cross-Device Sync',
     route: '/profile',
     category: 'account',
-    whereToFind: 'Profile privacy settings (server-gated).',
+    whereToFind: 'Profile privacy settings.',
     summary:
-      'Optional allowlisted sync of learning progress events across signed-in devices. Local PDFs and raw notes are never uploaded.',
+      'Syncs your preferences and study progress across signed-in devices.',
     keywords: ['sync', 'cross-device', 'cloud sync', 'backup', 'progress sync'],
     envVar: 'PUSTAKFLOW_SYNC_ENABLED',
     enableValue: '1',
@@ -188,14 +188,14 @@ export const PLATFORM_FEATURES: readonly PlatformFeatureSpec[] = Object.freeze([
   },
   {
     id: 'minor-cloud-personalization',
-    name: 'Cloud Personalization for Minors',
+    name: 'Minor Personalization Protection',
     category: 'account',
-    whereToFind: 'Database-level safety constraint (not user-facing).',
+    whereToFind: 'Built-in safety protection.',
     summary:
-      'Permanently disabled at the Postgres schema layer (`cloud_personalization_allowed = false`) to protect minor learners.',
+      'Cloud personalization is permanently turned off for school and minor learners.',
     keywords: ['minor', 'cloud personalization', 'child safety', 'student privacy'],
     controlScope: 'db-locked',
-    safetyNote: 'Enforced false at the database level and cannot be toggled from the app.',
+    safetyNote: 'Always off to protect minor learners and cannot be toggled.',
   },
 ]);
 
@@ -221,57 +221,47 @@ export function resolveFeatureStatuses(flags: PlatformFeatureFlags): FeatureStat
     switch (spec.id) {
       case 'live-rooms':
         status = flags.rooms ? 'on' : 'off';
-        statusLabel = flags.rooms
-          ? 'Enabled on this server'
-          : `Off on server (${spec.envVar}=1 needed, pilot: ${flags.roomsDecision})`;
+        statusLabel = flags.rooms ? 'Available' : 'Not open right now';
         break;
       case 'school-cohorts':
         status = flags.schoolPilot ? 'on' : 'off';
-        statusLabel = flags.schoolPilot
-          ? 'Enabled on this server'
-          : `Off on server (${spec.envVar} gated for minor safety)`;
+        statusLabel = flags.schoolPilot ? 'Available' : 'Not open yet';
         break;
       case 'smriti':
         if (flags.smritiFollowup && flags.sarvamAi) {
           status = 'on';
-          statusLabel = 'AI answers & tools enabled';
+          statusLabel = 'Available';
         } else if (flags.paidDisabled) {
           status = 'paused';
-          statusLabel = 'Local mode only (AI paused via PUSTAKFLOW_DISABLE_PAID=1)';
+          statusLabel = 'Library search available (AI temporarily paused)';
         } else {
           status = 'off';
-          statusLabel = flags.smritiFollowup
-            ? 'Local mode only (AI backend unavailable)'
-            : 'Local mode only (SMRITI_FOLLOWUP_ENABLED != true)';
+          statusLabel = 'Library search available';
         }
         break;
       case 'sarvam-ai':
         if (flags.paidDisabled) {
           status = 'paused';
-          statusLabel = 'Paused (PUSTAKFLOW_DISABLE_PAID=1)';
+          statusLabel = 'Temporarily paused';
         } else if (flags.sarvamAi) {
           status = 'on';
           statusLabel = 'Available';
         } else {
           status = 'off';
-          statusLabel = 'Unavailable / not configured';
+          statusLabel = 'Temporarily unavailable';
         }
         break;
       case 'progress-sync':
         status = flags.progressSync ? 'on' : 'off';
-        statusLabel = flags.progressSync
-          ? 'Enabled on this server'
-          : 'Off on server (PUSTAKFLOW_SYNC_ENABLED=1 needed)';
+        statusLabel = flags.progressSync ? 'Available' : 'Not turned on right now';
         break;
       case 'profile':
         status = 'on';
-        statusLabel = flags.supabaseAuth
-          ? 'Available (accounts & Google sign-in configured)'
-          : 'Local guest mode (Supabase Auth not configured)';
+        statusLabel = flags.supabaseAuth ? 'Available' : 'Guest mode available';
         break;
       case 'minor-cloud-personalization':
         status = 'locked';
-        statusLabel = 'Locked OFF at database level';
+        statusLabel = 'Always off for minor safety';
         break;
       default:
         status = 'on';

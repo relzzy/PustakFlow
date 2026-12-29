@@ -141,7 +141,7 @@ export function ReadAloud({
       )}
 
       {!onSpeak && (
-        <span className="lesson-hint">Voice playback connects once CHE-8 lands.</span>
+        <span className="lesson-hint">Voice playback is temporarily unavailable.</span>
       )}
       {error && <p role="alert">{error}</p>}
     </div>

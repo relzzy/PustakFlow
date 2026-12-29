@@ -94,7 +94,7 @@ export function LessonPanel({
   const location =
     (p.page ? 'Page ' + p.page : 'Notes') +
     (p.revision.startsWith('ocr-')
-      ? ' · Sarvam extraction'
+      ? ' · Extracted text'
       : p.revision === 'local-1' || !p.page
         ? ''
         : ' · Corrected text');
@@ -221,10 +221,10 @@ export function LessonPanel({
           </div>
           <p className="disclosure">
             {mode === 'exam'
-              ? 'Send only this text and its block IDs to Sarvam for key exam points, terms, tables, and a diagram.'
+              ? 'Highlights key exam points, terms, tables, and a diagram with clickable quotes.'
               : mode === 'simplified'
-                ? 'Send only this text and its block IDs to Sarvam for a clear simplified explanation and diagram.'
-                : 'Send only this text and its block IDs to Sarvam for a flowchart or concept map.'}
+                ? 'Explains this passage clearly with a diagram and clickable quotes.'
+                : 'Maps out the key concepts as a flowchart or concept map with clickable quotes.'}
           </p>
           {busy ? (
             <div className="diagram-loading" role="status">

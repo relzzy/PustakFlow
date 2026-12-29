@@ -355,7 +355,7 @@ function ReviewSessionCard({
             <>
               <div className={styles.draftGroup}>
                 <label htmlFor={`review-draft-${card.id}`} className={styles.draftLabel}>
-                  Your answer attempt (optional, stays on this device)
+                  Your answer attempt (optional)
                 </label>
                 <textarea
                   id={`review-draft-${card.id}`}

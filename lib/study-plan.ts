@@ -515,7 +515,7 @@ export function buildStudyPlan(input: StudyPlanInput): StudyPlanResult {
   const effectiveExamDate = emergency ? addDaysIso(startDate, 1) : regularExamDate;
   const rawDiff = rawDaysBetweenIso(startDate, effectiveExamDate);
   const daysUntilExam = rawDiff === null ? 0 : Math.max(0, rawDiff);
-  const isSameDayExam = !emergency && rawDiff !== null && rawDiff <= 0;
+  const isSameDayExam = !emergency && rawDiff !== null && rawDiff === 0;
   const totalDays = emergency ? 1 : Math.min(MAX_HORIZON_DAYS, Math.max(1, daysUntilExam || 1));
   const isHorizonCapped = !emergency && daysUntilExam > MAX_HORIZON_DAYS;
   const windowStartDate = startDate;
@@ -602,7 +602,7 @@ export function buildStudyPlan(input: StudyPlanInput): StudyPlanResult {
     const est = docEstimates.get(doc.id)!;
     const isPdf = doc.kind === 'PDF' && typeof doc.pageCount === 'number' && doc.pageCount > 0;
     const revision = doc.contentRevision ?? (isPdf ? `pages-${doc.pageCount}` : doc.charCount ? `len-${doc.charCount}` : 'default');
-    const minutes = emergency ? est.minutes : est.minutes;
+    const minutes = est.minutes;
     return {
       docId: doc.id,
       docTitle: doc.title,

@@ -141,7 +141,7 @@ export function Extract({
       }
       setStatus('Submitting selected pages…');
       const { ticket } = await request(data, signal, crypto.randomUUID());
-      setStatus('Waiting for Sarvam…');
+      setStatus('Extracting text…');
       let result;
       for (let attempt = 0; attempt < 32; attempt++) {
         await wait(Math.min(6000, 1200 * 1.45 ** attempt), signal);
@@ -196,7 +196,7 @@ export function Extract({
       if (!job.signal.aborted)
         fail(
           signal.aborted
-            ? 'Extraction timed out. Sarvam may still finish the request.'
+            ? 'Extraction timed out. The request may still finish in the background.'
             : e instanceof Error
               ? e.message
               : 'Unable to extract these pages.',
@@ -224,9 +224,7 @@ export function Extract({
       >
         <div className="extract-body">
           <p>
-            Send only the selected page images to Sarvam Document AI. Uploads and results are
-            retained for 45 days by default. Removing a local document does not delete them at
-            Sarvam.
+            Selected pages will be processed to extract readable text and layout.
           </p>
           <fieldset className="grid gap-3" disabled={!!status}>
             <label className="field">
@@ -278,7 +276,7 @@ export function Extract({
           {(config?.error || error) && <p role="alert">{config?.error || error}</p>}
           {status && (
             <p role="status">
-              {status} Cancelling stops local work. Submitted jobs may still incur charges.
+              {status} Cancelling stops waiting here.
             </p>
           )}
           <div className="actions">

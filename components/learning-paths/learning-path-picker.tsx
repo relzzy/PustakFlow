@@ -218,11 +218,10 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     <section className={styles.picker} aria-labelledby={headingId}>
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
-          Learning paths
+          Saved tracks
         </h2>
         <p className={styles.intro}>
-          Add or update your learning path to personalize explanations and automatically join your
-          matching course room. Changes save right away when you click Save path.
+          Add or update your learning track. Changes save right away when you select Save path.
         </p>
       </header>
 
@@ -461,7 +460,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
               <p className={styles.summaryValue}>{describePath(draft)}</p>
               {(flags.gated || flags.familyGuided) && (
                 <p className={styles.gatedNote}>
-                  Family-guided · Gated — self-description only; does not grant access.
+                  School track — managed separately from adult study rooms.
                 </p>
               )}
             </div>
@@ -499,21 +498,6 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
       <p className={styles.notice} role="status" aria-live="polite">
         {notice}
       </p>
-
-      <footer className={styles.footer}>
-        <p>
-          Board and programme labels are a starter catalog checked against the{' '}
-          <a
-            href="https://boardresults.education.gov.in/educational-boards"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Ministry of Education board directory
-          </a>{' '}
-          and board sites. Missing or changing options are marked Other / I’m not sure instead of
-          guessed. This is not a claim of nationwide coverage.
-        </p>
-      </footer>
     </section>
   );
 }

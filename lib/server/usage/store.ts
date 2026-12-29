@@ -86,6 +86,10 @@ export function createMemoryUsageStore(): UsageStore {
     // Guest network buckets may only be visited once. Discard expired counters.
     if (nowMs - lastSweep >= 60000) {
       lastSweep = nowMs;
+      for (const [key, hits] of minuteHits) {
+        while (hits.length && nowMs - hits[0] >= 60000) hits.shift();
+        if (hits.length === 0) minuteHits.delete(key);
+      }
       for (const [key, spends] of hourlySpends) {
         if (!spends.length || nowMs - spends[spends.length - 1].ts >= 3600000)
           hourlySpends.delete(key);
@@ -94,10 +98,12 @@ export function createMemoryUsageStore(): UsageStore {
     const min = minuteHits.get(bucket);
     if (min) {
       while (min.length && nowMs - min[0] >= 60000) min.shift();
+      if (min.length === 0) minuteHits.delete(bucket);
     }
     const hrs = hourlySpends.get(bucket);
     if (hrs) {
       while (hrs.length && nowMs - hrs[0].ts >= 3600000) hrs.shift();
+      if (hrs.length === 0) hourlySpends.delete(bucket);
     }
     for (const [id, lease] of leases.entries()) {
       if (lease.expiresAt <= nowMs) leases.delete(id);
