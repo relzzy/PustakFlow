@@ -1,6 +1,6 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
-import { X, LockKeyhole } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 
 export function Button({
@@ -43,15 +43,7 @@ export function Field({
   );
 }
 export function SessionNote() {
-  return (
-    <p className="session-note">
-      <LockKeyhole size={15} />
-      <span>
-        Stored in this browser. Clearing site data removes documents.{' '}
-        <span>Only requested content goes to Sarvam.</span>
-      </span>
-    </p>
-  );
+  return null;
 }
 type ModalProps = {
   title: string;

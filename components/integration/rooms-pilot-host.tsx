@@ -74,7 +74,12 @@ type RoomsPilotHostProps = {
   isModerator?: boolean;
 };
 
-export function RoomsPilotHost({
+export function RoomsPilotHost(props: RoomsPilotHostProps) {
+  const { scope } = useAccount();
+  return <RoomsPilotHostInner key={scope} {...props} />;
+}
+
+function RoomsPilotHostInner({
   initialRooms = [],
   initialCases = [],
   isModerator = false,
@@ -117,35 +122,13 @@ export function RoomsPilotHost({
   const [statusMessage, setStatusMessage] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
   const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseBrowserClient>>['channel']> | null>(null);
+  const pendingAttachmentIdsRef = useRef<Record<string, readonly string[]>>({});
   const scopeRef = useRef(scope);
   const currentUserId = user?.id;
 
   useEffect(() => {
     scopeRef.current = scope;
   }, [scope]);
-
-  // Reset pilot state immediately if the account scope switches.
-  if (snapshot.accountScopeId !== scope) {
-    setSnapshot(
-      applyPilotRoomEvent(snapshot, {
-        type: 'session_changed',
-        accountScopeId: scope,
-      }),
-    );
-    setRooms(initialRooms);
-    setAssignState(initialRooms.length > 0 ? 'assigned' : 'loading');
-    setExpectedRoomTitle(undefined);
-    setActiveRoomId(initialRooms[0]?.roomId);
-    setAttachmentsByMessage({});
-    setPendingAttachments([]);
-    setHasOlderByRoom({});
-    setUploadError(undefined);
-    setShareOpen(false);
-    setShareQuestion('');
-    setShareConfirmed(false);
-    setStatusMessage(undefined);
-    setErrorMessage(undefined);
-  }
 
   const bookmarkStore = useMemo(() => createLocalReplyBookmarkStore(scope), [scope]);
 
@@ -248,14 +231,14 @@ export function RoomsPilotHost({
   }, [scope, accountStatus, initialRooms.length, refreshRooms]);
 
   const fetchMessages = useCallback(
-    async (roomId: string, opts?: { before?: string }) => {
+    async (roomId: string, opts?: { before?: string; signal?: AbortSignal }) => {
       const activeScope = scopeRef.current;
       const params = new URLSearchParams({ limit: '50' });
       if (opts?.before) params.set('before', opts.before);
       try {
         const res = await fetch(
           `/api/rooms/${encodeURIComponent(roomId)}/messages?${params.toString()}`,
-          { cache: 'no-store' },
+          { cache: 'no-store', signal: opts?.signal },
         );
         if (scopeRef.current !== activeScope) return;
         if (!res.ok) {
@@ -316,7 +299,10 @@ export function RoomsPilotHost({
           });
           return next;
         });
-      } catch {
+      } catch (err) {
+        if (opts?.signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          return;
+        }
         setSnapshot((prev) =>
           applyPilotRoomEvent(prev, {
             type: 'connection_changed',
@@ -362,10 +348,24 @@ export function RoomsPilotHost({
   useEffect(() => {
     if (!activeRoomId || !activeRoom?.joined) return;
     let live = true;
-    const poll = setInterval(() => {
-      if (live && document.visibilityState === 'visible' && navigator.onLine !== false) {
-        void fetchMessages(activeRoomId);
+    let inFlight = false;
+    let pollController: AbortController | null = null;
+    const pollOnce = async () => {
+      if (!live || inFlight || document.visibilityState !== 'visible' || navigator.onLine === false) {
+        return;
       }
+      inFlight = true;
+      const controller = new AbortController();
+      pollController = controller;
+      try {
+        await fetchMessages(activeRoomId, { signal: controller.signal });
+      } finally {
+        if (pollController === controller) pollController = null;
+        inFlight = false;
+      }
+    };
+    const poll = setInterval(() => {
+      void pollOnce();
     }, 4000);
 
     void Promise.resolve().then(() => {
@@ -376,6 +376,7 @@ export function RoomsPilotHost({
     if (!supabase) {
       return () => {
         live = false;
+        pollController?.abort();
         clearInterval(poll);
       };
     }
@@ -409,6 +410,7 @@ export function RoomsPilotHost({
 
     return () => {
       live = false;
+      pollController?.abort();
       clearInterval(poll);
       channelRef.current = null;
       void supabase.removeChannel(channel);
@@ -612,15 +614,20 @@ export function RoomsPilotHost({
             },
           }),
         );
+        delete pendingAttachmentIdsRef.current[intent.clientSendId];
         if (intent.attachmentIds?.length) {
           const sentIds = new Set(intent.attachmentIds);
           setPendingAttachments((prev) => prev.filter((a) => !sentIds.has(a.id)));
         }
         if (data.invalidation && channelRef.current) {
-          void channelRef.current.send({
-            type: 'broadcast',
-            event: 'invalidation',
-            payload: data.invalidation,
+          void Promise.resolve(
+            channelRef.current.send({
+              type: 'broadcast',
+              event: 'invalidation',
+              payload: data.invalidation,
+            }),
+          ).catch(() => {
+            /* Broadcast is best-effort; HTTP polling catches up automatically. */
           });
         }
       } catch {
@@ -642,6 +649,9 @@ export function RoomsPilotHost({
 
   const handleSend = useCallback(
     (intent: RoomSendIntent) => {
+      if (intent.attachmentIds?.length) {
+        pendingAttachmentIdsRef.current[intent.clientSendId] = intent.attachmentIds;
+      }
       const alias = activeRoom?.alias ?? 'Reader';
       setSnapshot((prev) =>
         applyPilotRoomEvent(prev, {
@@ -671,11 +681,13 @@ export function RoomsPilotHost({
           clientSendId: intent.clientSendId,
         }),
       );
+      const attachmentIds = pendingAttachmentIdsRef.current[pending.clientSendId];
       void transmitMessage({
         roomId: pending.roomId,
         clientSendId: pending.clientSendId,
         body: pending.body,
         replyToId: pending.replyToId,
+        ...(attachmentIds && attachmentIds.length > 0 ? { attachmentIds } : {}),
       });
     },
     [snapshot.rooms, transmitMessage],
@@ -740,42 +752,60 @@ export function RoomsPilotHost({
     }
   }, []);
 
-  const handleShareSubmit = useCallback(async (payload: RoomSharePayload) => {
-    const checked = verifyOutboundSharePayload(payload);
-    if (!checked.ok) {
-      setErrorMessage(checked.reason);
-      return;
-    }
-    setErrorMessage(undefined);
-    try {
-      const res = await fetch(
-        `/api/rooms/${encodeURIComponent(checked.payload.roomId)}/messages`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            body: checked.payload.approvedExcerpt
-              ? `${checked.payload.question}\n\n> ${checked.payload.approvedExcerpt}`
-              : checked.payload.question,
-            clientSendId: checked.payload.clientSendId,
-            ...(checked.payload.parentId ? { replyToId: checked.payload.parentId } : {}),
-          }),
-        },
-      );
-      if (!res.ok) {
-        setErrorMessage(
-          'Could not share question with the room. Verify membership and try again.',
-        );
+  const handleShareSubmit = useCallback(
+    async (payload: RoomSharePayload) => {
+      const checked = verifyOutboundSharePayload(payload);
+      if (!checked.ok) {
+        setErrorMessage(checked.reason);
         return;
       }
-      setShareStatus('Shared with room.');
-      setShareOpen(false);
-      setShareQuestion('');
-      setShareConfirmed(false);
-    } catch {
-      setErrorMessage('Offline or network error while sharing. Your send ID is preserved.');
-    }
-  }, []);
+      setErrorMessage(undefined);
+      try {
+        const res = await fetch(
+          `/api/rooms/${encodeURIComponent(checked.payload.roomId)}/messages`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              body: checked.payload.approvedExcerpt
+                ? `${checked.payload.question}\n\n> ${checked.payload.approvedExcerpt}`
+                : checked.payload.question,
+              clientSendId: checked.payload.clientSendId,
+              ...(checked.payload.parentId ? { replyToId: checked.payload.parentId } : {}),
+            }),
+          },
+        );
+        if (!res.ok) {
+          setErrorMessage(
+            'Could not share question with the room. Verify membership and try again.',
+          );
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          invalidation?: RoomInvalidationPayload;
+        };
+        setShareStatus('Shared with room.');
+        setShareOpen(false);
+        setShareQuestion('');
+        setShareConfirmed(false);
+        if (data.invalidation && channelRef.current) {
+          void Promise.resolve(
+            channelRef.current.send({
+              type: 'broadcast',
+              event: 'invalidation',
+              payload: data.invalidation,
+            }),
+          ).catch(() => {
+            /* Broadcast is best-effort; HTTP refresh runs immediately below. */
+          });
+        }
+        await fetchMessages(checked.payload.roomId);
+      } catch {
+        setErrorMessage('Offline or network error while sharing. Your send ID is preserved.');
+      }
+    },
+    [fetchMessages],
+  );
 
   const handleModerationAction = useCallback(async (intent: ModerationActionIntent) => {
     setErrorMessage(undefined);

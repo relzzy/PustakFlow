@@ -52,6 +52,8 @@ export async function openPDF(file: Blob, signal: AbortSignal): Promise<PDFDocum
     if (e instanceof Error && e.name === 'PasswordException')
       throw Error('This PDF is encrypted. Open an unlocked copy instead.');
     throw Error('Cannot open this PDF. It may be corrupt or empty.');
+  } finally {
+    signal.removeEventListener('abort', release);
   }
 }
 export async function inspect(file: File, signal: AbortSignal) {

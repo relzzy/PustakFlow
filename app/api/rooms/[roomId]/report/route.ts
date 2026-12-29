@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createSupabaseServerClient, getVerifiedServerUser } from '@/lib/supabase/server';
+import { Problem, readBoundedJson } from '@/lib/server/sarvam';
 import { isRoomsEnabled } from '@/lib/rooms-transport';
 
 const NO_STORE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -40,9 +41,13 @@ export async function POST(
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400, headers: NO_STORE });
+    rawBody = await readBoundedJson(request, 8192);
+  } catch (error) {
+    const status = error instanceof Problem ? error.status : 400;
+    return NextResponse.json(
+      { error: status === 413 ? 'Request payload too large.' : 'Invalid JSON payload.' },
+      { status, headers: NO_STORE },
+    );
   }
 
   const parsed = reportSchema.safeParse(rawBody);

@@ -57,12 +57,12 @@ export function available() {
   if (isPaidDisabled())
     return 'Paid AI actions are temporarily paused. Local reading and saved lessons remain available.';
   if (!process.env.SARVAM_API_KEY?.trim())
-    return 'Sarvam is unavailable. Set SARVAM_API_KEY in the server’s .env.local file.';
+    return 'AI study features are currently unavailable. Local reading and saved lessons still work.';
   if (process.env.NODE_ENV === 'production') {
     if (!isHosted())
-      return 'Sarvam is disabled in production. Set PUSTAKFLOW_ALLOW_HOSTED=1 and PUSTAKFLOW_ALLOWED_ORIGIN to enable hosted access.';
+      return 'AI study features are disabled in production. Local reading and saved lessons still work.';
     if (allowedOrigins().size === 0)
-      return 'Sarvam hosted mode is misconfigured. Set PUSTAKFLOW_ALLOWED_ORIGIN to one or more exact https:// origins.';
+      return 'AI study features are temporarily misconfigured. Local reading still works.';
   }
 }
 export function reply(data: unknown, status = 200, extraHeaders?: Record<string, string>) {
@@ -274,8 +274,16 @@ export async function bounded(message: Request | Response, limit: number) {
   }
   return new Blob(chunks);
 }
+export async function readBoundedJson(request: Request, limit = 32768): Promise<unknown> {
+  const body = await bounded(request, limit);
+  try {
+    return JSON.parse(await body.text()) as unknown;
+  } catch {
+    throw new Problem('Invalid JSON payload.', 400);
+  }
+}
 export async function json(request: Request, limit = 32768) {
-  if (!request.headers.get('content-type')?.startsWith('application/json'))
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
     throw new Problem('Expected JSON.');
   const body = await bounded(request, limit);
   try {
@@ -290,15 +298,18 @@ export async function sarvam(
   body?: FormData | string,
   idempotency?: string,
   responseLimit?: number,
+  timeoutMs = 30000,
 ) {
   const headers = new Headers({ 'api-subscription-key': process.env.SARVAM_API_KEY!.trim() });
   if (typeof body === 'string') headers.set('content-type', 'application/json');
   if (idempotency) headers.set('Idempotency-Key', idempotency);
+  const safeTimeout =
+    Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.min(timeoutMs, 60000) : 30000;
   const response = await fetch('https://api.sarvam.ai/' + path, {
     method: body ? 'POST' : 'GET',
     body,
     headers,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(safeTimeout)]),
     cache: 'no-store',
     redirect: 'error',
   });

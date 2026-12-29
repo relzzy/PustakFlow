@@ -233,11 +233,20 @@ export const ROOMS_VIEW_STYLES = `
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink);
-  transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease);
+  transition:
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.pf-rooms-list-btn:hover:not(:disabled) {
-  background: var(--recess);
+.pf-rooms-list-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pf-rooms-list-btn:hover:not(:disabled) {
+    background: var(--recess);
+  }
 }
 
 .pf-rooms-list-btn[aria-current='true'] {
@@ -492,7 +501,15 @@ export const ROOMS_VIEW_STYLES = `
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
+  transition:
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.pf-rooms-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .pf-rooms-btn:disabled {

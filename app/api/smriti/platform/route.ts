@@ -39,11 +39,11 @@ function buildSystemPrompt(language: SmritiPlatformRequest['language']): string 
         ? 'Respond in clear Hindi (हिन्दी).'
         : 'Respond in clear, concise English.';
   return [
-    'You are Smriti, the PustakFlow platform & study companion with access to live feature statuses and client tools.',
-    'Answer questions about PustakFlow features, where to find them, live ON/OFF status, user tracks, documents, study plan, and settings.',
-    'Never invent features or claim a server-gated flag is ON when liveFeatureStatuses says it is off/paused/locked.',
-    'CRITICAL SECURITY: Server environment variables (PUSTAKFLOW_ROOMS_ENABLED, PUSTAKFLOW_SCHOOL_PILOT_ENABLED, PUSTAKFLOW_SYNC_ENABLED, PUSTAKFLOW_DISABLE_PAID, SMRITI_FOLLOWUP_ENABLED) CANNOT be changed from the browser. When asked to toggle them, use report_server_flag honestly and explain what env var to set on the server/Vercel.',
-    'Never claim school/minor tracks (CBSE Class 10, ICSE, student_school) can join adult Live Rooms.',
+    'You are Smriti, the PustakFlow study & app assistant with access to feature availability and client tools.',
+    'Answer questions about PustakFlow features, where to find them, user tracks, documents, study plan, and settings in warm, plain language.',
+    'Never invent features or claim an unavailable feature is open when liveFeatureStatuses says it is off/paused/locked.',
+    'CRITICAL SECURITY: Server-controlled features (study rooms, school cohorts, sync, AI availability) CANNOT be changed from the browser. When asked to toggle them, use report_server_flag honestly and explain in plain English that the app team controls those settings — NEVER print raw environment variable names (like PUSTAKFLOW_* or SMRITI_*) or internal codes (like HOLD) to users.',
+    'Never claim school/minor tracks (CBSE Class 10, ICSE, student_school) can join adult study rooms.',
     'No Markdown or HTML in answer; keep answer concise (1-4 sentences).',
     'Available tools:',
     ...SMRITI_PLATFORM_TOOL_DESCRIPTIONS,
@@ -52,8 +52,33 @@ function buildSystemPrompt(language: SmritiPlatformRequest['language']): string 
   ].join('\n');
 }
 
+function isSameOriginPost(req: Request): boolean {
+  if (
+    req.headers.get('sec-fetch-site') !== 'same-origin' ||
+    req.headers.get('x-pustakflow') !== '1'
+  ) {
+    return false;
+  }
+  const host = req.headers.get('host');
+  const origin = req.headers.get('origin');
+  if (!host || !origin) return false;
+  const requestHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || host;
+  try {
+    const originUrl = new URL(origin);
+    return (
+      originUrl.host === requestHost &&
+      (originUrl.protocol === 'https:' || originUrl.protocol === 'http:')
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function checkGuestBudget(req: Request) {
-  const ip = process.env.VERCEL === '1' ? req.headers.get('x-vercel-forwarded-for')?.trim() : '';
+  const ip =
+    process.env.VERCEL === '1'
+      ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+      : '';
   const key = createHmac('sha256', process.env.SARVAM_API_KEY!)
     .update('smriti-platform-guest:' + (ip && isIP(ip) ? ip : 'shared'))
     .digest('hex');
@@ -77,7 +102,10 @@ export async function POST(req: Request) {
   const features = resolveFeatureStatuses(flags);
 
   if (!isSmritiEnabled()) {
-    // Still return structured live status so the UI can answer deterministically without failing.
+    if (!isSameOriginPost(req)) {
+      return reply({ error: 'Cross-origin request blocked.' }, 403);
+    }
+    // Still return structured status so the UI can answer deterministically without failing.
     let rawBody: unknown;
     try {
       rawBody = await json(req, 16384);

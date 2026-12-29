@@ -326,7 +326,11 @@ export function ReaderToolbar({
             <div style={{ marginBottom: '0.75rem' }}>
               <ReaderTour
                 checkpoint={tour}
-                language={preferences.language}
+                language={
+                  preferences.language === 'kn' || preferences.language === 'hi'
+                    ? preferences.language
+                    : 'en'
+                }
                 inline
                 onEvent={(event) => emitTour(event)}
               />

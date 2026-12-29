@@ -256,7 +256,7 @@ export function StudyPlanClient() {
     <div className="study-plan-page">
       <div className="page-top">
         <Heading title="Study plan">
-          <p>Built strictly from your imported library and chosen schedule.</p>
+          <p>Built from your library and schedule.</p>
         </Heading>
       </div>
 
@@ -433,8 +433,8 @@ export function StudyPlanClient() {
         <Paper className="plan-controls">
           <h2>All selected documents were removed</h2>
           <p>
-            Your previous explicit selection no longer matches any document in your library. Choose
-            documents above or include all current documents to rebuild your schedule.
+            Your previously selected documents are no longer in your library. Choose documents above
+            or include all current documents to rebuild your schedule.
           </p>
           <div>
             <button type="button" className="button primary" onClick={selectAllCurrentDocs}>

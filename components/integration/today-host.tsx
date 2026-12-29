@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TodayView, type TodaySharedPlanContext } from '@/components/today';
 import { guideCheckpoint } from '@/lib/reader-tour/desk';
@@ -54,6 +54,11 @@ export function TodayHost() {
     now: 0,
   });
   const [lastFeedback, setLastFeedback] = useState<ReviewFeedback | null>(null);
+  const scopeRef = useRef(scope);
+
+  useEffect(() => {
+    scopeRef.current = scope;
+  }, [scope]);
 
   const loadScopeState = useCallback(async (activeScope: string) => {
     const store = openScopedReviewStore(activeScope);
@@ -203,7 +208,7 @@ export function TodayHost() {
 
   const handleRecordReview = useCallback(
     async (intent: ReviewResultIntent) => {
-      const opScope = scope;
+      const opScope = scopeRef.current;
       const store = openScopedReviewStore(opScope);
       try {
         const updated = await store.grade(intent.cardId, intent.result, {
@@ -212,7 +217,7 @@ export function TodayHost() {
           mode: intent.attemptKind,
         });
         const cards = await store.listAll();
-        if (opScope === scope) {
+        if (opScope === scopeRef.current) {
           setReviewState({ scope: opScope, cards, now: Date.now() });
           setLastFeedback({
             cardId: updated.id,
@@ -227,20 +232,20 @@ export function TodayHost() {
         /* Storage errors never break offline reading. */
       }
     },
-    [scope],
+    [],
   );
 
   const handleDismissStaleCard = useCallback(
     async (cardId: string) => {
-      const opScope = scope;
+      const opScope = scopeRef.current;
       const store = openScopedReviewStore(opScope);
       await store.remove(cardId).catch(() => false);
       const cards = await store.listAll().catch(() => []);
-      if (opScope === scope) {
+      if (opScope === scopeRef.current) {
         setReviewState({ scope: opScope, cards, now: Date.now() });
       }
     },
-    [scope],
+    [],
   );
 
   const tour = getActiveTourCheckpoint(checkpoint);
@@ -251,7 +256,11 @@ export function TodayHost() {
       {showImportHint && (
         <ReaderTour
           checkpoint={tour}
-          language={preferences.language}
+          language={
+            preferences.language === 'kn' || preferences.language === 'hi'
+              ? preferences.language
+              : 'en'
+          }
           inline
           onEvent={(event) => {
             void saveTourCheckpoint(nextTourCheckpoint(checkpoint, event));

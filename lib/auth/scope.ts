@@ -97,7 +97,19 @@ export function safeNextPath(raw: string | null | undefined, fallback = '/'): st
 }
 
 // Validation schemas — treat all path strings and display names as inert data.
-export const languageSchema = z.enum(['en', 'kn', 'hi']);
+export const languageSchema = z.enum([
+  'en',
+  'hi',
+  'bn',
+  'ta',
+  'te',
+  'kn',
+  'ml',
+  'mr',
+  'gu',
+  'pa',
+  'od',
+]);
 
 export const displayNameSchema = z
   .string()

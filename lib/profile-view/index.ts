@@ -1,4 +1,15 @@
-export type ProfileLanguage = 'en' | 'kn' | 'hi';
+export type ProfileLanguage =
+  | 'en'
+  | 'hi'
+  | 'bn'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'ml'
+  | 'mr'
+  | 'gu'
+  | 'pa'
+  | 'od';
 
 export type ProfileLevel = 'simple' | 'standard' | 'deep';
 
@@ -34,8 +45,16 @@ export type ProfileLanguageOption = {
 
 export const PROFILE_LANGUAGES: readonly ProfileLanguageOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', langTag: 'en' },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', langTag: 'kn' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', langTag: 'hi' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', langTag: 'bn' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', langTag: 'ta' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', langTag: 'te' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', langTag: 'kn' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', langTag: 'ml' },
+  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', langTag: 'mr' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', langTag: 'gu' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', langTag: 'pa' },
+  { code: 'od', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', langTag: 'od' },
 ] as const;
 
 export const PROFILE_LEVELS: readonly ProfileLevelOption[] = [
@@ -111,8 +130,10 @@ export type ProfileControls = {
   statusText: string;
 };
 
+const PROFILE_LANGUAGE_CODES = new Set<string>(PROFILE_LANGUAGES.map((o) => o.code));
+
 export function isProfileLanguage(value: unknown): value is ProfileLanguage {
-  return value === 'en' || value === 'kn' || value === 'hi';
+  return typeof value === 'string' && PROFILE_LANGUAGE_CODES.has(value);
 }
 
 export function isProfileLevel(value: unknown): value is ProfileLevel {
@@ -234,7 +255,7 @@ export function validateProfilePreferences(
 
   if (prefs.interfaceLanguage !== undefined) {
     if (!isProfileLanguage(prefs.interfaceLanguage)) {
-      errors.interfaceLanguage = 'Choose English, Kannada, or Hindi.';
+      errors.interfaceLanguage = 'Choose a supported language.';
     } else {
       value.interfaceLanguage = prefs.interfaceLanguage;
     }
@@ -242,7 +263,7 @@ export function validateProfilePreferences(
 
   if (prefs.explanationLanguage !== undefined) {
     if (!isProfileLanguage(prefs.explanationLanguage)) {
-      errors.explanationLanguage = 'Choose English, Kannada, or Hindi.';
+      errors.explanationLanguage = 'Choose a supported language.';
     } else {
       value.explanationLanguage = prefs.explanationLanguage;
     }
@@ -310,7 +331,7 @@ export function validateDisplayName(raw: string): DisplayNameValidation {
     return {
       ok: false,
       code: 'empty',
-      message: 'Enter a private display name.',
+      message: 'Enter a display name.',
       graphemes: 0,
     };
   }
@@ -339,7 +360,7 @@ export function validateDisplayName(raw: string): DisplayNameValidation {
     return {
       ok: false,
       code: 'too-long',
-      message: `Keep your private display name within ${MAX_DISPLAY_NAME_GRAPHEMES} characters.`,
+      message: `Keep your display name within ${MAX_DISPLAY_NAME_GRAPHEMES} characters.`,
       graphemes,
     };
   }
@@ -371,7 +392,7 @@ export function validateProfileDraft(draft: ProfileDraft): ProfileDraftValidatio
     ok: false,
     displayName,
     languageOk,
-    languageMessage: languageOk ? undefined : 'Choose English, Kannada, or Hindi.',
+    languageMessage: languageOk ? undefined : 'Choose a supported language.',
   };
 }
 
@@ -405,24 +426,24 @@ export function getProfileControls(args: {
   const canContinue = isGuest && !args.saving;
   const canReplay = !isPending && !args.saving;
 
-  let saveLabel = 'Save preferences';
+  let saveLabel = 'Save changes';
   if (args.saving) {
     saveLabel = 'Saving…';
   } else if (hasError) {
     saveLabel = 'Retry save';
   }
 
-  let statusText = 'All preferences saved';
+  let statusText = 'Saved';
   if (isPending) {
     statusText = 'Checking session…';
   } else if (args.saving) {
-    statusText = 'Saving preferences…';
+    statusText = 'Saving…';
   } else if (hasError) {
-    statusText = 'Save failed — review and retry';
+    statusText = 'Could not save — try again';
   } else if (args.dirty) {
     statusText = 'Unsaved changes';
   } else if (isGuest) {
-    statusText = 'Browsing as guest';
+    statusText = 'Guest';
   } else if (isSignedIn) {
     statusText = 'Signed in';
   }
@@ -452,22 +473,22 @@ export function getProfileControls(args: {
 export const PRIVACY_ITEMS = [
   {
     id: 'local-library',
-    title: 'Books and notes stay on this device',
-    body: 'Your books, PDFs, notes, and reading progress stay device-local in your browser. Clearing site data removes them.',
+    title: 'Your library stays with you',
+    body: 'Readings, notes, and progress stay available on this device and clear when you remove site data.',
   },
   {
     id: 'cloud-preferences',
-    title: 'Limited cloud preferences',
-    body: 'When you sign in, only limited account preferences (your private display name and explanation language) are stored in the cloud. Books and notes are not synced to the cloud.',
+    title: 'Account preferences',
+    body: 'When you sign in, your display name, language, and learning track are saved to your account.',
   },
   {
-    id: 'ai-confirmation',
-    title: 'Explicit confirmation for AI',
-    body: 'Sending text for AI explanations, lessons, quizzes, translation, or voice requires your explicit confirmation each time.',
+    id: 'ai-processing',
+    title: 'AI study features',
+    body: 'Only the text you choose to study is processed when you request explanations, diagrams, quizzes, or voice.',
   },
   {
-    id: 'private-name',
-    title: 'Private display name',
-    body: 'Your display name is private to your account and preferences. It is never shown as a public room identity.',
+    id: 'policies',
+    title: 'Policies',
+    body: 'Read our Privacy Policy, Terms of Service, and Cookie Policy for full details.',
   },
 ] as const;

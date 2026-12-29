@@ -19,11 +19,14 @@ import {
 import { cachedLesson, type Entry } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import {
+  WHOLE_DOC_PAGES_PER_BATCH,
   actionLabel,
   actionToLessonMode,
   loadWholeDocPassage,
+  nextBatchCtaLabel,
   resolveCitationPage,
   type WholeDocAction,
+  type WholeDocPageRange,
   type WholeDocPassageResult,
 } from '@/lib/whole-doc-study';
 import {
@@ -59,6 +62,18 @@ export function WholeDocumentStudyModal({
 }) {
   const router = useRouter();
   const [action, setAction] = useState<WholeDocAction>(initialAction);
+  const [range, setRange] = useState<{ startPage: number; endPage?: number }>({
+    startPage: 1,
+    endPage: undefined,
+  });
+  const [retryCount, setRetryCount] = useState(0);
+  const [prevKey, setPrevKey] = useState(`${entry.id}:${initialAction}`);
+  const modalKey = `${entry.id}:${initialAction}`;
+  if (prevKey !== modalKey) {
+    setPrevKey(modalKey);
+    setAction(initialAction);
+    setRange({ startPage: 1, endPage: undefined });
+  }
   const [loaded, setLoaded] = useState<WholeDocPassageResult>();
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [loadError, setLoadError] = useState('');
@@ -83,6 +98,8 @@ export function WholeDocumentStudyModal({
           loadWholeDocPassage({
             entry,
             pdfDoc,
+            startPage: range.startPage,
+            endPage: range.endPage,
             signal,
             onProgress: (done, total) => {
               if (!signal.aborted) setProgress({ done, total });
@@ -90,7 +107,7 @@ export function WholeDocumentStudyModal({
           }),
           availability(signal).catch(() => ({
             model: '',
-            error: 'Unable to check Sarvam availability right now.',
+            error: 'Study assistant is temporarily unavailable. Check your connection.',
             maxBytes: 0,
           })),
         ]);
@@ -100,7 +117,7 @@ export function WholeDocumentStudyModal({
       } catch (err) {
         if (!signal.aborted) {
           setLoadError(
-            err instanceof Error ? err.message : 'Could not read this document locally.',
+            err instanceof Error ? err.message : 'Could not read this document.',
           );
         }
       }
@@ -110,7 +127,13 @@ export function WholeDocumentStudyModal({
       live = false;
       controller.abort();
     };
-  }, [open, entry, pdfDoc]);
+  }, [open, entry, pdfDoc, range.startPage, range.endPage, retryCount]);
+
+  const selectRange = useCallback((next: WholeDocPageRange) => {
+    setRange({ startPage: next.startPage, endPage: next.endPage });
+    const drawer = document.querySelector('.study-drawer');
+    if (drawer) drawer.scrollTop = 0;
+  }, []);
 
   const handleJump = useCallback(
     (citation: Citation) => {
@@ -198,10 +221,12 @@ export function WholeDocumentStudyModal({
   const coverageSummary = loaded
     ? entry.kind === 'PDF'
       ? loaded.passage.truncated
-        ? `Sampled ${loaded.pagesCovered.length} evenly spaced pages across all ${loaded.totalPages} pages (${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
-        : `All ${loaded.totalPages} ${loaded.totalPages === 1 ? 'page' : 'pages'} included (${loaded.sampledChars.toLocaleString()} chars)`
+        ? `Pages ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} (fitted ${loaded.pagesCovered.length} pages · ${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
+        : loaded.totalPages <= WHOLE_DOC_PAGES_PER_BATCH
+          ? `All ${loaded.totalPages} ${loaded.totalPages === 1 ? 'page' : 'pages'} included (${loaded.sampledChars.toLocaleString()} chars)`
+          : `Pages ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} included · Batch ${loaded.batchIndex + 1} of ${loaded.ranges.length} (${loaded.sampledChars.toLocaleString()} chars)`
       : loaded.passage.truncated
-        ? `Sampled ${loaded.pagesCovered.length} evenly spaced sections across the document (${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
+        ? `Sections ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} (${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
         : `Full document included (${loaded.sampledChars.toLocaleString()} chars)`
     : '';
 
@@ -230,24 +255,48 @@ export function WholeDocumentStudyModal({
         </div>
 
         {loadError ? (
-          <p role="alert">{loadError}</p>
+          <div className="whole-doc-error" role="alert">
+            <p>{loadError}</p>
+            <button
+              type="button"
+              className="button outline"
+              onClick={() => setRetryCount((c) => c + 1)}
+            >
+              Retry
+            </button>
+          </div>
         ) : !loaded ? (
           <div className="diagram-loading" role="status">
             <LoaderCircle aria-hidden="true" />
             <span>
               {progress && progress.total > 1
-                ? `Reading document locally (${progress.done} of ${progress.total} pages)…`
-                : 'Reading document locally…'}
+                ? `Preparing document (${progress.done} of ${progress.total} pages)…`
+                : 'Preparing document…'}
             </span>
           </div>
         ) : (
           <>
             <p className="whole-doc-coverage" role="status">
-              <strong>Whole {entry.kind === 'PDF' ? 'PDF' : 'document'}:</strong> {coverageSummary}
+              <strong>{entry.kind === 'PDF' ? 'PDF batch:' : 'Document:'}</strong> {coverageSummary}
             </p>
+            {loaded.ranges.length > 1 && (
+              <div className="whole-doc-batches" role="group" aria-label="Page batches">
+                {loaded.ranges.map((r) => (
+                  <button
+                    key={r.batchIndex}
+                    type="button"
+                    className="whole-doc-batch-pill"
+                    aria-pressed={r.startPage === loaded.startPage && r.endPage === loaded.endPage}
+                    onClick={() => selectRange(r)}
+                  >
+                    {entry.kind === 'PDF' ? `Pages ${r.label}` : `Part ${r.batchIndex + 1}`}
+                  </button>
+                ))}
+              </div>
+            )}
             {action === 'quiz' ? (
               <QuizPanel
-                key="whole-quiz"
+                key={`whole-quiz-${loaded.startPage}-${loaded.endPage}`}
                 passage={loaded.passage}
                 blocked={config.error}
                 jump={handleJump}
@@ -255,7 +304,7 @@ export function WholeDocumentStudyModal({
               />
             ) : (
               <LessonPanel
-                key={`whole-${action}`}
+                key={`whole-${action}-${loaded.startPage}-${loaded.endPage}`}
                 passage={loaded.passage}
                 initialMode={actionToLessonMode(action)}
                 jump={handleJump}
@@ -264,6 +313,28 @@ export function WholeDocumentStudyModal({
                 unavailable={config.error}
                 onSpeak={config.error ? undefined : handleSpeak}
               />
+            )}
+            {(loaded.prevRange || loaded.nextRange) && (
+              <nav className="whole-doc-pager" aria-label="More document pages">
+                {loaded.prevRange && (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => selectRange(loaded.prevRange!)}
+                  >
+                    ← Previous pages ({loaded.prevRange.startPage}–{loaded.prevRange.endPage})
+                  </button>
+                )}
+                {loaded.nextRange && (
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => selectRange(loaded.nextRange!)}
+                  >
+                    {nextBatchCtaLabel(action, loaded.nextRange)} →
+                  </button>
+                )}
+              </nav>
             )}
           </>
         )}

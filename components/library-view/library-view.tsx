@@ -8,7 +8,6 @@ import {
   Clock,
   FileText,
   HardDrive,
-  LockKeyhole,
   Plus,
   RefreshCw,
   Search,
@@ -148,8 +147,8 @@ function PrivacyNotices({
           <div className={styles.bannerContent}>
             <AlertTriangle className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Browser storage unavailable.</strong> Documents cannot be saved on this device
-              and are kept only for this session.
+              <strong>Storage unavailable.</strong> Documents cannot be saved right now and are
+              kept only for this session.
             </p>
           </div>
         </div>
@@ -159,8 +158,8 @@ function PrivacyNotices({
           <div className={styles.bannerContent}>
             <HardDrive className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Browser storage is full.</strong> Remove documents you no longer need to free
-              space, or continue reading temporarily.
+              <strong>Storage is full.</strong> Remove documents you no longer need to free space,
+              or continue reading temporarily.
             </p>
           </div>
         </div>
@@ -180,38 +179,8 @@ function PrivacyNotices({
   );
 }
 
-function PrivacyFooter({ scope, unavailable }: { scope: LibraryScope; unavailable: boolean }) {
-  if (unavailable) {
-    return (
-      <p className={styles.privacyFooter}>
-        <LockKeyhole size={15} aria-hidden="true" />
-        <span>
-          Storage unavailable on this browser. Only content you explicitly request is sent to
-          Sarvam.
-        </span>
-      </p>
-    );
-  }
-  if (scope === 'temporary') {
-    return (
-      <p className={styles.privacyFooter}>
-        <LockKeyhole size={15} aria-hidden="true" />
-        <span>
-          Temporary session only. Nothing is saved to disk or cloud-synced. Only requested content
-          goes to Sarvam.
-        </span>
-      </p>
-    );
-  }
-  return (
-    <p className={styles.privacyFooter}>
-      <LockKeyhole size={15} aria-hidden="true" />
-      <span>
-        Stored only on this device. Nothing is cloud-synced, and clearing site data removes your
-        library. Only requested content goes to Sarvam.
-      </span>
-    </p>
-  );
+function PrivacyFooter() {
+  return null;
 }
 
 export function LibraryView({
@@ -322,7 +291,7 @@ export function LibraryView({
           <span className={styles.loadingPulse} aria-hidden="true" />
           <p>Opening your library…</p>
         </div>
-        <PrivacyFooter scope={scope} unavailable={unavailable} />
+        <PrivacyFooter />
       </section>
     );
   }
@@ -339,10 +308,10 @@ export function LibraryView({
             <h2>What would you like to read?</h2>
             <p>
               {unavailable
-                ? 'Browser storage is unavailable right now, so documents stay open for this session only.'
+                ? 'Storage is unavailable right now, so documents stay open for this session only.'
                 : scope === 'temporary'
                   ? 'Add a PDF, TXT file, or pasted notes to read temporarily in this session.'
-                  : 'Open a PDF or TXT file, or paste your notes. Everything stays on this device.'}
+                  : 'Open a PDF or TXT file, or paste your notes.'}
             </p>
             <div className={styles.invitationActions}>
               <button
@@ -356,7 +325,7 @@ export function LibraryView({
             </div>
           </div>
         </div>
-        <PrivacyFooter scope={scope} unavailable={unavailable} />
+        <PrivacyFooter />
       </section>
     );
   }
@@ -662,8 +631,7 @@ export function LibraryView({
                             <AlertTriangle size={17} aria-hidden="true" />
                             <span>
                               Remove <strong dir="auto">“{entry.title}”</strong> and its saved
-                              lessons, bookmarks, and notes from this device? This does not delete
-                              copies retained by Sarvam.
+                              lessons, bookmarks, and notes? This cannot be undone.
                             </span>
                           </p>
                           <div className={styles.inlineStripActions}>
@@ -831,7 +799,7 @@ export function LibraryView({
         </>
       )}
 
-      <PrivacyFooter scope={scope} unavailable={unavailable} />
+      <PrivacyFooter />
     </section>
   );
 }

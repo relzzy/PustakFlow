@@ -181,7 +181,7 @@ export function AddDocument() {
         }
         fallback(draft);
         setError(
-          'Not enough browser storage or access denied. You can read temporarily until you close or refresh this tab.',
+          'Not enough storage or access denied. You can read temporarily until you close or refresh this tab.',
         );
       }
     } catch (err) {

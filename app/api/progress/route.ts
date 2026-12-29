@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient, getVerifiedServerUser } from '@/lib/supabase/server';
+import { Problem, readBoundedJson } from '@/lib/server/sarvam';
 import { mergeProgress, validateProgress, type ProgressEvent } from '@/lib/progress-sync';
 import { readPrivacyFeatureFlags } from '@/lib/integration/privacy-sync';
 
@@ -109,9 +110,13 @@ export async function POST(request: Request) {
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400, headers: NO_STORE });
+    rawBody = await readBoundedJson(request, 131072);
+  } catch (error) {
+    const status = error instanceof Problem ? error.status : 400;
+    return NextResponse.json(
+      { error: status === 413 ? 'Request payload too large.' : 'Invalid JSON payload.' },
+      { status, headers: NO_STORE },
+    );
   }
 
   const rawEvents =

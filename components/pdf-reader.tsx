@@ -82,14 +82,25 @@ export function PDFReader({
     [error, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    let mounted = true;
+    let opened: PDFDocumentProxy | undefined;
     openPDF(file, controller.signal)
       .then((pdf) => {
-        if (!controller.signal.aborted) setDoc(pdf);
+        opened = pdf;
+        if (!mounted || controller.signal.aborted) {
+          void pdf.destroy().catch(() => {});
+          return;
+        }
+        setDoc(pdf);
       })
       .catch(() => {
-        if (!controller.signal.aborted) fail(true);
+        if (mounted && !controller.signal.aborted) fail(true);
       });
-    return () => controller.abort();
+    return () => {
+      mounted = false;
+      controller.abort();
+      if (opened) void opened.destroy().catch(() => {});
+    };
   }, [file]);
   if (!doc)
     return (
@@ -228,7 +239,6 @@ function Book({
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
           await extractPage(doc, id, i, signal);
           signal.throwIfAborted();
-          (await doc.getPage(i)).cleanup();
           done.add(i);
           count(done.size);
         }
@@ -467,7 +477,7 @@ function Book({
         )}
         {active?.uncertain && !active.correction && <span>Check column order</span>}
         {active?.correction && <span>Corrected text</span>}
-        {active?.ocr && !active.correction && <span>Sarvam extraction</span>}
+        {active?.ocr && !active.correction && <span>Extracted text</span>}
         {active && (active.ocr || !text?.text.trim() || active.uncertain) && (
           <Extract
             key={n}

@@ -211,8 +211,8 @@ export function RoomDirectory({
           Find a room
         </h2>
         <p className={styles.intro}>
-          Only rooms the server has marked eligible for this account are shown. A saved learning path
-          ranks rooms and threads; it never grants membership, age verification or staff privileges.
+          Only rooms eligible for this account are shown. Your learning path helps order relevant
+          rooms.
         </p>
       </header>
 

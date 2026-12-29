@@ -1,6 +1,17 @@
 export type SmritiAction = 'explain' | 'diagram' | 'quiz' | 'translate' | 'listen';
 
-export type SmritiLanguage = 'en' | 'kn' | 'hi';
+export type SmritiLanguage =
+  | 'en'
+  | 'hi'
+  | 'bn'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'ml'
+  | 'mr'
+  | 'gu'
+  | 'pa'
+  | 'od';
 
 export type SmritiScope = {
   docId: string;
@@ -74,6 +85,14 @@ export const SMRITI_ACTIONS: ReadonlyArray<{ id: SmritiAction; label: string }> 
 
 export const SMRITI_LANGUAGE_LABELS: Record<SmritiLanguage, string> = {
   en: 'English',
-  kn: 'ಕನ್ನಡ',
   hi: 'हिन्दी',
+  bn: 'বাংলা',
+  ta: 'தமிழ்',
+  te: 'తెలుగు',
+  kn: 'ಕನ್ನಡ',
+  ml: 'മലയാളം',
+  mr: 'मराठी',
+  gu: 'ગુજરાતી',
+  pa: 'ਪੰਜਾਬੀ',
+  od: 'ଓଡ଼ିଆ',
 };

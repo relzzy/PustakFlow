@@ -27,7 +27,7 @@ const EN_COPY: TourLocaleCopy = {
   steps: {
     import: {
       title: 'Open something you want to read',
-      body: 'Add a PDF, a text file, or pasted notes from your Library. Everything stays in this browser.',
+      body: 'Add a PDF, a text file, or pasted notes from your Library to start reading and studying.',
       fallback: 'Use Add document on the Library page when you are ready.',
     },
     select: {
@@ -37,10 +37,10 @@ const EN_COPY: TourLocaleCopy = {
       localFinishHint: 'Prefer not to use cloud AI? Bookmark your place instead to finish locally.',
     },
     preview: {
-      title: 'Check the preview before sending',
-      body: 'Open Diagram and read the exact excerpt shown. Selecting text alone never sends anything.',
-      fallback: 'Switch to the Visual lesson tab inside Study to inspect the passage preview.',
-      localFinishHint: 'You can decline cloud processing and bookmark this page to keep reading locally.',
+      title: 'Turn a passage into a visual',
+      body: 'Open Diagram to see key ideas mapped out clearly with clickable quotes back to the text.',
+      fallback: 'Switch to the Visual lesson tab inside Study to preview your passage.',
+      localFinishHint: 'You can skip AI anytime and bookmark this page to keep reading.',
     },
     source: {
       title: 'Jump back to the source line',
@@ -76,7 +76,7 @@ const KN_COPY: TourLocaleCopy = {
   steps: {
     import: {
       title: 'ನೀವು ಓದಲು ಬಯಸುವದನ್ನು ತೆರೆಯಿರಿ',
-      body: 'ಲೈಬ್ರರಿಯಿಂದ PDF, ಪಠ್ಯ ಫೈಲ್ ಅಥವಾ ಅಂಟಿಸಿದ ಟಿಪ್ಪಣಿಗಳನ್ನು ಸೇರಿಸಿ. ಎಲ್ಲವೂ ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿಯೇ ಇರುತ್ತದೆ.',
+      body: 'ಓದು ಮತ್ತು ಅಧ್ಯಯನ ಪ್ರಾರಂಭಿಸಲು ಲೈಬ್ರರಿಯಿಂದ PDF, ಪಠ್ಯ ಫೈಲ್ ಅಥವಾ ಟಿಪ್ಪಣಿಗಳನ್ನು ಸೇರಿಸಿ.',
       fallback: 'ಸಿದ್ಧವಾದಾಗ ಲೈಬ್ರರಿಯಲ್ಲಿ “Add document” ಬಳಸಿ.',
     },
     select: {
@@ -125,7 +125,7 @@ const HI_COPY: TourLocaleCopy = {
   steps: {
     import: {
       title: 'जो पढ़ना चाहते हैं उसे खोलें',
-      body: 'अपनी लाइब्रेरी से PDF, टेक्स्ट फ़ाइल या पेस्ट किए गए नोट्स जोड़ें। सब कुछ इसी ब्राउज़र में रहता है।',
+      body: 'पढ़ना और अध्ययन शुरू करने के लिए अपनी लाइब्रेरी से PDF, टेक्स्ट फ़ाइल या नोट्स जोड़ें।',
       fallback: 'तैयार होने पर लाइब्रेरी में “Add document” का उपयोग करें।',
     },
     select: {

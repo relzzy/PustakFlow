@@ -26,7 +26,10 @@
   --indic: 'Noto Sans Kannada Variable', 'Noto Sans Devanagari Variable';
   --literary: 'Source Serif 4 Variable', var(--indic), Georgia, serif;
   --tools: 'DM Sans Variable', var(--indic), system-ui, sans-serif;
-  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: var(--ease-out);
   color-scheme: light;
 }
 :root[data-theme='night'] {
@@ -138,9 +141,10 @@ h2 {
   font-size: 0.94rem;
   font-weight: 600;
   transition:
-    background-color 0.16s,
-    color 0.16s,
-    transform 0.15s var(--ease);
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    transform 140ms var(--ease-out);
   white-space: nowrap;
 }
 .button {
@@ -149,7 +153,7 @@ h2 {
 }
 .button:active:not(:disabled),
 .icon-button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 .icon-button {
   min-width: 44px;
@@ -159,19 +163,20 @@ h2 {
 .danger {
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow:
-    inset 0 1px 0 #ffffff18,
-    0 2px 3px #27221110;
 }
-.primary:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .danger {
   background: var(--clay);
   color: var(--sheet);
 }
-.danger:hover {
-  background: color-mix(in srgb, var(--clay) 86%, var(--ink));
+@media (hover: hover) and (pointer: fine) {
+  .danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--clay) 86%, var(--ink));
+  }
 }
 .quiet,
 .outline {
@@ -180,12 +185,17 @@ h2 {
 .outline {
   border: 1px solid var(--outline);
 }
-.icon-button:hover:not(:disabled),
-.icon-button[data-state='open'],
-.quiet:hover:not(:disabled),
-.outline:hover {
+.icon-button[data-state='open'] {
   background: var(--recess);
   color: var(--primary);
+}
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover:not(:disabled),
+  .quiet:hover:not(:disabled),
+  .outline:hover:not(:disabled) {
+    background: var(--recess);
+    color: var(--primary);
+  }
 }
 .wrap {
   width: min(70rem, 89%);
@@ -238,14 +248,16 @@ nav a {
   color: var(--muted);
   font-size: 0.94rem;
   font-weight: 520;
-  transition: color 0.15s;
+  transition: color 150ms var(--ease-out);
 }
-nav a:hover,
 nav a[aria-current] {
   color: var(--primary);
-}
-nav a[aria-current] {
   font-weight: 660;
+}
+@media (hover: hover) and (pointer: fine) {
+  nav a:hover {
+    color: var(--primary);
+  }
 }
 nav .lucide {
   width: 1.14rem;
@@ -337,10 +349,15 @@ nav .lucide {
 }
 .leaf {
   transform-origin: 219px 210px;
-  transition: transform 0.3s var(--ease);
+  transition: transform 240ms var(--ease-out);
 }
-.invitation:is(:hover, :focus-within) .leaf {
+.invitation:focus-within .leaf {
   transform: rotate(-3deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .invitation:hover .leaf {
+    transform: rotate(-3deg);
+  }
 }
 .invitation-copy h2 {
   font-size: clamp(1.65rem, 2.5vw, 2.125rem);
@@ -419,11 +436,15 @@ nav .lucide {
   align-items: center;
   gap: 20px;
   padding: 0 20px 0 28px;
-  transition: transform 0.18s var(--ease);
+  transition:
+    transform 180ms var(--ease-out),
+    border-color 180ms var(--ease-out);
 }
-.entry:hover {
-  transform: translateY(-2px);
-  border-color: var(--outline);
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover {
+    transform: translateY(-2px);
+    border-color: var(--outline);
+  }
 }
 .entry a {
   flex: 1;
@@ -479,7 +500,7 @@ nav .lucide {
   inset: 0;
   z-index: 10;
   background: #191b1680;
-  animation: fade 0.2s var(--ease);
+  animation: fade 180ms var(--ease-out);
 }
 .modal,
 .popup {
@@ -498,10 +519,11 @@ nav .lucide {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
+  transform-origin: center;
   width: min(35rem, 94vw);
   padding: 28px 32px 32px;
   max-height: 92dvh;
-  animation: rise 0.2s var(--ease);
+  animation: modal-enter 200ms var(--ease-out);
 }
 .modal.confirm {
   width: min(27rem, 94vw);
@@ -594,7 +616,8 @@ textarea.input {
   margin-top: 6px;
 }
 .popup {
-  animation: rise 0.18s var(--ease);
+  transform-origin: var(--radix-popover-content-transform-origin, top right);
+  animation: popover-enter 160ms var(--ease-out);
   max-height: var(--radix-popover-content-available-height);
 }
 .options {
@@ -648,9 +671,18 @@ textarea.input {
   gap: 7px;
   border-radius: 8px;
   font-size: 0.87rem;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    transform 120ms var(--ease-out);
 }
-.segments button:hover {
-  color: var(--ink);
+.segments button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .segments button:hover {
+    color: var(--ink);
+  }
 }
 .segments button[aria-pressed='true'] {
   background: var(--sheet);
@@ -681,6 +713,18 @@ textarea.input {
   min-height: 44px;
   font-size: 0.87rem;
 }
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;
@@ -690,6 +734,40 @@ textarea.input {
 @keyframes fade {
   from {
     opacity: 0;
+  }
+}
+.desk-footer {
+  border-top: 1px solid var(--line);
+  padding-block: 20px 28px;
+  padding-inline-end: 176px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 28px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.desk-footer-brand {
+  color: var(--muted);
+}
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.legal-links a {
+  color: var(--muted);
+  text-decoration: none;
+  padding-block: 4px;
+  transition: color 140ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .legal-links a:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 @media (max-width: 64rem) {
@@ -777,7 +855,14 @@ textarea.input {
     width: 42px;
   }
   .desk {
-    padding-block: 34px calc(104px + env(safe-area-inset-bottom));
+    padding-block: 34px 28px;
+  }
+  .desk-footer {
+    padding-block: 16px calc(88px + env(safe-area-inset-bottom));
+    padding-inline-end: 64px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
   .heading h1 {
     gap: 10px;
@@ -946,14 +1031,24 @@ textarea.input {
   *,
   *::before,
   *::after {
-    animation: none !important;
-    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  .underline,
+  .leaf,
+  .entry,
+  .button,
+  .icon-button,
+  .segments button {
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 140ms !important;
   }
   .invitation:is(:hover, :focus-within) .leaf,
   .entry:hover,
   .button:active:not(:disabled),
-  .icon-button:active:not(:disabled) {
+  .icon-button:active:not(:disabled),
+  .segments button:active:not(:disabled) {
     transform: none;
   }
 }
@@ -991,8 +1086,10 @@ textarea.input {
   overflow-wrap: anywhere;
   font-size: 0.96rem;
 }
-.drop-area:hover {
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .drop-area:hover {
+    background: var(--recess);
+  }
 }
 .drop-area svg {
   height: 28px;
@@ -1031,7 +1128,7 @@ textarea.input {
   }
 }
 
-/* Dynamic Study Plan (CHE-11) */
+/* Dynamic Study Plan */
 .study-plan-page {
   display: grid;
   gap: 28px;
@@ -1141,8 +1238,10 @@ textarea.input {
   place-items: center;
   border-radius: 10px;
 }
-.plan-check:hover {
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .plan-check:hover {
+    background: var(--recess);
+  }
 }
 .plan-break-icon {
   min-width: 44px;

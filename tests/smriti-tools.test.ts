@@ -53,7 +53,8 @@ test('local platform assistant answers live chat question accurately with live s
     DEFAULT_PLATFORM_FLAGS,
   );
   assert.match(offRes.answer, /Rooms \(\/rooms\)/);
-  assert.match(offRes.answer, /PUSTAKFLOW_ROOMS_ENABLED=1/);
+  assert.doesNotMatch(offRes.answer, /PUSTAKFLOW_/);
+  assert.match(offRes.answer, /aren’t open right now/);
   assert.match(offRes.answer, /Computer Science/);
   assert.ok(offRes.toolCalls.some((c) => c.tool === 'navigate' && c.route === '/rooms'));
 
@@ -62,7 +63,7 @@ test('local platform assistant answers live chat question accurately with live s
     { ...baseContext, roomsSummary: { joinedCount: 2, availableCount: 1, sampleTitles: ['DBMS'] } },
     { ...DEFAULT_PLATFORM_FLAGS, rooms: true },
   );
-  assert.match(onRes.answer, /Live Rooms is ON/);
+  assert.match(onRes.answer, /Study rooms are open/);
   assert.match(onRes.answer, /2 joined/);
 
   const schoolRes = answerPlatformLocally(
@@ -70,7 +71,7 @@ test('local platform assistant answers live chat question accurately with live s
     { ...baseContext, tracks: ['Student · School · CBSE · Class 10'], hasSchoolTrack: true },
     DEFAULT_PLATFORM_FLAGS,
   );
-  assert.match(schoolRes.answer, /PUSTAKFLOW_SCHOOL_PILOT_ENABLED/);
+  assert.doesNotMatch(schoolRes.answer, /PUSTAKFLOW_/);
   assert.match(schoolRes.answer, /separate/);
 });
 

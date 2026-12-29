@@ -366,10 +366,10 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    background-color 0.16s var(--ease),
-    border-color 0.16s var(--ease),
-    color 0.16s var(--ease),
-    transform 0.15s var(--ease);
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .primaryButton {
@@ -380,18 +380,27 @@
   border: 1px solid transparent;
 }
 
-.primaryButton:hover:not(:disabled) {
-  background: var(--hover);
-}
-
 .secondaryButton {
   background: transparent;
   color: var(--primary);
   border: 1px solid var(--outline);
 }
 
-.secondaryButton:hover:not(:disabled) {
-  background: var(--recess);
+.primaryButton:active:not(:disabled),
+.secondaryButton:active:not(:disabled),
+.dangerButton:active:not(:disabled),
+.quietButton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  .secondaryButton:hover:not(:disabled) {
+    background: var(--recess);
+  }
 }
 
 .dangerButton {

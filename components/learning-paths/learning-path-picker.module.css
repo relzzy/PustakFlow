@@ -3,15 +3,13 @@
   box-sizing: border-box;
   display: grid;
   gap: 1.25rem;
-  width: min(100%, 46rem);
+  width: 100%;
   min-width: 0;
   max-width: 100%;
-  padding: 1.25rem;
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  padding: 0;
   color: var(--ink);
-  background: var(--sheet);
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  background: transparent;
+  border: 0;
   font-family: var(--tools);
 }
 
@@ -28,11 +26,11 @@
 
 .title {
   margin: 0;
-  font-family: var(--literary);
-  font-size: clamp(1.5rem, 3vw, 1.9rem);
-  font-weight: 550;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
+  font-family: var(--tools);
+  font-size: 0.95rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
 }
 
 .intro {
@@ -135,13 +133,23 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: 10px;
-  transition: background-color 0.16s, color 0.16s;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
 }
 
-.iconButton:hover,
-.clearButton:hover {
-  color: var(--primary);
-  background: var(--recess);
+.iconButton:active:not(:disabled),
+.clearButton:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iconButton:hover,
+  .clearButton:hover {
+    color: var(--primary);
+    background: var(--recess);
+  }
 }
 
 .iconButton svg,
@@ -176,7 +184,19 @@
   font-size: 0.94rem;
   font-weight: 600;
   touch-action: manipulation;
-  transition: background-color 0.16s, border-color 0.16s, color 0.16s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.primaryButton:active:not(:disabled),
+.quietButton:active:not(:disabled),
+.shortcutButton:active:not(:disabled),
+.optionButton:active:not(:disabled),
+.crumbButton:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .primaryButton {
@@ -186,9 +206,11 @@
   border: 1px solid var(--primary);
 }
 
-.primaryButton:hover:not(:disabled) {
-  background: var(--hover);
-  border-color: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .primaryButton:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--hover);
+  }
 }
 
 .quietButton {
@@ -198,8 +220,10 @@
   border: 1px solid var(--outline);
 }
 
-.quietButton:hover:not(:disabled) {
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .quietButton:hover:not(:disabled) {
+    background: var(--recess);
+  }
 }
 
 .primaryButton:disabled,
@@ -250,9 +274,11 @@
   white-space: nowrap;
 }
 
-.crumbButton:hover {
-  color: var(--primary);
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .crumbButton:hover {
+    color: var(--primary);
+    background: var(--recess);
+  }
 }
 
 .crumbButton[aria-current='step'] {
@@ -327,10 +353,8 @@
 .shortcutHeading {
   margin: 0;
   color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .shortcutList {
@@ -349,9 +373,11 @@
   font-weight: 550;
 }
 
-.shortcutButton:hover {
-  border-color: var(--primary);
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .shortcutButton:hover {
+    border-color: var(--primary);
+    background: var(--recess);
+  }
 }
 
 .shortcutHint {
@@ -402,9 +428,11 @@
   font-weight: 550;
 }
 
-.optionButton:hover {
-  border-color: var(--primary);
-  background: var(--recess);
+@media (hover: hover) and (pointer: fine) {
+  .optionButton:hover {
+    border-color: var(--primary);
+    background: var(--recess);
+  }
 }
 
 .optionMain {
@@ -447,10 +475,8 @@
 .summaryLabel {
   margin: 0;
   color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .summaryValue {
@@ -496,11 +522,6 @@
 }
 
 @media (max-width: 44rem) {
-  .picker {
-    padding: 1rem;
-    border-radius: 14px;
-  }
-
   .savedItem {
     align-items: flex-start;
   }
@@ -527,6 +548,17 @@
   .shortcutButton,
   .optionButton,
   .crumbButton {
-    transition: none;
+    transition-property: color, background-color, border-color, opacity;
+    transition-duration: 140ms;
+  }
+
+  .iconButton:active:not(:disabled),
+  .clearButton:active:not(:disabled),
+  .primaryButton:active:not(:disabled),
+  .quietButton:active:not(:disabled),
+  .shortcutButton:active:not(:disabled),
+  .optionButton:active:not(:disabled),
+  .crumbButton:active:not(:disabled) {
+    transform: none;
   }
 }

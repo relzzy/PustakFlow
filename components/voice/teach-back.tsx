@@ -148,8 +148,8 @@ export function TeachBackCard({
         <span className="lesson-hint">Up to {MAX_STT_SECONDS}s</span>
       </div>
       <p className="lesson-hint">
-        Explain this passage out loud in English, Kannada, or Hindi. Sarvam highlights what you
-        nailed and what you missed.
+        Explain this passage out loud in English, Kannada, or Hindi to see what you nailed and what
+        you missed.
       </p>
 
       <div className="teach-back-controls">
@@ -165,7 +165,7 @@ export function TeachBackCard({
           </Button>
         )}
         {!onEvaluate && (
-          <span className="lesson-hint">Connects once Saaras STT (CHE-8) merges.</span>
+          <span className="lesson-hint">Voice check is temporarily unavailable.</span>
         )}
       </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, BookOpen, Wifi, WifiOff } from 'lucide-react';
+import { AlertCircle, BookOpen, WifiOff } from 'lucide-react';
 import { validateAlias } from '@/lib/rooms-view';
 import { SmallArt } from '../artwork';
 import { CasualChat } from './casual-chat';
@@ -13,7 +13,7 @@ import type { RoomConnectionState, RoomsProps } from './types';
 function connectionLabel(state: RoomConnectionState): string {
   if (state === 'reconnecting') return 'Reconnecting…';
   if (state === 'offline') return 'Offline';
-  return 'Live';
+  return 'Online';
 }
 
 function RoomsWorkspace(props: RoomsProps) {
@@ -131,18 +131,16 @@ function RoomsWorkspace(props: RoomsProps) {
           )}
         </div>
 
-        <span
-          className="pf-rooms-conn-pill"
-          data-state={connectionState}
-          aria-label={`Connection status: ${connectionLabel(connectionState)}`}
-        >
-          {connectionState === 'online' ? (
-            <Wifi size={15} aria-hidden="true" />
-          ) : (
+        {connectionState !== 'online' && (
+          <span
+            className="pf-rooms-conn-pill"
+            data-state={connectionState}
+            aria-label={`Connection status: ${connectionLabel(connectionState)}`}
+          >
             <WifiOff size={15} aria-hidden="true" />
-          )}
-          {connectionLabel(connectionState)}
-        </span>
+            {connectionLabel(connectionState)}
+          </span>
+        )}
       </header>
 
       {errorMessage && (

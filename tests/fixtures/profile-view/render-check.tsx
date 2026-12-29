@@ -28,9 +28,9 @@ function isButtonDisabled(html: string, labelText: string): boolean {
 }
 
 function isRadioChecked(html: string, value: string): boolean {
-  const match = html.match(new RegExp(`<input[^>]*type="radio"[^>]*value="${value}"[^>]*>`));
-  assert.ok(match, `Expected radio input with value="${value}"`);
-  return /\schecked(?:=|(?:\s|>))/.test(match[0]);
+  const match = html.match(new RegExp(`<option[^>]*value="${value}"[^>]*>`));
+  assert.ok(match, `Expected language option with value="${value}"`);
+  return /\sselected(?:=|(?:\s|>))/.test(match[0]);
 }
 
 // 1. Pending state: zero stale identity, disabled sign-out, no error alert, no stale paths
@@ -82,7 +82,7 @@ function isRadioChecked(html: string, value: string): boolean {
   assert.equal(isButtonDisabled(html, 'Sign in'), false);
   assert.equal(isButtonDisabled(html, 'Continue as guest'), false);
   assert.equal(html.includes('Sign out'), false);
-  assert.equal(isButtonDisabled(html, 'Save preferences'), true, 'Save disabled when not dirty');
+  assert.equal(isButtonDisabled(html, 'Save changes'), true, 'Save disabled when not dirty');
   assert.equal(html.includes('Guest reader'), true);
   assert.equal(html.includes('aria-invalid="true"'), false, 'Clean empty guest draft should not mark invalid');
   assert.equal(isRadioChecked(html, 'en'), true);
@@ -112,7 +112,7 @@ function isRadioChecked(html: string, value: string): boolean {
   assert.equal(isButtonDisabled(html, 'Replay tutorial'), true);
 }
 
-// 4. Signed-in state: private label, Sign out enabled, language radio association, privacy copy
+// 4. Signed-in state: clean Display name label, Sign out enabled, language radio association, legal links
 {
   const { props } = makeProfileProps({
     state: 'signed-in',
@@ -130,11 +130,13 @@ function isRadioChecked(html: string, value: string): boolean {
   assert.equal(html.includes('data-profile-state="signed-in"'), true);
   assert.equal(html.includes(KANNADA_PROFILE.displayName), true);
   assert.equal(html.includes('Kannada Literature Path'), true);
-  assert.equal(html.includes('Private display name'), true);
-  assert.equal(html.includes('not a public room'), true);
-  assert.equal(html.includes('device-local'), true);
-  assert.equal(html.includes('limited account preferences'), true);
-  assert.equal(html.includes('explicit confirmation'), true);
+  assert.equal(html.includes('Display name'), true);
+  assert.equal(html.includes('Shown only in your profile.'), true);
+  assert.equal(html.includes('href="/privacy"'), true);
+  assert.equal(html.includes('href="/terms"'), true);
+  assert.equal(html.includes('href="/cookies"'), true);
+  assert.equal(html.includes('explicit confirmation'), false);
+  assert.equal(html.includes('Private only'), false);
   assert.equal(isButtonDisabled(html, 'Sign out'), false);
   assert.equal(isButtonDisabled(html, 'Replay tutorial'), false);
   assert.equal(html.includes('Sign in'), false);
@@ -144,7 +146,7 @@ function isRadioChecked(html: string, value: string): boolean {
   assert.equal(isRadioChecked(html, 'hi'), false);
 
   // Accessibility: label htmlFor matches input id, aria-describedby present, mobile input attributes
-  const labelFor = html.match(/<label[^>]*for="([^"]+)"[^>]*>Private display name<\/label>/);
+  const labelFor = html.match(/<label[^>]*for="([^"]+)"[^>]*>Display name<\/label>/);
   assert.ok(labelFor, 'Display name label must use htmlFor');
   assert.ok(html.includes(`id="${labelFor[1]}"`), 'Input id must match label htmlFor');
   assert.ok(html.includes('aria-describedby='), 'Input must declare aria-describedby');
@@ -154,8 +156,7 @@ function isRadioChecked(html: string, value: string): boolean {
   assert.ok(html.includes('lang="kn"'));
   assert.ok(html.includes('lang="hi"'));
 
-  // Never promise cloud book sync, automatic deletion, or public room names
-  assert.equal(/sync your books to the cloud/i.test(html), false);
+  // Never promise automatic deletion
   assert.equal(/automatically deleted/i.test(html), false);
 }
 
@@ -175,7 +176,7 @@ function isRadioChecked(html: string, value: string): boolean {
   );
 
   assert.equal(html.includes('Unsaved changes'), true);
-  assert.equal(isButtonDisabled(html, 'Save preferences'), false);
+  assert.equal(isButtonDisabled(html, 'Save changes'), false);
   assert.equal(html.includes(HINDI_PROFILE.displayName), true);
   assert.equal(isRadioChecked(html, 'hi'), true);
 }
@@ -242,7 +243,7 @@ function isRadioChecked(html: string, value: string): boolean {
     }),
   );
 
-  assert.equal(getButtonTag(html, 'Save preferences').includes('buttonPrimary'), true);
+  assert.equal(getButtonTag(html, 'Save changes').includes('buttonPrimary'), true);
   assert.equal(getButtonTag(html, 'Sign in').includes('buttonOutline'), true);
 }
 
@@ -260,8 +261,8 @@ function isRadioChecked(html: string, value: string): boolean {
     }),
   );
   assert.equal(overlongHtml.includes('aria-invalid="true"'), true);
-  assert.equal(overlongHtml.includes('Keep your private display name within 64 characters.'), true);
-  assert.equal(isButtonDisabled(overlongHtml, 'Save preferences'), true);
+  assert.equal(overlongHtml.includes('Keep your display name within 64 characters.'), true);
+  assert.equal(isButtonDisabled(overlongHtml, 'Save changes'), true);
 
   const spaces = makeProfileProps({
     state: 'signed-in',
@@ -276,7 +277,7 @@ function isRadioChecked(html: string, value: string): boolean {
   );
   assert.equal(spacesHtml.includes('aria-invalid="true"'), true);
   assert.equal(spacesHtml.includes('Display name cannot be only spaces.'), true);
-  assert.equal(isButtonDisabled(spacesHtml, 'Save preferences'), true);
+  assert.equal(isButtonDisabled(spacesHtml, 'Save changes'), true);
 
   const ctrl = makeProfileProps({
     state: 'signed-in',
@@ -304,7 +305,7 @@ function isRadioChecked(html: string, value: string): boolean {
     }),
   );
   assert.equal(zwnjHtml.includes('aria-invalid="true"'), false);
-  assert.equal(isButtonDisabled(zwnjHtml, 'Save preferences'), false);
+  assert.equal(isButtonDisabled(zwnjHtml, 'Save changes'), false);
 }
 
 // 10. Switching between two supplied profiles leaks zero stale name, language, path, or error

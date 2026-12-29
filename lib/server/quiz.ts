@@ -24,8 +24,16 @@ const responseSchema = z.object({
 
 const languageRule: Record<QuizLanguage, string> = {
   en: 'Write prompts, options, explanations, analogies, and takeaways in clear English.',
-  kn: 'Write prompts, options, explanations, analogies, and takeaways in clear Kannada (ಕನ್ನಡ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
   hi: 'Write prompts, options, explanations, analogies, and takeaways in clear Hindi (हिन्दी). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  bn: 'Write prompts, options, explanations, analogies, and takeaways in clear Bengali (বাংলা). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  ta: 'Write prompts, options, explanations, analogies, and takeaways in clear Tamil (தமிழ்). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  te: 'Write prompts, options, explanations, analogies, and takeaways in clear Telugu (తెలుగు). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  kn: 'Write prompts, options, explanations, analogies, and takeaways in clear Kannada (ಕನ್ನಡ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  ml: 'Write prompts, options, explanations, analogies, and takeaways in clear Malayalam (മലയാളം). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  mr: 'Write prompts, options, explanations, analogies, and takeaways in clear Marathi (मराठी). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  gu: 'Write prompts, options, explanations, analogies, and takeaways in clear Gujarati (ગુજરાતી). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  pa: 'Write prompts, options, explanations, analogies, and takeaways in clear Punjabi (ਪੰਜਾਬੀ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
+  od: 'Write prompts, options, explanations, analogies, and takeaways in clear Odia (ଓଡ଼ିଆ). Keep every quote field an EXACT verbatim substring copied unchanged from its source block.',
 };
 
 function quizSystemPrompt(language: QuizLanguage, count: number, isRetry: boolean) {
@@ -177,7 +185,7 @@ const pendingAdapt = new Map<string, ReturnType<typeof generateAdapt>>();
 
 export function quizRequest(req: Request) {
   return guard(req, async () => {
-    const validated = validateQuizRequest(await json(req));
+    const validated = validateQuizRequest(await json(req, 524288));
     if (!validated.ok) throw new Problem(validated.reason);
     const data = validated.value;
 
@@ -199,7 +207,7 @@ export function quizRequest(req: Request) {
 
 export function adaptRequest(req: Request) {
   return guard(req, async () => {
-    const validated = validateAdaptRequest(await json(req));
+    const validated = validateAdaptRequest(await json(req, 524288));
     if (!validated.ok) throw new Problem(validated.reason);
     const data = validated.value;
 

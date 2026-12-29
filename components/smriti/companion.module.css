@@ -26,21 +26,26 @@
     0 4px 18px #19291e29,
     0 0 0 3px var(--sheet);
   transition:
-    transform 0.2s var(--ease),
-    background 0.2s;
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bubble:active {
+  transform: scale(0.97);
 }
 .bubble > svg, .seal > svg {
   width: 42px;
   height: auto;
 }
-.bubble:hover,
-.primary:hover,
-.composer button:hover {
-  background: var(--hover);
-  color: var(--on-primary);
-}
-.bubble:hover {
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .bubble:hover,
+  .primary:hover,
+  .composer button:hover {
+    background: var(--hover);
+    color: var(--on-primary);
+  }
+  .bubble:hover {
+    transform: translateY(-2px);
+  }
 }
 .bubble[data-state='open'],
 :global(body:has(.reader.focused)) .bubble {
@@ -434,7 +439,15 @@
   .panel {
     animation: none;
   }
-  .bubble:hover {
+  .bubble,
+  .toolBtn,
+  .undoBtn {
+    transition: none;
+  }
+  .bubble:hover,
+  .bubble:active,
+  .toolBtn:active,
+  .undoBtn:active {
     transform: none;
   }
 }
@@ -478,9 +491,15 @@
   font-weight: 600;
   color: var(--primary);
 }
-.toolBtn:hover {
-  border-color: var(--outline);
-  background: var(--sheet);
+@media (hover: hover) and (pointer: fine) {
+  .toolBtn:hover {
+    border-color: var(--outline);
+    background: var(--sheet);
+  }
+}
+.toolBtn:active,
+.undoBtn:active {
+  transform: scale(0.97);
 }
 .toolBtn small {
   margin-left: auto;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { maxInput, verifyQuote, type Fragment, type Passage } from './explanation';
+import { verifyQuote, type Fragment, type Passage } from './explanation';
 
-export const lessonPromptVersion = 'lesson-3';
-export const lessonMaxInput = maxInput;
-export const lessonMaxBlocks = 24;
+export const lessonPromptVersion = 'lesson-4';
+export const lessonMaxInput = 90000;
+export const lessonMaxBlocks = 60;
 export const lessonBlockIdPattern = /^[ps]\d+-b\d+$/;
 
 export const lessonModes = ['visual', 'simplified', 'exam'] as const;
@@ -149,7 +149,7 @@ export const lessonModelOutputSchema = z
 
 export type LessonModelOutput = z.infer<typeof lessonModelOutputSchema>;
 
-const nodeId = { type: 'string', enum: ['n1', 'n2', 'n3', 'n4', 'n5'] };
+const nodeId = { type: 'string', enum: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'] };
 export function lessonJsonSchema(sourceIds: string[]) {
   const sourceId = { type: 'string', enum: sourceIds };
   return {
@@ -165,7 +165,7 @@ export function lessonJsonSchema(sourceIds: string[]) {
           summary: { type: 'string' },
           sections: {
             type: 'array',
-            maxItems: 2,
+            maxItems: 4,
             items: {
               type: 'object',
               properties: {
@@ -190,7 +190,7 @@ export function lessonJsonSchema(sourceIds: string[]) {
           },
           terms: {
             type: 'array',
-            maxItems: 3,
+            maxItems: 6,
             items: {
               type: 'object',
               properties: {
@@ -220,7 +220,7 @@ export function lessonJsonSchema(sourceIds: string[]) {
           },
           equations: {
             type: 'array',
-            maxItems: 2,
+            maxItems: 3,
             items: {
               type: 'object',
               properties: {
@@ -239,7 +239,7 @@ export function lessonJsonSchema(sourceIds: string[]) {
               kind: { type: 'string', enum: [...lessonDiagramKinds] },
               nodes: {
                 type: 'array',
-                maxItems: 5,
+                maxItems: 6,
                 items: {
                   type: 'object',
                   properties: {

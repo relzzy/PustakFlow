@@ -23,19 +23,19 @@
   }
   .wave {
     transform-origin: 44px 142px;
-    animation: wave 0.45s ease-in-out alternate 4;
+    animation: wave 0.45s cubic-bezier(0.23, 1, 0.32, 1) alternate 4;
   }
   .tail {
     transform-origin: 122px 145px;
-    animation: sway 1.8s ease-in-out alternate infinite;
+    animation: sway 1.8s cubic-bezier(0.23, 1, 0.32, 1) alternate infinite;
   }
   .spark {
     transform-origin: 175px 38px;
-    animation: shine 1.3s ease-in-out alternate infinite;
+    animation: shine 1.3s cubic-bezier(0.23, 1, 0.32, 1) alternate infinite;
   }
   .smile {
     transform-origin: 90px 98px;
-    animation: talk 0.21s ease-in-out 5 alternate;
+    animation: talk 0.21s cubic-bezier(0.23, 1, 0.32, 1) 5 alternate;
   }
 }
 @keyframes blink {

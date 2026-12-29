@@ -5,7 +5,22 @@ import { maxTranslateChars } from '../voice';
 import { Problem } from './sarvam';
 import { translateText } from './translate';
 
-type Target = 'kn' | 'hi';
+import { type LessonLanguage } from '../lesson';
+
+type Target = Exclude<LessonLanguage, 'en'>;
+
+const TARGET_SCRIPT: Record<Target, RegExp> = {
+  hi: /\p{Script=Devanagari}/u,
+  bn: /\p{Script=Bengali}/u,
+  ta: /\p{Script=Tamil}/u,
+  te: /\p{Script=Telugu}/u,
+  kn: /\p{Script=Kannada}/u,
+  ml: /\p{Script=Malayalam}/u,
+  mr: /\p{Script=Devanagari}/u,
+  gu: /\p{Script=Gujarati}/u,
+  pa: /\p{Script=Gurmukhi}/u,
+  od: /\p{Script=Oriya}/u,
+};
 
 // Explicit allowlist. Evidence, expressions and graph identifiers never pass through Translate.
 function mapDisplayText(lesson: VerifiedLesson, text: (value: string) => string): VerifiedLesson {
@@ -86,7 +101,7 @@ export async function translateLesson(
     }
   }
   const localized = mapDisplayText(lesson, (value) => translated.get(value) ?? value);
-  const script = target === 'kn' ? /\p{Script=Kannada}/u : /\p{Script=Devanagari}/u;
+  const script = TARGET_SCRIPT[target];
   if (
     !script.test(localized.summary) ||
     !localized.diagram.nodes.some((n) => script.test(n.summary))

@@ -31,7 +31,10 @@ export async function checkGuestQuestion(req: Request, input: SmritiRequest) {
 
   // Trust only the deployment platform's overwritten address header. Elsewhere
   // share one conservative bucket instead of trusting client forwarding headers.
-  const ip = process.env.VERCEL === '1' ? req.headers.get('x-vercel-forwarded-for')?.trim() : '';
+  const ip =
+    process.env.VERCEL === '1'
+      ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ?? ''
+      : '';
   const key = createHmac('sha256', process.env.SARVAM_API_KEY!)
     .update('smriti-guest:' + (ip && isIP(ip) ? ip : 'shared'))
     .digest('hex');
