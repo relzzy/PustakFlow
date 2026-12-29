@@ -1,12 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type {
   RecallStats,
   ReviewAttemptKind,
   ReviewCard,
   ReviewResult,
 } from '@/lib/recall';
+import {
+  normalizeTodayLocale,
+  todayExtraCopy,
+} from '@/lib/interface-copy/today-extra-copy';
 import {
   AlertTriangle,
   ArrowRight,
@@ -90,6 +94,8 @@ export type ReviewSessionProps = {
   onDismissStale?: (cardId: string) => void;
   /** Heading label override. */
   title?: string;
+  /** Optional active UI locale (defaults to 'en' for SSR purity). */
+  locale?: string;
 };
 
 function resolveNowMs(now?: number | string): number {
@@ -101,9 +107,38 @@ function resolveNowMs(now?: number | string): number {
   return Date.now();
 }
 
-export function formatUtcDate(timestamp: number): string {
-  if (!Number.isFinite(timestamp)) return 'Unknown date';
-  return new Date(timestamp).toISOString().slice(0, 10) + ' (UTC)';
+export function formatUtcDate(timestamp: number, locale?: string): string {
+  if (!Number.isFinite(timestamp)) return todayExtraCopy('review.unknownDate', locale);
+  return todayExtraCopy('review.utcDate', locale, {
+    date: new Date(timestamp).toISOString().slice(0, 10),
+  });
+}
+
+function renderWithStrongTokens(
+  template: string,
+  tokens: Record<string, string | number>,
+): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const regex = /\{([a-zA-Z0-9_]+)\}/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+  while ((match = regex.exec(template)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(template.slice(lastIndex, match.index));
+    }
+    const name = match[1];
+    if (Object.prototype.hasOwnProperty.call(tokens, name)) {
+      parts.push(<strong key={`tok-${keyIdx++}`}>{tokens[name]}</strong>);
+    } else {
+      parts.push(match[0]);
+    }
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < template.length) {
+    parts.push(template.slice(lastIndex));
+  }
+  return parts.map((node, idx) => <Fragment key={idx}>{node}</Fragment>);
 }
 
 function defaultAttemptId(card: ReviewCard, answeredAt: number): string {
@@ -157,50 +192,68 @@ function detectStaleCard(
   return null;
 }
 
-function staleReasonText(info: StaleReviewCardInfo, card: ReviewCard): string {
+function staleReasonText(
+  info: StaleReviewCardInfo,
+  card: ReviewCard,
+  locale: string,
+): string {
   if (info.reason === 'removed-document') {
-    return 'This card belongs to a document that is no longer in your library. Remove it or re-import the source before reviewing.';
+    return todayExtraCopy('review.staleRemovedDoc', locale);
   }
   if (info.reason === 'revision-mismatch') {
-    const revLabel = card.revision ? ` (${card.revision})` : '';
-    const activeLabel = info.activeRevision ? ` to ${info.activeRevision}` : '';
-    return `The source text changed${activeLabel} after this card was saved${revLabel}. Open the source to verify or remove this outdated card.`;
+    const revPart = card.revision ? ` (${card.revision})` : '';
+    const activePart = info.activeRevision
+      ? todayExtraCopy('review.staleRevisionTo', locale, { rev: info.activeRevision })
+      : '';
+    return todayExtraCopy('review.staleRevision', locale, { activePart, revPart });
   }
-  return 'This review card is missing required question or source details. Remove it safely to keep your queue accurate.';
+  return todayExtraCopy('review.staleInvalid', locale);
 }
 
-function StatsSummary({ stats }: { stats: RecallStats }) {
+function StatsSummary({ stats, locale }: { stats: RecallStats; locale: string }) {
   const hasDelayed = stats.delayedAttempts > 0;
   return (
-    <div className={styles.statsStrip} aria-label="Recall progress summary">
+    <div className={styles.statsStrip} aria-label={todayExtraCopy('review.statsAria', locale)}>
       <span>
-        <strong>{stats.dueCards}</strong> due of <strong>{stats.totalCards}</strong>{' '}
-        {stats.totalCards === 1 ? 'card' : 'cards'}
+        {renderWithStrongTokens(
+          todayExtraCopy(
+            stats.totalCards === 1 ? 'review.statsDueOfOne' : 'review.statsDueOfMany',
+            locale,
+          ),
+          { due: stats.dueCards, total: stats.totalCards },
+        )}
       </span>
       <span>
-        {hasDelayed ? (
-          <>
-            <strong>
-              {stats.delayedCorrect} / {stats.delayedAttempts}
-            </strong>{' '}
-            delayed recall {stats.delayedAttempts === 1 ? 'answer' : 'answers'} correct
-          </>
-        ) : (
-          'No delayed recall attempts yet'
-        )}
+        {hasDelayed
+          ? renderWithStrongTokens(
+              todayExtraCopy(
+                stats.delayedAttempts === 1
+                  ? 'review.statsDelayedOne'
+                  : 'review.statsDelayedMany',
+                locale,
+              ),
+              { pair: `${stats.delayedCorrect} / ${stats.delayedAttempts}` },
+            )
+          : todayExtraCopy('review.noDelayedYet', locale)}
       </span>
       {stats.reviewedCards > 0 && (
         <span>
-          <strong>
-            {stats.firstDelayedCorrect} / {stats.reviewedCards}
-          </strong>{' '}
-          right on first delayed try
+          {renderWithStrongTokens(todayExtraCopy('review.statsFirstDelayed', locale), {
+            pair: `${stats.firstDelayedCorrect} / ${stats.reviewedCards}`,
+          })}
         </span>
       )}
       {stats.immediateRetries > 0 && (
         <span>
-          <strong>{stats.immediateRetries}</strong> immediate{' '}
-          {stats.immediateRetries === 1 ? 'retry' : 'retries'} (separate)
+          {renderWithStrongTokens(
+            todayExtraCopy(
+              stats.immediateRetries === 1
+                ? 'review.statsImmediateOne'
+                : 'review.statsImmediateMany',
+              locale,
+            ),
+            { count: stats.immediateRetries },
+          )}
         </span>
       )}
     </div>
@@ -224,6 +277,7 @@ type ReviewSessionCardProps = {
   onOpenSource?: (card: ReviewCard) => void;
   onDismissStale?: (cardId: string) => void;
   onNextCard?: () => void;
+  locale: string;
 };
 
 function ReviewSessionCard({
@@ -243,6 +297,7 @@ function ReviewSessionCard({
   onOpenSource,
   onDismissStale,
   onNextCard,
+  locale,
 }: ReviewSessionCardProps) {
   const [revealed, setRevealed] = useState(defaultRevealed);
   const [draft, setDraft] = useState(defaultDraft);
@@ -258,8 +313,11 @@ function ReviewSessionCard({
   const docTitle =
     documentTitles && Object.hasOwn(documentTitles, card.documentId)
       ? documentTitles[card.documentId]
-      : 'Source document';
-  const pageText = Number.isInteger(card.page) && card.page > 0 ? `Page ${card.page}` : 'Document';
+      : todayExtraCopy('review.sourceDocument', locale);
+  const pageText =
+    Number.isInteger(card.page) && card.page > 0
+      ? todayExtraCopy('review.pageLabel', locale, { page: card.page })
+      : todayExtraCopy('review.documentLabel', locale);
   const canOpenSource = Boolean(onOpenSource && !isRemovedDoc && !isInvalid);
 
   const activeFeedback =
@@ -289,17 +347,28 @@ function ReviewSessionCard({
   }
 
   return (
-    <article className={styles.cardFrame} aria-label={`Review card ${cardIndex + 1} of ${totalCards}`}>
+    <article
+      className={styles.cardFrame}
+      aria-label={todayExtraCopy('review.cardAria', locale, {
+        index: cardIndex + 1,
+        total: totalCards,
+      })}
+    >
       <div className={styles.sourceBar}>
         <div className={styles.sourceMeta}>
           <span className={`${styles.chip} ${styles.chipPrimary}`}>
-            Card {cardIndex + 1} of {totalCards}
+            {todayExtraCopy('review.cardOf', locale, {
+              index: cardIndex + 1,
+              total: totalCards,
+            })}
           </span>
           <span className={styles.chip}>
-            {mode === 'graded' ? 'Graded answer' : 'Self-reported'}
+            {todayExtraCopy(mode === 'graded' ? 'review.modeGraded' : 'review.modeSelf', locale)}
           </span>
           {effectiveIsRetry && (
-            <span className={`${styles.chip} ${styles.chipClay}`}>Immediate retry</span>
+            <span className={`${styles.chip} ${styles.chipClay}`}>
+              {todayExtraCopy('review.immediateRetryChip', locale)}
+            </span>
           )}
           {!isInvalid && (
             <span dir="auto">
@@ -316,7 +385,7 @@ function ReviewSessionCard({
             onClick={() => onOpenSource?.(card)}
           >
             <BookOpen size={16} aria-hidden="true" />
-            Open source
+            {todayExtraCopy('review.openSource', locale)}
           </button>
         )}
       </div>
@@ -325,7 +394,7 @@ function ReviewSessionCard({
         <div className={styles.staleBanner} role="alert">
           <div className={styles.staleHeader}>
             <AlertTriangle size={18} aria-hidden="true" />
-            <span>{staleReasonText(staleInfo, card)}</span>
+            <span>{staleReasonText(staleInfo, card, locale)}</span>
           </div>
           {onDismissStale && (
             <div className={styles.staleActions}>
@@ -335,7 +404,7 @@ function ReviewSessionCard({
                 onClick={() => onDismissStale(card.id)}
               >
                 <Trash2 size={16} aria-hidden="true" />
-                Remove stale card
+                {todayExtraCopy('review.removeStaleCard', locale)}
               </button>
             </div>
           )}
@@ -345,7 +414,7 @@ function ReviewSessionCard({
       {!isInvalid && (
         <>
           <div className={styles.promptBlock}>
-            <p className={styles.sectionLabel}>Question</p>
+            <p className={styles.sectionLabel}>{todayExtraCopy('review.questionLabel', locale)}</p>
             <p className={styles.promptText} dir="auto">
               {card.prompt}
             </p>
@@ -355,7 +424,7 @@ function ReviewSessionCard({
             <>
               <div className={styles.draftGroup}>
                 <label htmlFor={`review-draft-${card.id}`} className={styles.draftLabel}>
-                  Your answer attempt (optional)
+                  {todayExtraCopy('review.draftLabel', locale)}
                 </label>
                 <textarea
                   id={`review-draft-${card.id}`}
@@ -364,12 +433,13 @@ function ReviewSessionCard({
                   rows={2}
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  placeholder="Recall the answer before revealing it…"
+                  placeholder={todayExtraCopy('review.draftPlaceholder', locale)}
                 />
                 <p className={styles.honestyNote}>
-                  {mode === 'graded'
-                    ? 'Reveal when ready to see the expected answer and check your response.'
-                    : 'Self-reported recall: try answering from memory first, then reveal honestly.'}
+                  {todayExtraCopy(
+                    mode === 'graded' ? 'review.honestyGraded' : 'review.honestySelf',
+                    locale,
+                  )}
                 </p>
               </div>
 
@@ -380,7 +450,7 @@ function ReviewSessionCard({
                   onClick={() => setRevealed(true)}
                 >
                   <Eye size={18} aria-hidden="true" />
-                  Reveal answer
+                  {todayExtraCopy('review.revealAnswer', locale)}
                 </button>
               </div>
             </>
@@ -389,7 +459,9 @@ function ReviewSessionCard({
               <div className={styles.revealPanel}>
                 {draft.trim().length > 0 && (
                   <div className={styles.userAttemptBox}>
-                    <p className={styles.sectionLabel}>Your attempt</p>
+                    <p className={styles.sectionLabel}>
+                      {todayExtraCopy('review.yourAttempt', locale)}
+                    </p>
                     <p className={styles.userAttemptText} dir="auto">
                       {draft.trim()}
                     </p>
@@ -397,7 +469,9 @@ function ReviewSessionCard({
                 )}
 
                 <div className={styles.promptBlock}>
-                  <p className={styles.sectionLabel}>Expected answer</p>
+                  <p className={styles.sectionLabel}>
+                    {todayExtraCopy('review.expectedAnswer', locale)}
+                  </p>
                   <p className={styles.answerText} dir="auto">
                     {card.answer}
                   </p>
@@ -405,7 +479,9 @@ function ReviewSessionCard({
 
                 {card.evidence?.quote && (
                   <div className={styles.promptBlock}>
-                    <p className={styles.sectionLabel}>Correction &amp; source quote</p>
+                    <p className={styles.sectionLabel}>
+                      {todayExtraCopy('review.correctionQuote', locale)}
+                    </p>
                     <blockquote className={styles.quoteBlock} dir="auto">
                       {card.evidence.quote}
                     </blockquote>
@@ -415,11 +491,12 @@ function ReviewSessionCard({
                 <p className={styles.modeNotice}>
                   <ShieldCheck size={16} aria-hidden="true" />
                   <span>
-                    {mode === 'graded'
-                      ? 'Graded answer — record the verified result below.'
-                      : 'Self-reported recall — decide honestly whether your answer matched the expected answer.'}
+                    {todayExtraCopy(
+                      mode === 'graded' ? 'review.noticeGraded' : 'review.noticeSelf',
+                      locale,
+                    )}
                     {effectiveIsRetry
-                      ? ' Because this is an immediate retry, it is tracked separately from your first delayed answer.'
+                      ? ` ${todayExtraCopy('review.noticeImmediateRetry', locale)}`
                       : ''}
                   </span>
                 </p>
@@ -433,7 +510,10 @@ function ReviewSessionCard({
                   onClick={() => handleRecord('correct')}
                 >
                   <CheckCircle2 size={18} aria-hidden="true" />
-                  {mode === 'graded' ? 'Mark correct' : 'I got it'}
+                  {todayExtraCopy(
+                    mode === 'graded' ? 'review.markCorrect' : 'review.gotIt',
+                    locale,
+                  )}
                 </button>
                 <button
                   type="button"
@@ -442,7 +522,10 @@ function ReviewSessionCard({
                   onClick={() => handleRecord('incorrect')}
                 >
                   <XCircle size={18} aria-hidden="true" />
-                  {mode === 'graded' ? 'Mark incorrect' : 'Missed it'}
+                  {todayExtraCopy(
+                    mode === 'graded' ? 'review.markIncorrect' : 'review.missedIt',
+                    locale,
+                  )}
                 </button>
                 {localRecorded !== null && !isRemovedDoc && (
                   <button
@@ -454,7 +537,7 @@ function ReviewSessionCard({
                     }}
                   >
                     <RotateCcw size={16} aria-hidden="true" />
-                    Retry card
+                    {todayExtraCopy('review.retryCard', locale)}
                   </button>
                 )}
               </div>
@@ -477,29 +560,44 @@ function ReviewSessionCard({
             ) : (
               <XCircle size={17} aria-hidden="true" />
             )}
-            Recorded {feedbackResult === 'correct' ? 'correct' : 'incorrect'} (
-            {feedbackMode === 'graded' ? 'graded' : 'self-reported'} ·{' '}
-            {feedbackKind === 'immediate' ? 'immediate retry' : 'delayed recall'})
+            {todayExtraCopy('review.recordedHeader', locale, {
+              result: todayExtraCopy(
+                feedbackResult === 'correct' ? 'review.resultCorrect' : 'review.resultIncorrect',
+                locale,
+              ),
+              mode: todayExtraCopy(
+                feedbackMode === 'graded' ? 'review.modeGradedLower' : 'review.modeSelfLower',
+                locale,
+              ),
+              kind: todayExtraCopy(
+                feedbackKind === 'immediate' ? 'review.kindImmediate' : 'review.kindDelayed',
+                locale,
+              ),
+            })}
           </span>
           <p className={styles.feedbackDetail}>
             {activeFeedback?.message
               ? activeFeedback.message
               : activeFeedback && typeof activeFeedback.nextDueAt === 'number'
-                ? `Next due date: ${formatUtcDate(activeFeedback.nextDueAt)}`
+                ? todayExtraCopy('review.nextDueDate', locale, {
+                    date: formatUtcDate(activeFeedback.nextDueAt, locale),
+                  })
                 : feedbackKind === 'immediate'
                   ? Number.isFinite(card.dueAt)
-                    ? `Immediate retry recorded separately; current due date remains ${formatUtcDate(card.dueAt)}.`
-                    : 'Immediate retry recorded separately; does not change your schedule.'
-                  : 'Recorded locally. Waiting for updated schedule.'}
+                    ? todayExtraCopy('review.immediateRetryDueStays', locale, {
+                        date: formatUtcDate(card.dueAt, locale),
+                      })
+                    : todayExtraCopy('review.immediateRetryNoSchedule', locale)
+                  : todayExtraCopy('review.recordedWaiting', locale)}
           </p>
         </div>
       )}
 
       {totalCards > 1 && onNextCard && (
         <div className={styles.navFooter}>
-          <p className={styles.footerNote}>Offline-capable local completion · No automatic AI calls</p>
+          <p className={styles.footerNote}>{todayExtraCopy('review.footerNote', locale)}</p>
           <button type="button" className={styles.secondaryButton} onClick={onNextCard}>
-            Next card
+            {todayExtraCopy('review.nextCard', locale)}
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
@@ -527,8 +625,11 @@ function ReviewSessionScoped({
   onRecordResult,
   onOpenSource,
   onDismissStale,
-  title = 'Recall review',
+  title,
+  locale = 'en',
 }: ReviewSessionProps) {
+  const safeLocale = normalizeTodayLocale(locale);
+  const heading = title ?? todayExtraCopy('review.title', safeLocale);
   const [internalIndex, setInternalIndex] = useState(0);
   const nowMs = resolveNowMs(now);
 
@@ -558,32 +659,30 @@ function ReviewSessionScoped({
   }
 
   return (
-    <section className={styles.root} aria-label={title}>
+    <section className={styles.root} aria-label={heading}>
       <header className={styles.header}>
         <div className={styles.headingGroup}>
           <h2 className={styles.title}>
             <Sparkles size={19} aria-hidden="true" />
-            {title}
+            {heading}
           </h2>
-          <p className={styles.subtitle}>
-            Answer from memory before revealing. Every result is stored locally with no network calls.
-          </p>
+          <p className={styles.subtitle}>{todayExtraCopy('review.subtitle', safeLocale)}</p>
         </div>
         <div className={styles.metaRow}>
           <span className={styles.chip}>
-            {safeCards.length} {safeCards.length === 1 ? 'card due' : 'cards due'}
+            {todayExtraCopy(safeCards.length === 1 ? 'review.dueOne' : 'review.dueMany', safeLocale, {
+              count: safeCards.length,
+            })}
           </span>
         </div>
       </header>
 
-      {stats && <StatsSummary stats={stats} />}
+      {stats && <StatsSummary stats={stats} locale={safeLocale} />}
 
       {safeCards.length === 0 || !activeCard ? (
         <div className={styles.emptyState}>
-          <p>No review cards are due right now.</p>
-          <p>
-            Save quiz questions from your readings to build spaced recall cards with source quotes.
-          </p>
+          <p>{todayExtraCopy('review.emptyLine1', safeLocale)}</p>
+          <p>{todayExtraCopy('review.emptyLine2', safeLocale)}</p>
         </div>
       ) : (
         <ReviewSessionCard
@@ -604,6 +703,7 @@ function ReviewSessionScoped({
           onOpenSource={onOpenSource}
           onDismissStale={onDismissStale}
           onNextCard={safeCards.length > 1 ? handleNextCard : undefined}
+          locale={safeLocale}
         />
       )}
     </section>
