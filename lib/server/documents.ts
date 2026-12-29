@@ -32,6 +32,7 @@ export const PRIVATE_NO_STORE_HEADERS = {
 } as const;
 
 const MULTIPART_OVERHEAD_ALLOWANCE_BYTES = 256 * 1024;
+const MAX_JSON_BODY_BYTES = 64 * 1024;
 const DOCUMENT_SELECT_COLUMNS =
   'id, owner_id, client_doc_id, title, original_filename, kind, mime_type, storage_path, byte_size, sha256, page_count, excerpt, created_at, updated_at';
 
@@ -347,6 +348,11 @@ export async function confirmSignedDocumentUpload(
     throw new DocumentServiceError('Uploaded file was not found.', 404);
   }
 
+  if (blob.size > MAX_USER_DOCUMENT_BYTES) {
+    await client.storage.from(USER_DOCUMENTS_BUCKET).remove([storagePath]).catch(() => {});
+    throw new DocumentServiceError('Documents must be 25 MB or smaller.', 413);
+  }
+
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const declaredMime: AllowedDocumentMime =
     input.extension === 'pdf' ? 'application/pdf' : 'text/plain';
@@ -559,28 +565,74 @@ export async function handleListDocuments(deps?: DocumentsDeps): Promise<Respons
   }
 }
 
+async function readBoundedBody(
+  request: Request,
+  maxBytes: number,
+  tooLargeMessage: string,
+): Promise<ArrayBuffer> {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new DocumentServiceError(tooLargeMessage, 413);
+    }
+  }
+
+  if (!request.body) {
+    return new ArrayBuffer(0);
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new DocumentServiceError(tooLargeMessage, 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new ArrayBuffer(total);
+  const view = new Uint8Array(combined);
+  let offset = 0;
+  for (const chunk of chunks) {
+    view.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined;
+}
+
 export async function handlePostDocuments(request: Request, deps?: DocumentsDeps): Promise<Response> {
   try {
     // Enforce authentication before parsing request bodies.
     await requireAuthenticatedDocumentContext(deps);
 
-    const contentType = (request.headers.get('content-type') ?? '').toLowerCase();
+    const rawContentType = request.headers.get('content-type') ?? '';
+    const contentType = rawContentType.toLowerCase();
 
     if (contentType.startsWith('multipart/form-data')) {
-      const contentLengthHeader = request.headers.get('content-length');
-      if (contentLengthHeader) {
-        const contentLength = Number(contentLengthHeader);
-        if (
-          Number.isFinite(contentLength) &&
-          contentLength > MAX_USER_DOCUMENT_BYTES + MULTIPART_OVERHEAD_ALLOWANCE_BYTES
-        ) {
-          throw new DocumentServiceError('Documents must be 25 MB or smaller.', 413);
-        }
-      }
+      const maxMultipartBytes = MAX_USER_DOCUMENT_BYTES + MULTIPART_OVERHEAD_ALLOWANCE_BYTES;
+      const rawBody = await readBoundedBody(
+        request,
+        maxMultipartBytes,
+        'Documents must be 25 MB or smaller.',
+      );
 
       let form: FormData;
       try {
-        form = await request.formData();
+        form = await new Response(rawBody, {
+          headers: { 'content-type': rawContentType },
+        }).formData();
       } catch {
         throw new DocumentServiceError('Expected a valid document upload.', 400);
       }
@@ -615,9 +667,16 @@ export async function handlePostDocuments(request: Request, deps?: DocumentsDeps
     }
 
     if (contentType.includes('application/json')) {
+      const rawBody = await readBoundedBody(
+        request,
+        MAX_JSON_BODY_BYTES,
+        'Request payload is too large.',
+      );
+
       let body: unknown;
       try {
-        body = await request.json();
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(rawBody);
+        body = JSON.parse(text);
       } catch {
         throw new DocumentServiceError('Invalid JSON request.', 400);
       }

@@ -587,6 +587,108 @@ test('signed-upload flow prepares, verifies bytes, and deletes spoofed uploads',
   );
   assert.equal(confirmSpoof.status, 415);
   assert.equal(fake.objects.has(spoofData.upload.storagePath), false);
+
+  // 3. Oversized signed upload is rejected with 413 before arrayBuffer() and deleted
+  const prepOversized = await handlePostDocuments(
+    new Request('http://localhost/api/documents', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'prepare_upload',
+        filename: 'huge.pdf',
+        mimeType: 'application/pdf',
+        byteSize: PDF_BYTES.byteLength,
+      }),
+    }),
+    depsA,
+  );
+  const oversizedData = (await prepOversized.json()) as {
+    upload: { documentId: string; storagePath: string; extension: 'pdf'; safeFilename: string };
+  };
+  const oversizedBytes = new Uint8Array(MAX_USER_DOCUMENT_BYTES + 1);
+  oversizedBytes.set(PDF_BYTES);
+  fake.objects.set(oversizedData.upload.storagePath, {
+    bytes: oversizedBytes,
+    contentType: 'application/pdf',
+  });
+
+  const confirmOversized = await handlePostDocuments(
+    new Request('http://localhost/api/documents', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'confirm_upload',
+        documentId: oversizedData.upload.documentId,
+        extension: oversizedData.upload.extension,
+        filename: oversizedData.upload.safeFilename,
+      }),
+    }),
+    depsA,
+  );
+  assert.equal(confirmOversized.status, 413);
+  assert.equal(fake.objects.has(oversizedData.upload.storagePath), false);
+});
+
+test('handlePostDocuments enforces streaming byte caps on chunked multipart and JSON without Content-Length', async () => {
+  const fake = createFakeBackend();
+  const depsA = fake.depsFor(USER_A);
+
+  // 1. Chunked multipart stream exceeding 25 MB + overhead without Content-Length header
+  const chunkSize = 1024 * 1024;
+  let sent = 0;
+  let cancelled = false;
+  const maxChunks = Math.ceil((MAX_USER_DOCUMENT_BYTES + 512 * 1024) / chunkSize) + 2;
+  const oversizedMultipartStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= maxChunks) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(new Uint8Array(chunkSize));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+
+  const chunkedMultipartReq = new Request('http://localhost/api/documents', {
+    method: 'POST',
+    headers: { 'content-type': 'multipart/form-data; boundary=----pf-test' },
+    body: oversizedMultipartStream,
+    duplex: 'half',
+  } as RequestInit);
+
+  const multipartRes = await handlePostDocuments(chunkedMultipartReq, depsA);
+  assert.equal(multipartRes.status, 413);
+  assert.equal(cancelled, true);
+
+  // 2. Oversized JSON stream (> 64 KB) without Content-Length header
+  const hugeJsonBytes = new TextEncoder().encode(
+    JSON.stringify({
+      action: 'prepare_upload',
+      filename: 'notes.pdf',
+      mimeType: 'application/pdf',
+      byteSize: 100,
+      excerpt: 'x'.repeat(70 * 1024),
+    }),
+  );
+  const oversizedJsonStream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(hugeJsonBytes);
+      controller.close();
+    },
+  });
+
+  const chunkedJsonReq = new Request('http://localhost/api/documents', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: oversizedJsonStream,
+    duplex: 'half',
+  } as RequestInit);
+
+  const jsonRes = await handlePostDocuments(chunkedJsonReq, depsA);
+  assert.equal(jsonRes.status, 413);
 });
 
 test('client document-sync helpers fall back gracefully on guest, unconfigured, offline, and network errors', async () => {
