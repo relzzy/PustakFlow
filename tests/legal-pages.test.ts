@@ -75,18 +75,18 @@ function assertHonestAndClean(html, label) {
   const fakeCert = /\b(DPDP|GDPR|HIPAA|SOC\s*2|ISO\s*27001|CCPA)\s+(certified|compliant|accredited|audited)\b/i;
   assert.equal(fakeCert.test(html), false, label + ': must not claim formal legal certification');
 
-  const emails = html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) ?? [];
-  for (const email of emails) {
-    assert.ok(
-      email.endsWith('.example'),
-      label + ': unexpected non-placeholder email ' + email,
-    );
-  }
   assertNoNestedInteractive(html, label);
+}
+
+function assertContact(html, label) {
+  const emails = html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) ?? [];
+  assert.deepEqual([...new Set(emails)], ['relzzy63@gmail.com'], label + ': public contact');
+  assert.ok(html.includes('href="mailto:relzzy63@gmail.com">relzzy63@gmail.com</a>'));
 }
 
 const privacyHtml = renderToStaticMarkup(React.createElement(PrivacyPage));
 assertHonestAndClean(privacyHtml, 'privacy');
+assertContact(privacyHtml, 'privacy');
 assert.match(privacyHtml, /Privacy Policy/);
 assert.match(privacyHtml, /December 29, 2026/);
 assert.match(privacyHtml, /owner-scoped cloud storage/i);
@@ -105,10 +105,10 @@ assert.match(privacyHtml, /Back to PustakFlow/);
 assert.match(privacyHtml, /In short/);
 assert.match(privacyHtml, /Information Technology Rules/);
 assert.match(privacyHtml, /never pooled/i);
-assert.match(privacyHtml, /privacy@pustakflow\.example/);
 
 const termsHtml = renderToStaticMarkup(React.createElement(TermsPage));
 assertHonestAndClean(termsHtml, 'terms');
+assertContact(termsHtml, 'terms');
 assert.match(termsHtml, /Terms of Service/);
 assert.match(termsHtml, /December 29, 2026/);
 assert.match(termsHtml, /Document Upload &amp; AI Processing License/);
@@ -125,10 +125,10 @@ assert.match(termsHtml, /Limitation of liability/i);
 assert.match(termsHtml, /href="\/privacy"/);
 assert.match(termsHtml, /href="\/cookies"/);
 assert.match(termsHtml, /In short/);
-assert.match(termsHtml, /legal@pustakflow\.example/);
 
 const cookiesHtml = renderToStaticMarkup(React.createElement(CookiesPage));
 assertHonestAndClean(cookiesHtml, 'cookies');
+assertContact(cookiesHtml, 'cookies');
 assert.match(cookiesHtml, /Cookie &amp; Local Storage Policy/);
 assert.match(cookiesHtml, /December 29, 2026/);
 assert.match(cookiesHtml, /sb-\*-auth-token/);

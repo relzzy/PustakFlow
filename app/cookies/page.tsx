@@ -256,16 +256,11 @@ export default function CookiesPolicyPage() {
         <h2>Changes &amp; contact</h2>
         <p>
           We will update the effective date at the top of this page whenever this policy changes. If
-          you have questions about cookies or local storage used by PustakFlow, reach out via the
-          placeholder operator contact below:
+          you have questions about cookies or local storage used by PustakFlow, email us at the address below.
         </p>
         <div className="legal-contact">
           <p>
-            <strong>Privacy contact:</strong> <code>privacy@pustakflow.example</code>
-          </p>
-          <p>
-            This is a placeholder contact address for the hackathon submission. Replace it with the
-            deployment operator&apos;s monitored email address before public launch.
+            <strong>Privacy contact:</strong> <a href="mailto:relzzy63@gmail.com">relzzy63@gmail.com</a>
           </p>
         </div>
       </section>
