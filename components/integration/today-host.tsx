@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { TodayView, type TodaySharedPlanContext } from '@/components/today';
 import { guideCheckpoint } from '@/lib/reader-tour/desk';
 import { ReaderTour } from '@/components/reader-tour';
+import { normalizeLocale } from '@/lib/interface-copy';
 import type { ReviewFeedback, ReviewResultIntent } from '@/components/review-session';
 import { useAccount, useTourCheckpoint } from '@/lib/auth';
 import { useSession } from '@/lib/session';
@@ -256,11 +257,7 @@ export function TodayHost() {
       {showImportHint && (
         <ReaderTour
           checkpoint={tour}
-          language={
-            preferences.language === 'kn' || preferences.language === 'hi'
-              ? preferences.language
-              : 'en'
-          }
+          language={normalizeLocale(preferences.language)}
           inline
           onEvent={(event) => {
             void saveTourCheckpoint(nextTourCheckpoint(checkpoint, event));
