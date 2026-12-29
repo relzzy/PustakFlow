@@ -33,12 +33,13 @@ import {
   useStudyPlanPrefs,
 } from '@/lib/study-plan-store';
 import { EmptyState, Heading, Paper } from '../paper';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 
-function formatDayLabel(iso: string, index: number, emergency: boolean) {
-  if (emergency) return `Emergency sprint · Today · ${iso}`;
-  if (index === 0) return `Today · ${iso}`;
-  if (index === 1) return `Tomorrow · ${iso}`;
-  return `Day ${index + 1} · ${iso}`;
+function formatDayLabel(iso: string, index: number, emergency: boolean, locale: string) {
+  if (emergency) return pageCopy('plan.emergencyDay', locale, { date: iso });
+  if (index === 0) return `${pageCopy('common.today', locale)} · ${iso}`;
+  if (index === 1) return `${pageCopy('common.tomorrow', locale)} · ${iso}`;
+  return `${pageCopy('common.dayN', locale, { n: index + 1 })} · ${iso}`;
 }
 
 function formatHours(minutes: number) {
@@ -53,6 +54,7 @@ function blockIcon(kind: StudyBlock['kind']) {
 }
 
 export function StudyPlanClient() {
+  const locale = usePageLocale();
   const { entries, ready } = useSession();
   const scope = useSyncExternalStore(subscribeScopeSignal, getScopeSignal, () => 'guest');
   const todayIso = useLocalIsoDay();
@@ -186,7 +188,7 @@ export function StudyPlanClient() {
   function toggleDoc(id: string) {
     const isCurrentlySelected = activeIds.includes(id);
     if (isCurrentlySelected && activeIds.length <= 1) {
-      setScopeNotice('At least one document must stay selected in the plan.');
+      setScopeNotice(pageCopy('plan.minOneDoc', locale));
       return;
     }
     setScopeNotice('');
@@ -230,16 +232,15 @@ export function StudyPlanClient() {
   if (!ready || !hydrated) {
     return (
       <div aria-busy="true">
-        <Heading title="Study plan" />
+        <Heading title={pageCopy('today.studyPlan', locale)} />
       </div>
     );
   }
 
   if (entries.length === 0) {
     return (
-      <EmptyState title="Study plan">
-        Add a textbook, PDF, or notes in your Library to build a real reading schedule around your
-        exam date.
+      <EmptyState title={pageCopy('today.studyPlan', locale)}>
+        {pageCopy('plan.emptyBody', locale)}
       </EmptyState>
     );
   }
@@ -255,15 +256,18 @@ export function StudyPlanClient() {
   return (
     <div className="study-plan-page">
       <div className="page-top">
-        <Heading title="Study plan">
-          <p>Built from your library and schedule.</p>
+        <Heading title={pageCopy('today.studyPlan', locale)}>
+          <p>{pageCopy('plan.subtitle', locale)}</p>
         </Heading>
       </div>
 
       <Paper className="plan-controls">
         <div className="plan-grid">
           <label className="field">
-            <span>Target exam date{schedule.emergencyActive ? ' (paused)' : ''}</span>
+            <span>
+              {pageCopy('plan.examDate', locale)}
+              {schedule.emergencyActive ? ` ${pageCopy('plan.pausedSuffix', locale)}` : ''}
+            </span>
             <input
               type="date"
               className="input"
@@ -278,7 +282,7 @@ export function StudyPlanClient() {
           </label>
           <div className="field">
             <label htmlFor={`${hoursErrorId}-input`}>
-              <span>Hours per day</span>
+              <span>{pageCopy('plan.hoursPerDay', locale)}</span>
             </label>
             <input
               id={`${hoursErrorId}-input`}
@@ -322,7 +326,7 @@ export function StudyPlanClient() {
               onClick={toggleEmergency}
             >
               <AlertTriangle size={18} aria-hidden="true" />
-              My exam is tomorrow
+              {pageCopy('plan.examTomorrowBtn', locale)}
             </button>
           </div>
         </div>
@@ -343,7 +347,7 @@ export function StudyPlanClient() {
                   className="button quiet"
                   onClick={() => updatePrefs((prev) => ({ ...prev, examTomorrow: false, sprintDate: undefined }))}
                 >
-                  Dismiss
+                  {pageCopy('common.dismiss', locale)}
                 </button>
               </span>
             )}
@@ -351,7 +355,7 @@ export function StudyPlanClient() {
         )}
 
         <fieldset className="plan-docs" aria-describedby={scopeNotice ? scopeNoticeId : undefined}>
-          <legend>Documents in scope ({schedule.selectedDocs.length})</legend>
+          <legend>{pageCopy('plan.docsInScope', locale, { count: schedule.selectedDocs.length })}</legend>
           <div className="plan-doc-chips">
             {entries.map((entry) => {
               const checked = activeIds.includes(entry.id);
@@ -391,7 +395,10 @@ export function StudyPlanClient() {
                 {plan.totalUnallocatedMinutes > 0 ? ` · Unallocated ${plan.totalUnallocatedMinutes}m` : ''}
               </span>
               <span>
-                {schedule.completedActionBlocks} of {schedule.totalActionBlocks} blocks done
+                {pageCopy('plan.blocksDone', locale, {
+                  done: schedule.completedActionBlocks,
+                  total: schedule.totalActionBlocks,
+                })}
               </span>
               {plan.scheduledWeakConceptCount > 0 && (
                 <span>
@@ -406,7 +413,7 @@ export function StudyPlanClient() {
               )}
               {sharedDueCount > 0 && (
                 <Link href="/today">
-                  {sharedDueCount} {sharedDueCount === 1 ? 'card' : 'cards'} due for recall
+                  {pageCopy('plan.dueForRecall', locale, { count: sharedDueCount })}
                 </Link>
               )}
             </div>
@@ -431,14 +438,11 @@ export function StudyPlanClient() {
 
       {schedule.selectionExhausted ? (
         <Paper className="plan-controls">
-          <h2>All selected documents were removed</h2>
-          <p>
-            Your previously selected documents are no longer in your library. Choose documents above
-            or include all current documents to rebuild your schedule.
-          </p>
+          <h2>{pageCopy('plan.allRemovedTitle', locale)}</h2>
+          <p>{pageCopy('plan.allRemovedBody', locale)}</p>
           <div>
             <button type="button" className="button primary" onClick={selectAllCurrentDocs}>
-              Include all current documents
+              {pageCopy('today.includeAllDocs', locale)}
             </button>
           </div>
         </Paper>
@@ -447,7 +451,7 @@ export function StudyPlanClient() {
           {plan.days.map((day) => (
             <section key={day.date} className="plan-day">
               <div className="plan-day-head">
-                <h2>{formatDayLabel(day.date, day.dayIndex, plan.emergency)}</h2>
+                <h2>{formatDayLabel(day.date, day.dayIndex, plan.emergency, locale)}</h2>
                 <span>
                   {day.focusMinutes}m focus · {day.recallMinutes}m recall · {day.breakMinutes}m break
                   · {day.totalScheduledMinutes}m total
@@ -455,9 +459,7 @@ export function StudyPlanClient() {
                 </span>
               </div>
               {day.blocks.length === 0 ? (
-                <p className="plan-day-empty">
-                  All useful reading and review for your selected documents is already scheduled.
-                </p>
+                <p className="plan-day-empty">{pageCopy('plan.dayEmpty', locale)}</p>
               ) : (
                 <ul className="plan-blocks">
                   {day.blocks.map((block) => {
@@ -477,7 +479,11 @@ export function StudyPlanClient() {
                           <button
                             type="button"
                             className="plan-check"
-                            aria-label={done ? `Mark ${block.label} incomplete` : `Mark ${block.label} done`}
+                            aria-label={
+                              done
+                                ? pageCopy('plan.markIncomplete', locale, { label: block.label })
+                                : pageCopy('plan.markDone', locale, { label: block.label })
+                            }
                             aria-pressed={done}
                             onClick={() => toggleComplete(block.id)}
                           >
@@ -490,7 +496,9 @@ export function StudyPlanClient() {
                         <div className="plan-block-body">
                           <div className="plan-block-title">
                             <strong dir="auto">{block.label}</strong>
-                            <span className="plan-duration">{block.minutes} min</span>
+                            <span className="plan-duration">
+                              {pageCopy('common.min', locale, { count: block.minutes })}
+                            </span>
                           </div>
                           <p dir="auto">{block.detail}</p>
                         </div>
@@ -500,7 +508,7 @@ export function StudyPlanClient() {
                             href={block.href ?? `/read/${encodeURIComponent(block.docId)}`}
                             className="button quiet plan-open"
                           >
-                            Open
+                            {pageCopy('common.open', locale)}
                           </Link>
                         )}
                       </li>

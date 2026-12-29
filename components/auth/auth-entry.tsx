@@ -6,6 +6,7 @@ import { useAccount, safeNextPath } from '@/lib/auth';
 import { Button } from '@/components/ui';
 import { Heading, Paper } from '@/components/paper';
 import styles from './auth.module.css';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 
 const QUERY_ERRORS: Record<string, string> = {
   canceled: 'Google sign-in was canceled. You can continue reading as guest.',
@@ -22,6 +23,7 @@ export function AuthEntry({
   nextParam?: string;
   errorParam?: string;
 }) {
+  const locale = usePageLocale();
   const {
     status,
     configured,
@@ -92,10 +94,8 @@ export function AuthEntry({
 
   return (
     <main id="content" className={styles.page}>
-      <Heading title="Account">
-        <p className={styles.intro}>
-          Sign in to sync your library, learning track, and study progress across sessions.
-        </p>
+      <Heading title={pageCopy('auth.title', locale)}>
+        <p className={styles.intro}>{pageCopy('auth.intro', locale)}</p>
       </Heading>
 
       <Paper className={styles.card}>
@@ -114,7 +114,7 @@ export function AuthEntry({
 
         {status === 'pending' && (
           <p role="status" aria-live="polite" className={styles.intro}>
-            Verifying session…
+            {pageCopy('auth.verifying', locale)}
           </p>
         )}
 
@@ -122,41 +122,37 @@ export function AuthEntry({
           <>
             <div className={styles.statusRow}>
               <div>
-                <p className={styles.statusLabel}>Signed in</p>
+                <p className={styles.statusLabel}>{pageCopy('common.signedIn', locale)}</p>
                 <p className={styles.statusValue} dir="auto">
-                  {preferences.displayName || user.emailHint || 'Reader account'}
+                  {preferences.displayName || user.emailHint || pageCopy('auth.readerAccount', locale)}
                 </p>
               </div>
               <Button variant="outline" disabled={busy} onClick={handleSignOut}>
                 <LogOut aria-hidden="true" />
-                Sign out
+                {pageCopy('auth.signOut', locale)}
               </Button>
             </div>
 
-            <p className={styles.privacyNote}>
-              Your preferences and library stay synced with this account.
-            </p>
+            <p className={styles.privacyNote}>{pageCopy('auth.syncedNote', locale)}</p>
           </>
         )}
 
         {status === 'guest' && (
           <>
             {!configured ? (
-              <p className={styles.notice}>
-                Sign-in isn’t available right now. You can continue as a guest.
-              </p>
+              <p className={styles.notice}>{pageCopy('auth.unavailable', locale)}</p>
             ) : (
               <div className={styles.actions}>
                 <Button disabled={busy} onClick={handleGoogleSignIn}>
                   <LogIn aria-hidden="true" />
-                  Continue with Google
+                  {pageCopy('auth.continueGoogle', locale)}
                 </Button>
               </div>
             )}
 
             <div className={styles.actions}>
               <Link href={safeTarget} className="button outline">
-                Continue as guest
+                {pageCopy('auth.continueGuest', locale)}
               </Link>
             </div>
           </>
@@ -165,24 +161,25 @@ export function AuthEntry({
         {legacy.checked && legacy.exists && !legacy.dismissed && !legacy.migrated && status !== 'pending' && (
           <section className={styles.migrationCard} aria-labelledby="legacy-migration-heading">
             <h2 id="legacy-migration-heading" className={styles.migrationTitle}>
-              Earlier saved books found
+              {pageCopy('auth.legacyFound', locale)}
             </h2>
             <p className={styles.privacyNote}>
-              Found {legacy.documentCount}{' '}
-              {legacy.documentCount === 1 ? 'document' : 'documents'} saved earlier on this
-              device. Copy {legacy.documentCount === 1 ? 'it' : 'them'} into{' '}
-              {status === 'signed-in' ? 'this account' : 'your guest space'}?
+              {pageCopy(
+                legacy.documentCount === 1 ? 'library.docCountOne' : 'library.docCount',
+                locale,
+                { count: legacy.documentCount },
+              )}
             </p>
             <div className={styles.actions}>
               {migrating ? (
                 <Button variant="outline" onClick={handleCancelMigration}>
-                  Cancel import
+                  {pageCopy('auth.cancelImport', locale)}
                 </Button>
               ) : (
                 <>
-                  <Button onClick={handleMigrate}>Copy to this space</Button>
+                  <Button onClick={handleMigrate}>{pageCopy('auth.copyToSpace', locale)}</Button>
                   <Button variant="quiet" onClick={dismissLegacy}>
-                    Not now
+                    {pageCopy('auth.notNow', locale)}
                   </Button>
                 </>
               )}
@@ -196,16 +193,16 @@ export function AuthEntry({
           </p>
         )}
 
-        <nav className={styles.legalRow} aria-label="Legal">
-          <Link href="/privacy">Privacy Policy</Link>
-          <Link href="/terms">Terms of Service</Link>
-          <Link href="/cookies">Cookie Policy</Link>
+        <nav className={styles.legalRow} aria-label={pageCopy('auth.legalNav', locale)}>
+          <Link href="/privacy">{pageCopy('auth.privacy', locale)}</Link>
+          <Link href="/terms">{pageCopy('auth.terms', locale)}</Link>
+          <Link href="/cookies">{pageCopy('auth.cookies', locale)}</Link>
         </nav>
       </Paper>
 
       <Link href={safeTarget} className={styles.backLink}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to reading
+        {pageCopy('auth.backToReading', locale)}
       </Link>
     </main>
   );

@@ -2,6 +2,8 @@
 import * as Popover from '@radix-ui/react-popover';
 import { Minus, Plus, Moon, Sun, Settings, RotateCcw, X } from 'lucide-react';
 import { useAppearance, defaults } from '@/lib/session';
+import { extraCopy } from '@/lib/interface-copy/extra-copy';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import { IconButton, Button } from './ui';
 import type { ReactNode } from 'react';
 
@@ -33,31 +35,33 @@ function Choices<T extends string>({
 }
 export function Appearance({ reader = false }: { reader?: boolean }) {
   const { settings: s, change } = useAppearance();
+  const { locale, t } = useInterfaceLocale();
+  const prefsLabel = t('nav.readingPreferences');
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <IconButton label="Reading preferences" className={reader ? 'aa' : ''}>
+        <IconButton label={prefsLabel} className={reader ? 'aa' : ''}>
           {reader ? 'Aa' : <Settings />}
         </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          aria-label="Reading preferences"
+          aria-label={prefsLabel}
           sideOffset={8}
           collisionPadding={12}
           align="end"
           className="popup preferences"
         >
           <div className="flex items-center justify-between">
-            <h2>Reading preferences</h2>
+            <h2>{prefsLabel}</h2>
             <Popover.Close asChild>
-              <IconButton className="close" label="Close">
+              <IconButton className="close" label={t('nav.close')}>
                 <X />
               </IconButton>
             </Popover.Close>
           </div>
           <Choices
-            name="Theme"
+            name={extraCopy(locale, 'appearance.theme')}
             options={['paper', 'night']}
             value={s.theme}
             onSelect={(theme) => change({ theme })}
@@ -65,28 +69,34 @@ export function Appearance({ reader = false }: { reader?: boolean }) {
               v === 'paper' ? (
                 <>
                   <Sun />
-                  Paper
+                  {t('reader.themePaper')}
                 </>
               ) : (
                 <>
                   <Moon />
-                  Night
+                  {t('reader.themeNight')}
                 </>
               )
             }
           />
           <Choices
-            name="Typeface"
+            name={t('reader.typeface')}
             options={['Serif', 'Sans']}
             value={s.font}
             onSelect={(font) => change({ font })}
-            render={(v) => <span className={v === 'Serif' ? 'serif' : ''}>{v}</span>}
+            render={(v) => (
+              <span className={v === 'Serif' ? 'serif' : ''}>
+                {v === 'Serif'
+                  ? extraCopy(locale, 'appearance.serif')
+                  : extraCopy(locale, 'appearance.sans')}
+              </span>
+            )}
           />
           <div className="size-row">
-            <span>Text size</span>
+            <span>{t('reader.textSize')}</span>
             <div className="flex items-center">
               <IconButton
-                label="Decrease text size"
+                label={t('reader.decreaseTextSize')}
                 disabled={s.size <= -2}
                 onClick={() => change({ size: s.size - 1 })}
               >
@@ -97,7 +107,7 @@ export function Appearance({ reader = false }: { reader?: boolean }) {
                 <span className="mobile-size">{18 + s.size * 2}</span> px
               </output>
               <IconButton
-                label="Increase text size"
+                label={t('reader.increaseTextSize')}
                 disabled={s.size >= 6}
                 onClick={() => change({ size: s.size + 1 })}
               >
@@ -106,16 +116,30 @@ export function Appearance({ reader = false }: { reader?: boolean }) {
             </div>
           </div>
           <Choices
-            name="Line spacing"
+            name={t('reader.lineSpacing')}
             options={['Tight', 'Regular', 'Loose']}
             value={s.spacing}
             onSelect={(spacing) => change({ spacing })}
+            render={(v) =>
+              v === 'Tight'
+                ? extraCopy(locale, 'appearance.tight')
+                : v === 'Regular'
+                  ? extraCopy(locale, 'appearance.regular')
+                  : extraCopy(locale, 'appearance.loose')
+            }
           />
           <Choices
-            name="Reading width"
+            name={t('reader.readingWidth')}
             options={['Narrow', 'Medium', 'Wide']}
             value={s.width}
             onSelect={(width) => change({ width })}
+            render={(v) =>
+              v === 'Narrow'
+                ? extraCopy(locale, 'appearance.narrow')
+                : v === 'Medium'
+                  ? extraCopy(locale, 'appearance.medium')
+                  : extraCopy(locale, 'appearance.wide')
+            }
           />
           <Button
             variant="quiet"
@@ -126,7 +150,7 @@ export function Appearance({ reader = false }: { reader?: boolean }) {
             onClick={() => change(defaults)}
           >
             <RotateCcw />
-            Reset
+            {t('nav.reset')}
           </Button>
         </Popover.Content>
       </Popover.Portal>

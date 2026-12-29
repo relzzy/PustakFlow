@@ -26,9 +26,11 @@ import { getActiveTourCheckpoint, nextTourCheckpoint } from '@/lib/integration/a
 import { capture, passageFor, type StudySource, type Passage } from '@/lib/explanation';
 import { Appearance } from './appearance';
 import { useTouchSelection } from './use-touch-selection';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 
 type RibbonProps = { marked: boolean; mark: () => void; remove: () => void; jump: () => void };
 export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
+  const locale = usePageLocale();
   const [open, setOpen] = useState(false);
   const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
   function markWithTour() {
@@ -48,7 +50,11 @@ export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
         <IconButton
           data-tour-anchor="reader-bookmark"
           className={marked ? 'ribbon marked' : 'ribbon'}
-          label={marked ? 'Bookmark options' : 'Mark this place'}
+          label={
+            marked
+              ? pageCopy('reader.bookmarkOptions', locale)
+              : pageCopy('reader.markHere', locale)
+          }
         >
           <span className="cloth" />
         </IconButton>
@@ -57,15 +63,15 @@ export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
         <Menu.Content className="popup options" align="end" sideOffset={8} collisionPadding={12}>
           <Menu.Item onSelect={jump}>
             <BookmarkCheck />
-            Jump to bookmark
+            {pageCopy('reader.jumpBookmark', locale)}
           </Menu.Item>
           <Menu.Item onSelect={markWithTour}>
             <MapPin />
-            Move bookmark here
+            {pageCopy('reader.moveBookmark', locale)}
           </Menu.Item>
           <Menu.Item className="remove" onSelect={remove}>
             <BookmarkMinus />
-            Remove bookmark
+            {pageCopy('reader.removeBookmark', locale)}
           </Menu.Item>
         </Menu.Content>
       </Menu.Portal>
@@ -95,6 +101,7 @@ export function ReaderToolbar({
     id: number;
   }>();
   const { scope: accountScope, preferences } = useAccount();
+  const locale = usePageLocale();
   const { checkpoint, saveTourCheckpoint } = useTourCheckpoint();
   const [pickerDraft, setPickerDraft] = useState<PickerDraft>();
   const currentSourceKey = pickerSourceKey(source);
@@ -227,17 +234,17 @@ export function ReaderToolbar({
 
   const selectedLength = selection?.parts.reduce((sum, part) => sum + part.text.length, 0);
   const scope = selection
-    ? 'Selected text'
+    ? pageCopy('reader.selectedText', locale)
     : source.page
-      ? 'Page ' + source.page
-      : 'Current section';
+      ? pageCopy('common.pageLabel', locale, { page: source.page })
+      : pageCopy('reader.currentSection', locale);
   return (
     <>
       <header className="reader-bar" data-studying={studying || undefined}>
         <div className="reader-start">
-          <Link href="/" className="back" aria-label="Back to Library">
+          <Link href="/" className="back" aria-label={pageCopy('common.backToLibrary', locale)}>
             <ArrowLeft />
-            <span>Library</span>
+            <span>{pageCopy('common.library', locale)}</span>
           </Link>
           <span className="reader-title" dir="auto" title={title}>
             {title}
@@ -246,7 +253,11 @@ export function ReaderToolbar({
         <div className="reader-tools">
           {navigation}
           <Appearance reader />
-          <IconButton label="Enter focus mode" ref={focusButton} onClick={() => setFocus(true)}>
+          <IconButton
+            label={pageCopy('reader.enterFocus', locale)}
+            ref={focusButton}
+            onClick={() => setFocus(true)}
+          >
             <Maximize />
           </IconButton>
           {ribbon}
@@ -256,14 +267,14 @@ export function ReaderToolbar({
             onPointerDown={remember}
             onClick={() => open('lesson')}
           >
-            <Sparkles /> Study
+            <Sparkles /> {pageCopy('study.study', locale)}
           </button>
         </div>
       </header>
       {focus && (
         <IconButton
           className="exit-focus"
-          label="Exit focus mode"
+          label={pageCopy('reader.exitFocus', locale)}
           ref={exit}
           onClick={() => {
             setFocus(false);
@@ -278,35 +289,44 @@ export function ReaderToolbar({
           ref={dock}
           className={'reading-dock' + (selection ? ' has-selection' : '')}
           role="group"
-          aria-label="Study actions"
+          aria-label={pageCopy('reader.studyActions', locale)}
           onPointerDown={remember}
           onMouseDown={(e) => e.preventDefault()}
         >
           {showingSource && !selection ? (
             <button className="resume-study" onClick={() => setShowingSource(false)}>
-              <Undo2 /> Back to study
+              <Undo2 /> {pageCopy('reader.backToStudy', locale)}
             </button>
           ) : selection ? (
-            <button className="clear-selection" onClick={clear} aria-label="Clear selection">
+            <button
+              className="clear-selection"
+              onClick={clear}
+              aria-label={pageCopy('reader.clearSelection', locale)}
+            >
               <X />
-              <span>{selectedLength ? selectedLength + ' chars' : 'Clear'}</span>
+              <span>
+                {selectedLength
+                  ? pageCopy('common.charsShort', locale, { count: selectedLength })
+                  : pageCopy('reader.clear', locale)}
+              </span>
             </button>
           ) : (
             <button data-guide="select" className="choose-text" onClick={() => open('lesson', true)}>
               <TextSelect />
               <span>
-                Select<span className="dock-extra"> text</span>
+                {pageCopy('reader.select', locale)}
+                <span className="dock-extra">{pageCopy('reader.selectExtra', locale)}</span>
               </span>
             </button>
           )}
           <button className="quick-diagram" onClick={() => open('lesson')}>
-            <Network /> Diagram
+            <Network /> {pageCopy('study.diagram', locale)}
           </button>
           <button onClick={() => open('explain')}>
-            <BookOpenText /> Explain
+            <BookOpenText /> {pageCopy('study.explain', locale)}
           </button>
           <button onClick={() => open('quiz')}>
-            <ListChecks /> Quiz
+            <ListChecks /> {pageCopy('study.quiz', locale)}
           </button>
           <span className="sr-only" role="status">
             {scope}
@@ -316,7 +336,7 @@ export function ReaderToolbar({
       {/* Keep the selected diagram node, quiz and scroll position while viewing its citation. */}
       <Activity mode={showingSource ? 'hidden' : 'visible'}>
         <Modal
-          title={picking ? 'Choose paragraphs' : 'Study'}
+          title={picking ? pageCopy('reader.chooseParagraphs', locale) : pageCopy('study.study', locale)}
           open={!!panel}
           close={close}
           returnTo={restore}

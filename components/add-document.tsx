@@ -8,6 +8,7 @@ import { nextTourCheckpoint } from '@/lib/integration/adapters';
 import { deriveTitle } from '@/lib/title';
 import { inspect } from '@/lib/pdf';
 import { Button, Modal, Field, SessionNote } from './ui';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 
 type Draft = { entry: Entry; data: Blob | string };
 async function fingerprint(file: Blob, signal: AbortSignal) {
@@ -23,6 +24,7 @@ async function fingerprint(file: Blob, signal: AbortSignal) {
   ).join('');
 }
 export function AddDocument() {
+  const locale = usePageLocale();
   const [open, setOpen] = useState(false),
     [discard, setDiscard] = useState(false);
   const [paste, setPaste] = useState(false),
@@ -48,10 +50,10 @@ export function AddDocument() {
   function choose(f: File) {
     clear();
     select(undefined);
-    if (!/\.(pdf|txt)$/i.test(f.name)) return setError('Choose a PDF or UTF-8 TXT file.');
-    if (!f.size) return setError('This file is empty.');
+    if (!/\.(pdf|txt)$/i.test(f.name)) return setError(pageCopy('add.errType', locale));
+    if (!f.size) return setError(pageCopy('add.errEmpty', locale));
     if (f.size > (/\.pdf$/i.test(f.name) ? 100 : 2) * 1048576)
-      return setError('Choose a PDF up to 100 MiB or a TXT file up to 2 MiB.');
+      return setError(pageCopy('add.errSize', locale));
     select(f);
   }
   const dropped = useEffectEvent(choose);
@@ -76,7 +78,7 @@ export function AddDocument() {
       if (files.length !== 1) {
         select(undefined);
         clear();
-        setError('Open one document at a time.');
+        setError(pageCopy('add.errOneDoc', locale));
       } else dropped(files[0]);
     }
     window.addEventListener('dragover', over);
@@ -87,7 +89,7 @@ export function AddDocument() {
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
     };
-  }, [busy, discard]);
+  }, [busy, discard, locale]);
   useEffect(() => () => job.current?.abort(), []);
   function reset() {
     job.current?.abort();
@@ -195,30 +197,30 @@ export function AddDocument() {
     <>
       <Button data-guide="add" ref={trigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Plus />
-        Add document
+        {pageCopy('library.addDocument', locale)}
       </Button>
       {drag && (
         <div className="drop-notice" role="status">
           <FileUp />
-          Drop a PDF or TXT file
+          {pageCopy('add.dropNotice', locale)}
         </div>
       )}
       <Modal
         open={open}
-        title={discard ? 'Discard this draft?' : 'Add document'}
+        title={discard ? pageCopy('add.discardTitle', locale) : pageCopy('library.addDocument', locale)}
         close={close}
         returnTo={trigger}
         variant={discard ? 'confirm' : 'add-modal'}
       >
         {discard ? (
           <>
-            <p>Your title and text will be lost.</p>
+            <p>{pageCopy('add.discardBody', locale)}</p>
             <div className="actions">
               <Button variant="outline" onClick={close}>
-                Keep editing
+                {pageCopy('add.keepEditing', locale)}
               </Button>
               <Button variant="danger" onClick={reset}>
-                Discard
+                {pageCopy('add.discard', locale)}
               </Button>
             </div>
           </>
@@ -230,11 +232,11 @@ export function AddDocument() {
             }}
           >
             <div className="segments">
-              {['Open file', 'Paste text'].map((label, i) => (
+              {[pageCopy('add.openFile', locale), pageCopy('add.pasteText', locale)].map((label, i) => (
                 <button
                   type="button"
                   disabled={busy}
-                  key={label}
+                  key={i}
                   aria-pressed={paste === !!i}
                   onClick={() => {
                     setPaste(!!i);
@@ -248,7 +250,7 @@ export function AddDocument() {
             </div>
             <Field
               disabled={busy}
-              label="Title"
+              label={pageCopy('common.title', locale)}
               optional
               value={title}
               onChange={(e) => {
@@ -256,18 +258,20 @@ export function AddDocument() {
                 clear();
               }}
               placeholder={
-                !paste && file ? file.name.replace(/\.[^.]+$/, '') : 'Give your document a title'
+                !paste && file
+                  ? file.name.replace(/\.[^.]+$/, '')
+                  : pageCopy('add.titlePlaceholder', locale)
               }
             />
             {paste ? (
               <label className="field">
-                Text
+                {pageCopy('common.text', locale)}
                 <textarea
                   disabled={busy}
                   className="input"
                   dir="auto"
                   value={text}
-                  placeholder="Paste or type your text here…"
+                  placeholder={pageCopy('add.textPlaceholder', locale)}
                   onChange={(e) => {
                     setText(e.target.value);
                     clear();
@@ -303,35 +307,34 @@ export function AddDocument() {
                   onClick={() => input.current?.click()}
                 >
                   <FileUp />
-                  <strong>{file?.name || 'Choose a file or drop it here'}</strong>
+                  <strong>{file?.name || pageCopy('add.chooseFilePrompt', locale)}</strong>
                   <span>
-                    {file ? 'Choose another file' : 'PDF up to 100 MiB · TXT up to 2 MiB'}
+                    {file ? pageCopy('add.chooseAnother', locale) : pageCopy('add.fileHint', locale)}
                   </span>
                 </button>
               </>
             )}
-            {duplicate && <p role="status">Already in your library as “{duplicate.title}”.</p>}
+            {duplicate && (
+              <p role="status">{pageCopy('add.duplicate', locale, { title: duplicate.title })}</p>
+            )}
             {error && <p role="alert">{error}</p>}
             {unavailable ? (
-              <p role="alert">
-                Storage unavailable. This document will only last until you refresh or close this
-                tab.
-              </p>
+              <p role="alert">{pageCopy('add.storageUnavailTemp', locale)}</p>
             ) : (
               <SessionNote />
             )}
             <div className="actions">
               <Button variant="quiet" onClick={close}>
-                Cancel
+                {pageCopy('common.cancel', locale)}
               </Button>
               <Button type="submit" disabled={!canStart || busy}>
                 {busy
-                  ? 'Opening…'
+                  ? pageCopy('add.opening', locale)
                   : duplicate
-                    ? 'Open existing'
+                    ? pageCopy('add.openExisting', locale)
                     : temporary || unavailable
-                      ? 'Read temporarily'
-                      : 'Start reading'}
+                      ? pageCopy('add.readTemp', locale)
+                      : pageCopy('add.startReading', locale)}
                 <ArrowRight />
               </Button>
             </div>

@@ -70,7 +70,8 @@ const HI_REPLAY_EXTENSIONS: TourReplayExtensionsCopy = {
   ],
 };
 
-export const TOUR_REPLAY_EXTENSIONS: Record<InterfaceLocale, TourReplayExtensionsCopy> = {
+export const TOUR_REPLAY_EXTENSIONS: Partial<Record<InterfaceLocale, TourReplayExtensionsCopy>> &
+  Record<'en' | 'kn' | 'hi', TourReplayExtensionsCopy> = {
   en: EN_REPLAY_EXTENSIONS,
   kn: KN_REPLAY_EXTENSIONS,
   hi: HI_REPLAY_EXTENSIONS,
