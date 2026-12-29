@@ -440,13 +440,18 @@
   justify-content: center;
   box-shadow: 0 2px 6px #362b190d;
   transition:
-    border-color 0.16s var(--ease),
-    background-color 0.16s var(--ease),
-    transform 0.15s var(--ease);
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.pf-node:hover {
-  border-color: var(--primary);
-  transform: translateY(-1px);
+.pf-node:active {
+  transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pf-node:hover {
+    border-color: var(--primary);
+    transform: translateY(-1px);
+  }
 }
 .pf-node.selected {
   border: 2px solid var(--primary);
@@ -475,13 +480,19 @@
   color: var(--muted);
   font: 500 0.82rem/1.2 var(--tools);
   transition:
-    background-color 0.16s var(--ease),
-    border-color 0.16s var(--ease),
-    color 0.16s var(--ease);
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.lesson-chip:hover {
-  color: var(--ink);
-  border-color: var(--outline);
+.lesson-chip:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lesson-chip:hover {
+    color: var(--ink);
+    border-color: var(--outline);
+  }
 }
 .lesson-chip.active {
   background: var(--primary);
@@ -764,12 +775,18 @@
   justify-content: space-between;
   gap: 10px;
   transition:
-    border-color 0.16s var(--ease),
-    background-color 0.16s var(--ease);
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.quiz-option:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 6%, var(--sheet));
+.quiz-option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+@media (hover: hover) and (pointer: fine) {
+  .quiz-option:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 6%, var(--sheet));
+  }
 }
 .quiz-option:disabled {
   opacity: 0.92;
@@ -917,11 +934,17 @@
   border-radius: 11px;
   padding-inline: 16px;
   transition:
-    background 140ms var(--ease),
-    color 140ms var(--ease);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.reading-dock button:hover {
-  background: var(--recess);
+.reading-dock button:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reading-dock button:hover {
+    background: var(--recess);
+  }
 }
 .reading-dock .choose-text,
 .reading-dock .clear-selection,

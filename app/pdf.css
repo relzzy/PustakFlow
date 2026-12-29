@@ -303,12 +303,20 @@
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
-  transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+  transition:
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.pdf-status .pdf-doc-action-btn:hover {
-  background: var(--recess);
-  border-color: var(--primary);
-  text-decoration: none;
+.pdf-status .pdf-doc-action-btn:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pdf-status .pdf-doc-action-btn:hover {
+    background: var(--recess);
+    border-color: var(--primary);
+    text-decoration: none;
+  }
 }
 .pdf-status .pdf-doc-action-btn:focus-visible {
   outline: 3px solid var(--primary);
@@ -341,11 +349,39 @@
   color: var(--muted);
   font: 600 0.82rem/1.2 var(--tools);
   cursor: pointer;
-  transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease), color 0.14s var(--ease);
+  transition:
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.whole-doc-batch-pill:hover {
+.whole-doc-batch-pill:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .whole-doc-batch-pill:hover {
+    background: var(--recess);
+    color: var(--ink);
+  }
+}
+.whole-doc-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border-radius: 12px;
   background: var(--recess);
-  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdf-status .pdf-doc-action-btn,
+  .whole-doc-batch-pill,
+  .pdf-progress {
+    transition: none;
+  }
+  .pdf-status .pdf-doc-action-btn:active,
+  .whole-doc-batch-pill:active {
+    transform: none;
+  }
 }
 .whole-doc-batch-pill[aria-pressed='true'] {
   background: var(--primary);

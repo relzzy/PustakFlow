@@ -66,6 +66,14 @@ export function WholeDocumentStudyModal({
     startPage: 1,
     endPage: undefined,
   });
+  const [retryCount, setRetryCount] = useState(0);
+  const [prevKey, setPrevKey] = useState(`${entry.id}:${initialAction}`);
+  const modalKey = `${entry.id}:${initialAction}`;
+  if (prevKey !== modalKey) {
+    setPrevKey(modalKey);
+    setAction(initialAction);
+    setRange({ startPage: 1, endPage: undefined });
+  }
   const [loaded, setLoaded] = useState<WholeDocPassageResult>();
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [loadError, setLoadError] = useState('');
@@ -99,7 +107,7 @@ export function WholeDocumentStudyModal({
           }),
           availability(signal).catch(() => ({
             model: '',
-            error: 'Unable to check Sarvam availability right now.',
+            error: 'Study assistant is temporarily unavailable. Check your connection.',
             maxBytes: 0,
           })),
         ]);
@@ -109,7 +117,7 @@ export function WholeDocumentStudyModal({
       } catch (err) {
         if (!signal.aborted) {
           setLoadError(
-            err instanceof Error ? err.message : 'Could not read this document locally.',
+            err instanceof Error ? err.message : 'Could not read this document.',
           );
         }
       }
@@ -119,7 +127,7 @@ export function WholeDocumentStudyModal({
       live = false;
       controller.abort();
     };
-  }, [open, entry, pdfDoc, range.startPage, range.endPage]);
+  }, [open, entry, pdfDoc, range.startPage, range.endPage, retryCount]);
 
   const selectRange = useCallback((next: WholeDocPageRange) => {
     setRange({ startPage: next.startPage, endPage: next.endPage });
@@ -247,14 +255,23 @@ export function WholeDocumentStudyModal({
         </div>
 
         {loadError ? (
-          <p role="alert">{loadError}</p>
+          <div className="whole-doc-error" role="alert">
+            <p>{loadError}</p>
+            <button
+              type="button"
+              className="button outline"
+              onClick={() => setRetryCount((c) => c + 1)}
+            >
+              Retry
+            </button>
+          </div>
         ) : !loaded ? (
           <div className="diagram-loading" role="status">
             <LoaderCircle aria-hidden="true" />
             <span>
               {progress && progress.total > 1
-                ? `Reading document locally (${progress.done} of ${progress.total} pages)…`
-                : 'Reading document locally…'}
+                ? `Preparing document (${progress.done} of ${progress.total} pages)…`
+                : 'Preparing document…'}
             </span>
           </div>
         ) : (

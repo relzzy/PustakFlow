@@ -78,7 +78,7 @@ export function Study({
     }
     check().catch(() => {
       if (!signal.aborted)
-        disable('Unable to check Sarvam. Check your connection and reopen Study.');
+        disable('Study assistant is temporarily unavailable. Check your connection.');
     });
     return () => {
       controller.abort();
@@ -194,7 +194,7 @@ export function Study({
   const location =
     (p.page ? 'Page ' + p.page : 'Notes') +
     (p.revision.startsWith('ocr-')
-      ? ' · Sarvam extraction'
+      ? ' · Extracted text'
       : p.revision === 'local-1' || !p.page
         ? ''
         : ' · Corrected text');
@@ -336,7 +336,7 @@ export function Study({
           </label>
           {translating && (
             <p className="lesson-hint" role="status">
-              Translating via Sarvam…
+              Translating…
             </p>
           )}
           {translateError && <p role="alert">{translateError}</p>}
@@ -374,8 +374,7 @@ export function Study({
           </span>
           <blockquote dir="auto">{p.parts.map((part) => part.text).join('\n\n')}</blockquote>
           <p className="disclosure">
-            Only the text shown above and its block IDs will be sent to Sarvam when you request an
-            explanation.
+            Answers stay grounded in this passage with clickable source quotes.
           </p>
           {busy ? (
             <div role="status">

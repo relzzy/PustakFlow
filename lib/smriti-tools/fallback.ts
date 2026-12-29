@@ -131,10 +131,12 @@ export function answerPlatformLocally(
       envVar: 'PUSTAKFLOW_ROOMS_ENABLED',
       desiredState,
       currentState: rooms.status,
-      explanation: `Live Rooms is controlled on the server via PUSTAKFLOW_ROOMS_ENABLED=1 (pilot decision: ${flags.roomsDecision}). Client chat cannot modify server env vars; update it in Vercel / .env.local and redeploy.`,
+      explanation: 'Study rooms are managed by the app team and can’t be toggled from your browser.',
     });
     lines.push(
-      `Live Rooms is currently ${flags.rooms ? 'ON' : 'OFF'} on this server. Because it is a server-wide setting, Smriti cannot flip PUSTAKFLOW_ROOMS_ENABLED from the browser — set PUSTAKFLOW_ROOMS_ENABLED=${desiredState === 'on' ? '1' : '0'} in your Vercel project env vars (or .env.local) and redeploy.`,
+      flags.rooms
+        ? 'Study rooms are already open for eligible accounts.'
+        : 'Study rooms aren’t open right now, and they can’t be turned on from your browser.',
     );
     toolCalls.push({ tool: 'navigate', route: '/rooms', label: 'Open Rooms', auto: false });
   } else if (askedToggle && /\b(?:progress sync|sync)\b/.test(q)) {
@@ -146,10 +148,12 @@ export function answerPlatformLocally(
       desiredState,
       currentState: sync.status,
       explanation:
-        'Cross-device progress sync is controlled by PUSTAKFLOW_SYNC_ENABLED=1 on the server.',
+        'Cross-device sync is managed automatically for signed-in accounts.',
     });
     lines.push(
-      `Progress Sync is currently ${flags.progressSync ? 'ON' : 'OFF'} on this server. Change PUSTAKFLOW_SYNC_ENABLED=${desiredState === 'on' ? '1' : '0'} in server environment variables to toggle it.`,
+      flags.progressSync
+        ? 'Cross-device sync is already available.'
+        : 'Cross-device sync isn’t turned on right now.',
     );
   } else if (askedToggle && /\b(?:school cohort|school pilot|cbse|minor)\b/.test(q)) {
     const school = byId.get('school-cohorts')!;
@@ -160,10 +164,12 @@ export function answerPlatformLocally(
       desiredState,
       currentState: school.status,
       explanation:
-        'School cohorts are locked behind PUSTAKFLOW_SCHOOL_PILOT_ENABLED pending guardian-consent and safety approval.',
+        'School cohorts stay separate from adult rooms and require dedicated safety and guardian approval before opening.',
     });
     lines.push(
-      `School Cohorts are currently ${flags.schoolPilot ? 'ON' : 'OFF'}. They stay isolated from adult rooms and require server-side safety approval before enabling.`,
+      flags.schoolPilot
+        ? 'School cohorts are open separately from adult study rooms.'
+        : 'School cohorts aren’t open yet. They stay separate from adult rooms until safety and guardian checks are complete.',
     );
   }
 
@@ -184,14 +190,14 @@ export function answerPlatformLocally(
         ? `Your saved track: ${context.tracks[0]}.`
         : 'You have not picked a learning path yet — choose one in Profile so Rooms can match your course.';
     const statusLine = flags.rooms
-      ? `Live Rooms is ON on this server${
+      ? `Study rooms are open${
           context.roomsSummary
             ? ` (${context.roomsSummary.joinedCount} joined, ${context.roomsSummary.availableCount} available)`
             : ''
         }.`
-      : `Live Rooms is built and visible in the main nav under Rooms (/rooms), but it is currently switched OFF on this server (PUSTAKFLOW_ROOMS_ENABLED=1 is not set; pilot decision: ${flags.roomsDecision}).`;
+      : 'Study rooms are in Rooms (/rooms), though they aren’t open right now.';
     const safetyLine = context.hasSchoolTrack
-      ? ' Because your track is a school/minor cohort, it is kept separate from adult Live Rooms until PUSTAKFLOW_SCHOOL_PILOT_ENABLED is approved.'
+      ? ' Because your track is a school track, it stays separate from adult study rooms.'
       : '';
     lines.push(`${statusLine} ${trackLine}${safetyLine}`);
     toolCalls.push({
@@ -259,16 +265,15 @@ export function answerPlatformLocally(
   // 8. Full platform feature status / capabilities overview
   if (/\b(?:status|flags?|features?|what(?:'s| is) (?:on|off|enabled|disabled)|what can you do|help|capabilities|tools|platform|overview)\b/.test(q)) {
     const serverSummary = [
-      `Live Rooms: ${flags.rooms ? 'ON' : 'OFF (PUSTAKFLOW_ROOMS_ENABLED)'}`,
-      `School Cohorts: ${flags.schoolPilot ? 'ON' : 'OFF (gated)'}`,
-      `Smriti AI: ${flags.smritiFollowup && flags.sarvamAi ? 'ON' : 'Local only'}`,
-      `Sarvam AI: ${flags.paidDisabled ? 'PAUSED' : flags.sarvamAi ? 'ON' : 'OFF'}`,
-      `Progress Sync: ${flags.progressSync ? 'ON' : 'OFF (PUSTAKFLOW_SYNC_ENABLED)'}`,
+      `Study rooms: ${flags.rooms ? 'open' : 'not open right now'}`,
+      `School cohorts: ${flags.schoolPilot ? 'open' : 'separate / not open yet'}`,
+      `Study assistant: ${flags.smritiFollowup && flags.sarvamAi ? 'ready' : 'library search only'}`,
+      `Cross-device sync: ${flags.progressSync ? 'on' : 'off'}`,
     ].join(' · ');
     const answer = [
-      `Here is the live platform status: ${serverSummary}.`,
-      `You have ${context.documentCount} local document${context.documentCount === 1 ? '' : 's'}, theme is ${context.appearance.theme}, language is ${context.language.toUpperCase()}.`,
-      'I can open pages, switch theme/font/text size, change language, update your study plan (hours, exam date, emergency sprint), update your display name when signed in, and show live status for server-gated features.',
+      `${serverSummary}.`,
+      `You have ${context.documentCount} document${context.documentCount === 1 ? '' : 's'}, theme is ${context.appearance.theme}, language is ${context.language.toUpperCase()}.`,
+      'I can open pages, switch theme, font, text size, or language, update your study plan (hours, exam date, emergency sprint), and update your display name when signed in.',
     ].join(' ');
     return {
       answer,
@@ -312,7 +317,7 @@ export function answerPlatformLocally(
   }
 
   return {
-    answer: `PustakFlow has Library (/), Today (/today), Study plan (/study-plan), Live Rooms (/rooms — currently ${flags.rooms ? 'ON' : 'OFF'}), and Profile (/profile). Ask me where any feature lives, its live status, or tell me to switch theme, language, font, or study plan settings.`,
+    answer: `PustakFlow has Library (/), Today (/today), Study plan (/study-plan), Rooms (/rooms), and Profile (/profile). Ask me where any feature lives, or tell me to switch theme, language, font, or study plan settings.`,
     toolCalls: sanitizeToolCalls(
       [
         { tool: 'navigate', route: '/rooms', label: 'Open Rooms', auto: false },

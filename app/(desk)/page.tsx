@@ -137,8 +137,8 @@ function EntryRow({ entry, onRemove }: { entry: Entry; onRemove: () => void }) {
             />
           ) : (
             <p>
-              “{entry.title}” will be removed along with its bookmarks, corrections and
-              explanations. This does not delete anything retained by Sarvam. This cannot be undone.
+              “{entry.title}” will be removed along with its bookmarks, corrections, and saved
+              explanations. This cannot be undone.
             </p>
           )}
           <div className="actions">

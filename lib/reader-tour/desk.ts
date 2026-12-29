@@ -56,7 +56,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
     ],
     library: [
       'Your own bookshelf',
-      'This is where your books and notes live. They stay in this browser. You choose which passages to send for AI help.',
+      'This is where your books and notes live. Open any document to read, diagram, explain, or quiz yourself.',
       'Open Library',
     ],
     add: [
@@ -100,7 +100,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
     ],
     library: [
       'आपकी लाइब्रेरी',
-      'आपकी किताबें और नोट्स इस ब्राउज़र में रहते हैं। AI को कौन सा अंश भेजना है, आप तय करें।',
+      'यहाँ आपकी किताबें और नोट्स रहते हैं। किसी भी दस्तावेज़ को खोलकर पढ़ें, आरेख बनाएँ या क्विज़ हल करें।',
       'Library खोलें',
     ],
     add: [
@@ -144,7 +144,7 @@ export const dialogue: Record<TourLanguage, Dialogue> = {
     ],
     library: [
       'ನಿಮ್ಮ ಗ್ರಂಥಾಲಯ',
-      'ನಿಮ್ಮ ಪುಸ್ತಕಗಳು ಮತ್ತು ಟಿಪ್ಪಣಿಗಳು ಈ ಬ್ರೌಸರ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ. AI ಗೆ ಯಾವ ಭಾಗ ಕಳುಹಿಸಬೇಕೆಂದು ನೀವೇ ಆಯ್ಕೆಮಾಡಿ.',
+      'ನಿಮ್ಮ ಪುಸ್ತಕಗಳು ಮತ್ತು ಟಿಪ್ಪಣಿಗಳು ಇಲ್ಲಿವೆ. ಓದಲು, ರೇಖಾಚಿತ್ರ ರಚಿಸಲು ಅಥವಾ ರಸಪ್ರಶ್ನೆಗೆ ಯಾವುದೇ ದಾಖಲೆ ತೆರೆಯಿರಿ.',
       'Library ತೆರೆಯಿರಿ',
     ],
     add: [

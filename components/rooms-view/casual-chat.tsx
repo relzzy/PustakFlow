@@ -210,14 +210,16 @@ export function CasualChat({
           <h1 className="pf-cc-title" dir="auto">
             {room.title}
           </h1>
-          <p className="pf-cc-status">
-            <span className={offline ? "pf-cc-dotOffline" : "pf-cc-dotOnline"} aria-hidden="true" />
-            {offline
-              ? 'Offline'
-              : memberState?.alias
-                ? `Live · you’re ${memberState.alias}`
-                : 'Live'}
-          </p>
+          {(offline || memberState?.alias) && (
+            <p className="pf-cc-status">
+              {offline && <span className="pf-cc-dotOffline" aria-hidden="true" />}
+              {offline
+                ? 'Offline'
+                : memberState?.alias
+                  ? `You’re ${memberState.alias}`
+                  : null}
+            </p>
+          )}
         </div>
         <div className="pf-cc-headActions">
           <button
