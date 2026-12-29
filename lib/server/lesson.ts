@@ -67,7 +67,7 @@ function buildSystemPrompt(
 
 async function generate(request: LessonRequest, signal: AbortSignal): Promise<LessonResponse> {
   const { parts, mode, language } = request;
-  const target = language === 'kn' || language === 'hi' ? language : undefined;
+  const target = language !== 'en' ? language : undefined;
   const totalChars = parts.reduce((sum, p) => sum + p.text.length, 0);
   const isBatch = totalChars > 6000;
   const sources = lessonSources(parts);

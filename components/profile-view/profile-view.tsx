@@ -78,9 +78,8 @@ export function ProfileView({
   const displayNameId = `${idPrefix}-display-name`;
   const displayNameHintId = `${idPrefix}-display-name-hint`;
   const displayNameErrorId = `${idPrefix}-display-name-error`;
-  const languageLegendId = `${idPrefix}-language-legend`;
+  const languageSelectId = `${idPrefix}-language-select`;
   const languageHintId = `${idPrefix}-language-hint`;
-  const radioName = `${idPrefix}-language`;
   const accountHeadingId = `${idPrefix}-account-heading`;
   const preferencesHeadingId = `${idPrefix}-preferences-heading`;
   const pathsHeadingId = `${idPrefix}-paths-heading`;
@@ -343,49 +342,33 @@ export function ProfileView({
                 </div>
               ) : (
                 <>
-                  <fieldset
-                    className={styles.fieldset}
-                    disabled={!controls.canEdit}
-                    aria-describedby={languageHintId}
-                  >
-                    <legend id={languageLegendId} className={styles.legend}>
+                  <div className={styles.fieldGroup}>
+                    <label htmlFor={languageSelectId} className={styles.label}>
                       Explanation language
-                    </legend>
-                    <div className={styles.languageGrid}>
-                      {PROFILE_LANGUAGES.map((option) => {
-                        const selected = value.language === option.code;
-                        return (
-                          <label
-                            key={option.code}
-                            className={joinClasses(
-                              styles.languageOption,
-                              selected && styles.languageOptionSelected,
-                              !controls.canEdit && styles.languageOptionDisabled,
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              name={radioName}
-                              value={option.code}
-                              checked={selected}
-                              onChange={() => handleLanguageChange(option.code)}
-                              disabled={!controls.canEdit}
-                              className={styles.radioInput}
-                            />
-                            <span className={styles.languageNative} lang={option.langTag}>
-                              {option.nativeLabel}
-                            </span>
-                            <span className={styles.languageSub}>
-                              {option.nativeLabel !== option.label ? option.label : 'Default'}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
+                    </label>
+                    <select
+                      id={languageSelectId}
+                      name="language"
+                      className={styles.select}
+                      value={value.language}
+                      onChange={(event) =>
+                        handleLanguageChange(event.target.value as ProfileLanguage)
+                      }
+                      disabled={!controls.canEdit}
+                      aria-describedby={languageHintId}
+                    >
+                      {PROFILE_LANGUAGES.map((option) => (
+                        <option key={option.code} value={option.code} lang={option.langTag}>
+                          {option.nativeLabel !== option.label
+                            ? `${option.nativeLabel} — ${option.label}`
+                            : option.label}
+                        </option>
+                      ))}
+                    </select>
                     <p id={languageHintId} className={styles.hint}>
-                      Used for explanations, quizzes, and study guidance.
+                      Used for explanations, visual lessons, quizzes, translation, and voice.
                     </p>
-                  </fieldset>
+                  </div>
 
                   {appearance ? <div className={styles.appearanceSlot}>{appearance}</div> : null}
 

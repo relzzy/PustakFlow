@@ -35,7 +35,19 @@ export const SMRITI_MAX_RETRIES = 1;
 export const SMRITI_ABORT_REASON = 'smriti_aborted' as const;
 export const SMRITI_TIMEOUT_REASON = 'smriti_timeout' as const;
 
-export const SMRITI_LANGUAGES = ['en', 'kn', 'hi'] as const;
+export const SMRITI_LANGUAGES = [
+  'en',
+  'hi',
+  'bn',
+  'ta',
+  'te',
+  'kn',
+  'ml',
+  'mr',
+  'gu',
+  'pa',
+  'od',
+] as const;
 export type SmritiLanguage = (typeof SMRITI_LANGUAGES)[number];
 
 export const SMRITI_LEVELS = ['simple', 'standard', 'deep'] as const;

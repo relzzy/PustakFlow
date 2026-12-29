@@ -28,9 +28,9 @@ function isButtonDisabled(html: string, labelText: string): boolean {
 }
 
 function isRadioChecked(html: string, value: string): boolean {
-  const match = html.match(new RegExp(`<input[^>]*type="radio"[^>]*value="${value}"[^>]*>`));
-  assert.ok(match, `Expected radio input with value="${value}"`);
-  return /\schecked(?:=|(?:\s|>))/.test(match[0]);
+  const match = html.match(new RegExp(`<option[^>]*value="${value}"[^>]*>`));
+  assert.ok(match, `Expected language option with value="${value}"`);
+  return /\sselected(?:=|(?:\s|>))/.test(match[0]);
 }
 
 // 1. Pending state: zero stale identity, disabled sign-out, no error alert, no stale paths

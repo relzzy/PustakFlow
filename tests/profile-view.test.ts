@@ -99,24 +99,31 @@ test('display name validation accepts trimmed English, Kannada, Hindi, ZWNJ, and
   assert.ok(countGraphemes(LONG_DEVANAGARI_CONJUNCT) <= MAX_DISPLAY_NAME_GRAPHEMES);
 });
 
-test('profile language helpers and draft validation cover en, kn, and hi strictly', () => {
+test('profile language helpers and draft validation cover all 11 supported languages strictly', () => {
   assert.deepEqual(
     PROFILE_LANGUAGES.map((l) => l.code),
-    ['en', 'kn', 'hi'],
+    ['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od'],
   );
-  assert.equal(isProfileLanguage('en'), true);
-  assert.equal(isProfileLanguage('kn'), true);
-  assert.equal(isProfileLanguage('hi'), true);
+  for (const code of ['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od']) {
+    assert.equal(isProfileLanguage(code), true, `Expected ${code} to be supported`);
+  }
   assert.equal(isProfileLanguage('fr'), false);
   assert.equal(getLanguageLabel('kn'), 'ಕನ್ನಡ (Kannada)');
   assert.equal(getLanguageLabel('hi'), 'हिन्दी (Hindi)');
+  assert.equal(getLanguageLabel('ta'), 'தமிழ் (Tamil)');
 
   const valid = validateProfileDraft(KANNADA_PROFILE);
   assert.equal(valid.ok, true);
 
+  const validTamil = validateProfileDraft({
+    displayName: 'Asha',
+    language: 'ta',
+  });
+  assert.equal(validTamil.ok, true);
+
   const badLang = validateProfileDraft({
     displayName: 'Asha',
-    language: 'ta' as 'en',
+    language: 'fr' as 'en',
   });
   assert.equal(badLang.ok, false);
   if (!badLang.ok) assert.equal(badLang.languageOk, false);

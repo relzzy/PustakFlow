@@ -29,7 +29,7 @@ export const smritiPlatformContextSchema = z
   .object({
     signedIn: z.boolean(),
     displayName: z.string().max(80).optional(),
-    language: z.enum(['en', 'kn', 'hi']),
+    language: z.enum(['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od']),
     tracks: z.array(z.string().max(160)).max(6).default([]),
     hasSchoolTrack: z.boolean().default(false),
     documentCount: z.number().int().min(0).max(5000).default(0),
@@ -104,7 +104,7 @@ export const smritiToolCallSchema = z.discriminatedUnion('tool', [
   z
     .object({
       tool: z.literal('set_language'),
-      language: z.enum(['en', 'kn', 'hi']),
+      language: z.enum(['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od']),
     })
     .strict(),
   z
@@ -138,7 +138,7 @@ export type SmritiToolCall = z.infer<typeof smritiToolCallSchema>;
 export const smritiPlatformRequestSchema = z
   .object({
     question: z.string().trim().min(1).max(500),
-    language: z.enum(['en', 'kn', 'hi']).default('en'),
+    language: z.enum(['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od']).default('en'),
     context: smritiPlatformContextSchema,
   })
   .strict();
@@ -227,7 +227,7 @@ export function sanitizeToolCalls(
 export const SMRITI_PLATFORM_TOOL_DESCRIPTIONS = [
   'navigate(route, label, auto): Open an internal PustakFlow route (/, /today, /study-plan, /rooms, /profile, /auth, or /read/<docId>). Set auto=true only when the user explicitly asked to open/go to a page right now.',
   'set_appearance(theme?, font?, size?, spacing?, width?): Update Paper/Night theme, Serif/Sans font, text size (-2..6), spacing (Tight|Regular|Loose), or width (Narrow|Medium|Wide).',
-  'set_language(language): Switch interface/answer language (en, kn, or hi).',
+  'set_language(language): Switch interface/answer language (en, hi, bn, ta, te, kn, ml, mr, gu, pa, or od).',
   'update_study_plan(examDate?, hoursPerDay?, examTomorrow?): Update local study plan settings (YYYY-MM-DD date, 0.5..12h in 0.5h steps, emergency sprint boolean).',
   'update_display_name(displayName): Update display name for a signed-in user.',
   'report_server_flag(featureId, envVar, desiredState, currentState, explanation): Use whenever the user asks to enable/disable a server-gated feature flag. Never claim you flipped a server environment variable.',
@@ -271,7 +271,13 @@ export const smritiPlatformModelSchema = {
                 anyOf: [{ type: 'string', enum: ['Narrow', 'Medium', 'Wide'] }, { type: 'null' }],
               },
               language: {
-                anyOf: [{ type: 'string', enum: ['en', 'kn', 'hi'] }, { type: 'null' }],
+                anyOf: [
+                  {
+                    type: 'string',
+                    enum: ['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od'],
+                  },
+                  { type: 'null' },
+                ],
               },
               examDate: { anyOf: [{ type: 'string' }, { type: 'null' }] },
               hoursPerDay: { anyOf: [{ type: 'number' }, { type: 'null' }] },

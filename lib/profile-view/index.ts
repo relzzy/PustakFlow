@@ -1,4 +1,15 @@
-export type ProfileLanguage = 'en' | 'kn' | 'hi';
+export type ProfileLanguage =
+  | 'en'
+  | 'hi'
+  | 'bn'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'ml'
+  | 'mr'
+  | 'gu'
+  | 'pa'
+  | 'od';
 
 export type ProfileLevel = 'simple' | 'standard' | 'deep';
 
@@ -34,8 +45,16 @@ export type ProfileLanguageOption = {
 
 export const PROFILE_LANGUAGES: readonly ProfileLanguageOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', langTag: 'en' },
-  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', langTag: 'kn' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', langTag: 'hi' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', langTag: 'bn' },
+  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', langTag: 'ta' },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', langTag: 'te' },
+  { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', langTag: 'kn' },
+  { code: 'ml', label: 'Malayalam', nativeLabel: 'മലയാളം', langTag: 'ml' },
+  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', langTag: 'mr' },
+  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', langTag: 'gu' },
+  { code: 'pa', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', langTag: 'pa' },
+  { code: 'od', label: 'Odia', nativeLabel: 'ଓଡ଼ିଆ', langTag: 'od' },
 ] as const;
 
 export const PROFILE_LEVELS: readonly ProfileLevelOption[] = [
@@ -111,8 +130,10 @@ export type ProfileControls = {
   statusText: string;
 };
 
+const PROFILE_LANGUAGE_CODES = new Set<string>(PROFILE_LANGUAGES.map((o) => o.code));
+
 export function isProfileLanguage(value: unknown): value is ProfileLanguage {
-  return value === 'en' || value === 'kn' || value === 'hi';
+  return typeof value === 'string' && PROFILE_LANGUAGE_CODES.has(value);
 }
 
 export function isProfileLevel(value: unknown): value is ProfileLevel {
@@ -234,7 +255,7 @@ export function validateProfilePreferences(
 
   if (prefs.interfaceLanguage !== undefined) {
     if (!isProfileLanguage(prefs.interfaceLanguage)) {
-      errors.interfaceLanguage = 'Choose English, Kannada, or Hindi.';
+      errors.interfaceLanguage = 'Choose a supported language.';
     } else {
       value.interfaceLanguage = prefs.interfaceLanguage;
     }
@@ -242,7 +263,7 @@ export function validateProfilePreferences(
 
   if (prefs.explanationLanguage !== undefined) {
     if (!isProfileLanguage(prefs.explanationLanguage)) {
-      errors.explanationLanguage = 'Choose English, Kannada, or Hindi.';
+      errors.explanationLanguage = 'Choose a supported language.';
     } else {
       value.explanationLanguage = prefs.explanationLanguage;
     }
@@ -371,7 +392,7 @@ export function validateProfileDraft(draft: ProfileDraft): ProfileDraftValidatio
     ok: false,
     displayName,
     languageOk,
-    languageMessage: languageOk ? undefined : 'Choose English, Kannada, or Hindi.',
+    languageMessage: languageOk ? undefined : 'Choose a supported language.',
   };
 }
 

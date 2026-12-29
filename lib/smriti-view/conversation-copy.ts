@@ -349,7 +349,8 @@ const HI_COPY: SmritiConversationCopy = {
   },
 };
 
-export const SMRITI_CONVERSATION_COPY: Record<SmritiLanguage, SmritiConversationCopy> = {
+export const SMRITI_CONVERSATION_COPY: Partial<Record<SmritiLanguage, SmritiConversationCopy>> &
+  Record<'en' | 'kn' | 'hi', SmritiConversationCopy> = {
   en: EN_COPY,
   kn: KN_COPY,
   hi: HI_COPY,

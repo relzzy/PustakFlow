@@ -256,7 +256,11 @@ export function TodayHost() {
       {showImportHint && (
         <ReaderTour
           checkpoint={tour}
-          language={preferences.language}
+          language={
+            preferences.language === 'kn' || preferences.language === 'hi'
+              ? preferences.language
+              : 'en'
+          }
           inline
           onEvent={(event) => {
             void saveTourCheckpoint(nextTourCheckpoint(checkpoint, event));

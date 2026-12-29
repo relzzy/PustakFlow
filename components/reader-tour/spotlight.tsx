@@ -81,7 +81,8 @@ function Guide({ step, waiting, onLeave }: { step: Step; waiting: boolean; onLea
   const { preferences } = useAccount();
   const { saveTourCheckpoint } = useTourCheckpoint();
   const [dismissed, setDismissed] = useState(false);
-  const language = preferences.language;
+  const language =
+    preferences.language === 'kn' || preferences.language === 'hi' ? preferences.language : 'en';
   const copy = dialogue[language];
   const [title, line, action] = copy[step];
   const root = useRef<HTMLDivElement>(null);

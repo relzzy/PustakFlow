@@ -57,8 +57,16 @@ function smritiErrorReply(
 
 const languageInstructions: Record<SmritiLanguage, string> = {
   en: 'Write answer, reason, and suggestions in clear English.',
-  kn: 'Write answer, reason, and suggestions in clear Kannada (ಕನ್ನಡ). Preserve source identifiers.',
   hi: 'Write answer, reason, and suggestions in clear Hindi (हिन्दी). Preserve source identifiers.',
+  bn: 'Write answer, reason, and suggestions in clear Bengali (বাংলা). Preserve source identifiers.',
+  ta: 'Write answer, reason, and suggestions in clear Tamil (தமிழ்). Preserve source identifiers.',
+  te: 'Write answer, reason, and suggestions in clear Telugu (తెలుగు). Preserve source identifiers.',
+  kn: 'Write answer, reason, and suggestions in clear Kannada (ಕನ್ನಡ). Preserve source identifiers.',
+  ml: 'Write answer, reason, and suggestions in clear Malayalam (മലയാളം). Preserve source identifiers.',
+  mr: 'Write answer, reason, and suggestions in clear Marathi (मराठी). Preserve source identifiers.',
+  gu: 'Write answer, reason, and suggestions in clear Gujarati (ગુજરાતી). Preserve source identifiers.',
+  pa: 'Write answer, reason, and suggestions in clear Punjabi (ਪੰਜਾਬੀ). Preserve source identifiers.',
+  od: 'Write answer, reason, and suggestions in clear Odia (ଓଡ଼ିଆ). Preserve source identifiers.',
 };
 
 const levelInstructions: Record<SmritiLevel, string> = {

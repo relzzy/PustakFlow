@@ -15,7 +15,9 @@ const privacySettingsPatchSchema = z
     memoryPaused: z.boolean().optional(),
     clearOnSignOut: z.boolean().optional(),
     optInProgressSync: z.boolean().optional(),
-    explanationLanguage: z.enum(['en', 'kn', 'hi']).optional(),
+    explanationLanguage: z
+      .enum(['en', 'hi', 'bn', 'ta', 'te', 'kn', 'ml', 'mr', 'gu', 'pa', 'od'])
+      .optional(),
     level: z.enum(['simple', 'standard', 'deep']).optional(),
   })
   .strict();

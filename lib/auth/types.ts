@@ -1,4 +1,15 @@
-export type SupportedLanguage = 'en' | 'kn' | 'hi';
+export type SupportedLanguage =
+  | 'en'
+  | 'hi'
+  | 'bn'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'ml'
+  | 'mr'
+  | 'gu'
+  | 'pa'
+  | 'od';
 
 export type LearningPath = {
   role: string;

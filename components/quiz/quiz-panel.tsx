@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, HelpCircle, Lightbulb, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import type { Passage } from '@/lib/explanation';
 import {
+  QUIZ_LANGUAGE_LABELS,
   quizCounts,
   quizLanguages,
   resolveAdaptResponse,
@@ -31,11 +32,7 @@ import {
 } from '@/lib/integration/review-store';
 import { summarizeMastery } from './mastery';
 
-const languageNames: Record<QuizLanguage, string> = {
-  en: 'English',
-  kn: 'ಕನ್ನಡ',
-  hi: 'हिन्दी',
-};
+const languageNames: Record<QuizLanguage, string> = QUIZ_LANGUAGE_LABELS;
 
 const statusLabels = {
   weak: 'Weak',
@@ -284,21 +281,21 @@ export function QuizPanel({
                 ))}
               </div>
             </fieldset>
-            <fieldset>
-              <legend>Language</legend>
-              <div className="segments" role="group" aria-label="Quiz language">
+            <label>
+              Language
+              <select
+                aria-label="Quiz language"
+                disabled={busy}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as QuizLanguage)}
+              >
                 {quizLanguages.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={language === value}
-                    onClick={() => setLanguage(value)}
-                  >
+                  <option key={value} value={value}>
                     {languageNames[value]}
-                  </button>
+                  </option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </label>
           </div>
 
           <span className="source-label">

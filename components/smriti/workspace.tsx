@@ -48,7 +48,19 @@ type Props = {
 };
 type Exchange = { question: string; answer: SmritiGroundedResponse };
 type Results = { matches: Match[]; incomplete: boolean };
-const languages = { en: 'English', kn: 'ಕನ್ನಡ', hi: 'हिन्दी' };
+const languages = {
+  en: 'English',
+  hi: 'हिन्दी',
+  bn: 'বাংলা',
+  ta: 'தமிழ்',
+  te: 'తెలుగు',
+  kn: 'ಕನ್ನಡ',
+  ml: 'മലയാളം',
+  mr: 'मराठी',
+  gu: 'ગુજરાતી',
+  pa: 'ਪੰਜਾਬੀ',
+  od: 'ଓଡ଼ିଆ',
+} as const;
 const shortCuts = [
   { key: 'next', label: 'What should I study next?', icon: BookOpen },
   { key: 'today', label: 'Show today’s plan', icon: CalendarDays },
