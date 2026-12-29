@@ -42,6 +42,7 @@ import type {
   RoomSummary,
   RoomsBusyState,
 } from './types';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 import { CASUAL_CHAT_STYLES } from './casual-chat-styles';
 
 const SENDER_COLORS = ['#2f6f5e', '#8b5e3c', '#3d5a80', '#7b4b94', '#b5654d', '#2b7a78'];
@@ -69,16 +70,16 @@ function formatTime(iso: string): string {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-function formatDay(iso: string): string {
+function formatDay(iso: string, locale = 'en'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
   const key = (dt: Date) => `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
-  if (key(d) === key(now)) return 'Today';
+  if (key(d) === key(now)) return pageCopy('common.today', locale);
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (key(d) === key(y)) return 'Yesterday';
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  if (key(d) === key(y)) return pageCopy('common.yesterday', locale);
+  return d.toLocaleDateString(locale === 'od' ? 'or-IN' : locale, { month: 'short', day: 'numeric' });
 }
 
 function initials(alias: string): string {
@@ -105,6 +106,7 @@ export function CasualChat({
   onFetchOlder,
   onMute,
   onReport,
+  locale: localeProp,
 }: {
   room: RoomSummary;
   messages: readonly RoomMessage[];
@@ -124,7 +126,10 @@ export function CasualChat({
   onFetchOlder: (roomId: string) => void;
   onMute: (roomId: string, muted: boolean) => void;
   onReport: (intent: RoomReportIntent) => void;
+  locale?: string;
 }) {
+  const hookLocale = usePageLocale();
+  const locale = localeProp ?? hookLocale;
   const [draft, setDraft] = useState('');
   const [draftError, setDraftError] = useState<string | undefined>(undefined);
   const [replyToId, setReplyToId] = useState<string | undefined>(undefined);
@@ -191,7 +196,7 @@ export function CasualChat({
     if (inputRef.current) inputRef.current.style.height = 'auto';
   }
 
-  const notice = errorMessage ?? (restricted ? 'Messaging is disabled in this room.' : undefined);
+  const notice = errorMessage ?? (restricted ? pageCopy('rooms.messagingDisabled', locale) : undefined);
   const activeCount = staged.length;
   const canAttach =
     Boolean(onUploadAttachment) &&
@@ -214,9 +219,9 @@ export function CasualChat({
             <p className="pf-cc-status">
               {offline && <span className="pf-cc-dotOffline" aria-hidden="true" />}
               {offline
-                ? 'Offline'
+                ? pageCopy('rooms.offline', locale)
                 : memberState?.alias
-                  ? `You’re ${memberState.alias}`
+                  ? pageCopy('rooms.youAre', locale, { alias: memberState.alias })
                   : null}
             </p>
           )}
@@ -225,8 +230,8 @@ export function CasualChat({
           <button
             type="button"
             className="pf-cc-iconBtn"
-            aria-label={muted ? 'Unmute room' : 'Mute room'}
-            title={muted ? 'Unmute' : 'Mute'}
+            aria-label={muted ? pageCopy('common.unmute', locale) : pageCopy('common.mute', locale)}
+            title={muted ? pageCopy('common.unmute', locale) : pageCopy('common.mute', locale)}
             onClick={() => {
               const next = !muted;
               setMuted(next);
@@ -238,8 +243,8 @@ export function CasualChat({
           <button
             type="button"
             className="pf-cc-iconBtn"
-            aria-label="Room info"
-            title="Room info"
+            aria-label={pageCopy('rooms.roomInfo', locale)}
+            title={pageCopy('rooms.roomInfo', locale)}
             aria-expanded={infoOpen}
             onClick={() => setInfoOpen((v) => !v)}
           >
@@ -249,7 +254,7 @@ export function CasualChat({
       </header>
 
       {infoOpen && (
-        <div className="pf-cc-infoPopover" role="dialog" aria-label="Room details">
+        <div className="pf-cc-infoPopover" role="dialog" aria-label={pageCopy('rooms.roomInfo', locale)}>
           <p>
             <strong>{room.title}</strong>
             <br />
@@ -261,7 +266,7 @@ export function CasualChat({
             ))}
           </ul>
           <Link href={changeTrackHref} className="pf-cc-changeTrackLink">
-            Change track in Profile →
+            {pageCopy('rooms.changeTrackProfile', locale)} →
           </Link>
         </div>
       )}
@@ -286,21 +291,19 @@ export function CasualChat({
             disabled={busy?.fetchingOlder}
             onClick={() => onFetchOlder(room.roomId)}
           >
-            {busy?.fetchingOlder ? 'Loading…' : 'Load earlier messages'}
+            {busy?.fetchingOlder ? pageCopy('common.loading', locale) : pageCopy('rooms.loadEarlier', locale)}
           </button>
         )}
 
         {ordered.length === 0 ? (
           <div className="pf-cc-empty">
-            <h3>Say hi</h3>
-            <p>
-              You’re in {room.title}. Ask a doubt, share study notes, or drop an image or PDF.
-            </p>
+            <h3>{pageCopy('rooms.sayHi', locale)}</h3>
+            <p>{pageCopy('rooms.emptyRoomBody', locale, { title: room.title })}</p>
           </div>
         ) : (
           ordered.map((msg, idx) => {
-            const day = formatDay(msg.serverTimestamp);
-            const prevDay = idx > 0 ? formatDay(ordered[idx - 1].serverTimestamp) : '';
+            const day = formatDay(msg.serverTimestamp, locale);
+            const prevDay = idx > 0 ? formatDay(ordered[idx - 1].serverTimestamp, locale) : '';
             const showDay = day && day !== prevDay;
             const self = Boolean(msg.isSelf);
             const color = aliasColor(msg.alias);
@@ -343,7 +346,7 @@ export function CasualChat({
                       )}
 
                       {msg.deleted ? (
-                        <p className="pf-cc-deleted">Message removed</p>
+                        <p className="pf-cc-deleted">{pageCopy('rooms.msgDeleted', locale)}</p>
                       ) : (
                         <>
                           {msg.attachments && msg.attachments.length > 0 && (
@@ -397,7 +400,7 @@ export function CasualChat({
                         {formatTime(msg.serverTimestamp)}
                         {self &&
                           (msg.status === 'pending' ? (
-                            <Clock size={11} aria-label="Sending" />
+                            <Clock size={11} aria-label={pageCopy('rooms.sending', locale)} />
                           ) : msg.status === 'failed' ? (
                             <button
                               type="button"
@@ -406,12 +409,12 @@ export function CasualChat({
                                 onRetry({ roomId: room.roomId, clientSendId: msg.clientSendId })
                               }
                             >
-                              <RotateCcw size={11} /> Retry
+                              <RotateCcw size={11} /> {pageCopy('common.retry', locale)}
                             </button>
                           ) : msg.status === 'sent' ? (
-                            <CheckCheck size={13} aria-label="Sent" />
+                            <CheckCheck size={13} aria-label={pageCopy('rooms.sent', locale)} />
                           ) : (
-                            <Check size={12} aria-label="Sent" />
+                            <Check size={12} aria-label={pageCopy('rooms.sent', locale)} />
                           ))}
                       </span>
                     </article>
@@ -421,8 +424,8 @@ export function CasualChat({
                         <button
                           type="button"
                           className="pf-cc-tinyBtn"
-                          aria-label={`Reply to ${msg.alias}`}
-                          title="Reply"
+                          aria-label={pageCopy('common.reply', locale)}
+                          title={pageCopy('common.reply', locale)}
                           onClick={() => {
                             setReplyToId(msg.messageId);
                             inputRef.current?.focus();
@@ -434,8 +437,8 @@ export function CasualChat({
                           <button
                             type="button"
                             className="pf-cc-tinyBtn"
-                            aria-label={`Report message from ${msg.alias}`}
-                            title="Report"
+                            aria-label={pageCopy('common.report', locale)}
+                            title={pageCopy('common.report', locale)}
                             onClick={() => {
                               setReportingMsg(msg);
                               setReportNote('');
@@ -457,25 +460,25 @@ export function CasualChat({
       <footer className="pf-cc-composerZone">
         {reportingMsg && (
           <div className="pf-cc-reportBox">
-            <span>Report message from {reportingMsg.alias}</span>
+            <span>{pageCopy('rooms.reportFrom', locale, { alias: reportingMsg.alias })}</span>
             <select value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
-              <option value="spam">Spam</option>
-              <option value="harassment">Harassment</option>
-              <option value="privacy">Personal info</option>
-              <option value="unsafe-content">Unsafe content</option>
-              <option value="off-topic">Off topic</option>
-              <option value="other">Other</option>
+              <option value="spam">{pageCopy('rooms.reasonSpam', locale)}</option>
+              <option value="harassment">{pageCopy('rooms.reasonHarassment', locale)}</option>
+              <option value="privacy">{pageCopy('rooms.reasonPrivacy', locale)}</option>
+              <option value="unsafe-content">{pageCopy('rooms.reasonUnsafe', locale)}</option>
+              <option value="off-topic">{pageCopy('rooms.reasonOffTopic', locale)}</option>
+              <option value="other">{pageCopy('rooms.reasonOther', locale)}</option>
             </select>
             <input
               type="text"
-              placeholder="Optional note"
+              placeholder={pageCopy('rooms.optionalNote', locale)}
               value={reportNote}
               maxLength={240}
               onChange={(e) => setReportNote(e.target.value)}
             />
             <div className="pf-cc-reportActions">
               <button type="button" onClick={() => setReportingMsg(null)}>
-                Cancel
+                {pageCopy('common.cancel', locale)}
               </button>
               <button
                 type="button"
@@ -491,7 +494,7 @@ export function CasualChat({
                   setReportingMsg(null);
                 }}
               >
-                Send report
+                {pageCopy('rooms.sendReport', locale)}
               </button>
             </div>
           </div>
@@ -503,7 +506,11 @@ export function CasualChat({
             <span>
               <strong>{replyTarget.alias}:</strong> {replyTarget.body.slice(0, 80)}
             </span>
-            <button type="button" aria-label="Cancel reply" onClick={() => setReplyToId(undefined)}>
+            <button
+              type="button"
+              aria-label={pageCopy('rooms.cancelReply', locale)}
+              onClick={() => setReplyToId(undefined)}
+            >
               <X size={15} />
             </button>
           </div>
@@ -553,8 +560,8 @@ export function CasualChat({
             <button
               type="button"
               className="pf-cc-attachBtn"
-              aria-label="Attach image or PDF"
-              title="Attach image or PDF"
+              aria-label={pageCopy('rooms.attach', locale)}
+              title={pageCopy('rooms.attach', locale)}
               disabled={!canAttach}
               onClick={() => fileRef.current?.click()}
             >
@@ -565,8 +572,8 @@ export function CasualChat({
               rows={1}
               maxLength={MAX_MESSAGE_LENGTH}
               className="pf-cc-input"
-              placeholder={offline ? 'Offline' : 'Message'}
-              aria-label="Message"
+              placeholder={offline ? pageCopy('rooms.offline', locale) : pageCopy('rooms.messagePlaceholder', locale)}
+              aria-label={pageCopy('rooms.messagePlaceholder', locale)}
               disabled={disabled}
               value={draft}
               onChange={(e) => {
@@ -585,7 +592,7 @@ export function CasualChat({
           <button
             type="submit"
             className="pf-cc-sendBtn"
-            aria-label="Send message"
+            aria-label={pageCopy('rooms.sendMessage', locale)}
             disabled={disabled || busy?.sending || (!draft.trim() && staged.length === 0)}
           >
             <Send size={19} />

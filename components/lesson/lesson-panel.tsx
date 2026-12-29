@@ -15,6 +15,7 @@ import type { Citation } from '@/lib/source';
 import { Button } from '../ui';
 import type { TtsHandler } from '../voice/types';
 import { LessonView } from './lesson-view';
+import { pageCopy, usePageLocale, type PageCopyKey } from '@/lib/interface-copy/page-copy';
 
 export type LessonRequestHandler = (args: {
   passage: Passage;
@@ -30,22 +31,22 @@ export type LessonCacheLookup = (args: {
   signal: AbortSignal;
 }) => Promise<VerifiedLesson | undefined>;
 
-const modeNames: Record<LessonMode, string> = {
-  visual: 'Visual',
-  simplified: 'Explanation',
-  exam: 'Exam ready',
+const modeNameKeys: Record<LessonMode, PageCopyKey> = {
+  visual: 'study.visual',
+  simplified: 'study.explanation',
+  exam: 'study.examReady',
 };
 
-const modeCtaLabels: Record<LessonMode, string> = {
-  visual: 'Create visual diagram',
-  simplified: 'Create explanation',
-  exam: 'Create exam-ready guide',
+const modeCtaKeys: Record<LessonMode, PageCopyKey> = {
+  visual: 'lesson.createVisual',
+  simplified: 'lesson.createExplanation',
+  exam: 'lesson.createExam',
 };
 
-const modeLoadingLabels: Record<LessonMode, string> = {
-  visual: 'Building visual diagram…',
-  simplified: 'Building explanation…',
-  exam: 'Building exam-ready guide…',
+const modeLoadingKeys: Record<LessonMode, PageCopyKey> = {
+  visual: 'lesson.loadingVisual',
+  simplified: 'lesson.loadingExplanation',
+  exam: 'lesson.loadingExam',
 };
 
 const languageNames: Record<LessonLanguage, string> = LESSON_LANGUAGE_LABELS;
@@ -67,8 +68,10 @@ export function LessonPanel({
   onSpeak?: TtsHandler;
   initialMode?: LessonMode;
 }) {
+  const locale = usePageLocale();
   const [mode, setMode] = useState<LessonMode>(initialMode);
-  const [language, setLanguage] = useState<LessonLanguage>('en');
+  const [languageOverride, setLanguageOverride] = useState<LessonLanguage | null>(null);
+  const language: LessonLanguage = languageOverride ?? locale;
   const [lesson, setLesson] = useState<VerifiedLesson>();
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -92,12 +95,12 @@ export function LessonPanel({
   }, [loadCachedLesson, p, mode, language]);
 
   const location =
-    (p.page ? 'Page ' + p.page : 'Notes') +
+    (p.page ? pageCopy('common.pageLabel', locale, { page: p.page }) : pageCopy('common.notesLabel', locale)) +
     (p.revision.startsWith('ocr-')
-      ? ' · Extracted text'
+      ? ' · ' + pageCopy('common.extractedText', locale)
       : p.revision === 'local-1' || !p.page
         ? ''
-        : ' · Corrected text');
+        : ' · ' + pageCopy('common.correctedText', locale));
 
   function cancel() {
     current.current?.abort();
@@ -113,7 +116,7 @@ export function LessonPanel({
 
   function changeLanguage(next: LessonLanguage) {
     current.current = null;
-    setLanguage(next);
+    setLanguageOverride(next);
     setLesson(undefined);
     setMessage('');
   }
@@ -166,7 +169,7 @@ export function LessonPanel({
           />
           <div className="lesson-actions">
             <Button variant="quiet" onClick={() => setLesson(undefined)}>
-              Choose another style
+              {pageCopy('lesson.chooseAnother', locale)}
             </Button>
           </div>
         </>
@@ -175,11 +178,13 @@ export function LessonPanel({
           <div className="diagram-preview">
             <div className="preview-heading">
               <span className="source-label">
-                {location} · {p.parts.reduce((n, part) => n + part.text.length, 0)} characters
+                {location} · {pageCopy('common.characters', locale, {
+                  count: p.parts.reduce((n, part) => n + part.text.length, 0),
+                })}
               </span>
               {(preview.length > 80 || preview.includes('\n')) && (
                 <button aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-                  {showAll ? 'Collapse' : 'Show all'}
+                  {showAll ? pageCopy('lesson.collapse', locale) : pageCopy('lesson.showAll', locale)}
                 </button>
               )}
             </div>
@@ -189,24 +194,24 @@ export function LessonPanel({
           </div>
           <div className="diagram-settings">
             <label>
-              Lesson style
+              {pageCopy('lesson.style', locale)}
               <select
-                aria-label="Lesson style"
+                aria-label={pageCopy('lesson.style', locale)}
                 disabled={busy}
                 value={mode}
                 onChange={(e) => changeMode(e.target.value as LessonMode)}
               >
                 {lessonModes.map((value) => (
                   <option key={value} value={value}>
-                    {modeNames[value]}
+                    {pageCopy(modeNameKeys[value], locale)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Language
+              {pageCopy('common.language', locale)}
               <select
-                aria-label="Language"
+                aria-label={pageCopy('common.language', locale)}
                 disabled={busy}
                 value={language}
                 onChange={(e) => changeLanguage(e.target.value as LessonLanguage)}
@@ -221,16 +226,16 @@ export function LessonPanel({
           </div>
           <p className="disclosure">
             {mode === 'exam'
-              ? 'Highlights key exam points, terms, tables, and a diagram with clickable quotes.'
+              ? pageCopy('lesson.descExam', locale)
               : mode === 'simplified'
-                ? 'Explains this passage clearly with a diagram and clickable quotes.'
-                : 'Maps out the key concepts as a flowchart or concept map with clickable quotes.'}
+                ? pageCopy('lesson.descSimplified', locale)
+                : pageCopy('lesson.descVisual', locale)}
           </p>
           {busy ? (
             <div className="diagram-loading" role="status">
-              <LoaderCircle /> {modeLoadingLabels[mode]}
+              <LoaderCircle /> {pageCopy(modeLoadingKeys[mode], locale)}
               <Button variant="quiet" onClick={cancel}>
-                Cancel
+                {pageCopy('common.cancel', locale)}
               </Button>
             </div>
           ) : (
@@ -240,7 +245,7 @@ export function LessonPanel({
               disabled={!requestLesson || !!unavailable}
             >
               <Network />
-              {message ? 'Try again' : modeCtaLabels[mode]}
+              {message ? pageCopy('common.tryAgain', locale) : pageCopy(modeCtaKeys[mode], locale)}
             </Button>
           )}
           {unavailable && <p role="alert">{unavailable}</p>}

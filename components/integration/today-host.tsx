@@ -271,6 +271,7 @@ export function TodayHost() {
         ready={ready && status !== 'pending' && prefsHydrated}
         guest={status !== 'signed-in'}
         unavailable={unavailable}
+        locale={preferences.language}
         entries={entries}
         mastery={activeMastery}
         blocks={blocks}
