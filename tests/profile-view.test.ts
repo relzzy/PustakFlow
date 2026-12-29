@@ -214,14 +214,15 @@ test('getProfileControls enforces pending, guest, signed-in, saving, dirty, and 
   assert.equal(invalidRetry.showDisplayNameError, true);
 });
 
-test('privacy copy states local-first storage, limited cloud prefs, AI confirmation, and private name', () => {
+test('privacy copy states local storage, account preferences, AI features, and policy links cleanly', () => {
   const combined = PRIVACY_ITEMS.map((item) => `${item.title} ${item.body}`).join(' ');
-  assert.match(combined, /device-local/i);
-  assert.match(combined, /limited account preferences/i);
-  assert.match(combined, /explicit confirmation/i);
-  assert.match(combined, /never shown as a public room identity/i);
+  assert.match(combined, /device/i);
+  assert.match(combined, /account preferences/i);
+  assert.match(combined, /only the text you choose to study/i);
+  assert.match(combined, /Privacy Policy/i);
+  assert.match(combined, /Terms of Service/i);
+  assert.doesNotMatch(combined, /explicit confirmation/i);
   assert.doesNotMatch(combined, /automatically deleted/i);
-  assert.doesNotMatch(combined, /books are synced to the cloud/i);
 });
 
 test('profile-view files stay strictly controlled, Supabase-free, and theme-token compliant', () => {

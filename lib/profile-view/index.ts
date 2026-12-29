@@ -310,7 +310,7 @@ export function validateDisplayName(raw: string): DisplayNameValidation {
     return {
       ok: false,
       code: 'empty',
-      message: 'Enter a private display name.',
+      message: 'Enter a display name.',
       graphemes: 0,
     };
   }
@@ -339,7 +339,7 @@ export function validateDisplayName(raw: string): DisplayNameValidation {
     return {
       ok: false,
       code: 'too-long',
-      message: `Keep your private display name within ${MAX_DISPLAY_NAME_GRAPHEMES} characters.`,
+      message: `Keep your display name within ${MAX_DISPLAY_NAME_GRAPHEMES} characters.`,
       graphemes,
     };
   }
@@ -405,24 +405,24 @@ export function getProfileControls(args: {
   const canContinue = isGuest && !args.saving;
   const canReplay = !isPending && !args.saving;
 
-  let saveLabel = 'Save preferences';
+  let saveLabel = 'Save changes';
   if (args.saving) {
     saveLabel = 'Saving…';
   } else if (hasError) {
     saveLabel = 'Retry save';
   }
 
-  let statusText = 'All preferences saved';
+  let statusText = 'Saved';
   if (isPending) {
     statusText = 'Checking session…';
   } else if (args.saving) {
-    statusText = 'Saving preferences…';
+    statusText = 'Saving…';
   } else if (hasError) {
-    statusText = 'Save failed — review and retry';
+    statusText = 'Could not save — try again';
   } else if (args.dirty) {
     statusText = 'Unsaved changes';
   } else if (isGuest) {
-    statusText = 'Browsing as guest';
+    statusText = 'Guest';
   } else if (isSignedIn) {
     statusText = 'Signed in';
   }
@@ -452,22 +452,22 @@ export function getProfileControls(args: {
 export const PRIVACY_ITEMS = [
   {
     id: 'local-library',
-    title: 'Books and notes stay on this device',
-    body: 'Your books, PDFs, notes, and reading progress stay device-local in your browser. Clearing site data removes them.',
+    title: 'Your library stays with you',
+    body: 'Readings, notes, and progress stay available on this device and clear when you remove site data.',
   },
   {
     id: 'cloud-preferences',
-    title: 'Limited cloud preferences',
-    body: 'When you sign in, only limited account preferences (your private display name and explanation language) are stored in the cloud. Books and notes are not synced to the cloud.',
+    title: 'Account preferences',
+    body: 'When you sign in, your display name, language, and learning track are saved to your account.',
   },
   {
-    id: 'ai-confirmation',
-    title: 'Explicit confirmation for AI',
-    body: 'Sending text for AI explanations, lessons, quizzes, translation, or voice requires your explicit confirmation each time.',
+    id: 'ai-processing',
+    title: 'AI study features',
+    body: 'Only the text you choose to study is processed when you request explanations, diagrams, quizzes, or voice.',
   },
   {
-    id: 'private-name',
-    title: 'Private display name',
-    body: 'Your display name is private to your account and preferences. It is never shown as a public room identity.',
+    id: 'policies',
+    title: 'Policies',
+    body: 'Read our Privacy Policy, Terms of Service, and Cookie Policy for full details.',
   },
 ] as const;

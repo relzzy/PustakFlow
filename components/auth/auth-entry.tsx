@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { ArrowLeft, LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, LogIn, LogOut } from 'lucide-react';
 import { useAccount, safeNextPath } from '@/lib/auth';
 import { Button } from '@/components/ui';
 import { Heading, Paper } from '@/components/paper';
@@ -81,7 +81,7 @@ export function AuthEntry({
       );
     } else {
       setMigrationMessage(
-        `Copied ${result.copied} item(s) (${result.skippedDuplicates} already present). Your original browser library remains intact.`,
+        `Copied ${result.copied} item(s) (${result.skippedDuplicates} already present). Your earlier library remains intact.`,
       );
     }
   }
@@ -94,8 +94,7 @@ export function AuthEntry({
     <main id="content" className={styles.page}>
       <Heading title="Account">
         <p className={styles.intro}>
-          Keep your reading library private to this device. Sign in only if you want separate
-          account spaces and saved preferences.
+          Sign in to sync your library, learning track, and study progress across sessions.
         </p>
       </Heading>
 
@@ -135,10 +134,7 @@ export function AuthEntry({
             </div>
 
             <p className={styles.privacyNote}>
-              <ShieldCheck size={15} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px', marginRight: '0.35rem' }} />
-              Only your private display name, language ({preferences.language}), optional learning
-              paths ({preferences.paths.length}), and tutorial progress are stored with your
-              account. Books, PDFs, notes, quizzes, and voice recordings stay inside this browser.
+              Your preferences and library stay synced with this account.
             </p>
           </>
         )}
@@ -147,10 +143,7 @@ export function AuthEntry({
           <>
             {!configured ? (
               <p className={styles.notice}>
-                Google sign-in is not configured in this environment yet. Set{' '}
-                <code>NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-                <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> to enable accounts. Guest reading
-                works normally right now.
+                Sign-in isn’t available right now. You can continue as a guest.
               </p>
             ) : (
               <div className={styles.actions}>
@@ -172,14 +165,13 @@ export function AuthEntry({
         {legacy.checked && legacy.exists && !legacy.dismissed && !legacy.migrated && status !== 'pending' && (
           <section className={styles.migrationCard} aria-labelledby="legacy-migration-heading">
             <h2 id="legacy-migration-heading" className={styles.migrationTitle}>
-              Existing browser library found
+              Earlier saved books found
             </h2>
             <p className={styles.privacyNote}>
               Found {legacy.documentCount}{' '}
-              {legacy.documentCount === 1 ? 'document' : 'documents'} in the earlier shared{' '}
-              <code>pustakflow</code> database. Nothing is claimed automatically. Copy it into{' '}
-              {status === 'signed-in' ? 'this account space' : 'your guest space'}? The original
-              database will remain untouched.
+              {legacy.documentCount === 1 ? 'document' : 'documents'} saved earlier on this
+              device. Copy {legacy.documentCount === 1 ? 'it' : 'them'} into{' '}
+              {status === 'signed-in' ? 'this account' : 'your guest space'}?
             </p>
             <div className={styles.actions}>
               {migrating ? (
@@ -204,10 +196,11 @@ export function AuthEntry({
           </p>
         )}
 
-        <p className={styles.privacyNote}>
-          Browser isolation separates accounts inside PustakFlow, but anyone with full access to
-          this device and browser profile can still inspect local browser storage.
-        </p>
+        <nav className={styles.legalRow} aria-label="Legal">
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Service</Link>
+          <Link href="/cookies">Cookie Policy</Link>
+        </nav>
       </Paper>
 
       <Link href={safeTarget} className={styles.backLink}>

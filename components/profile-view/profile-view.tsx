@@ -1,26 +1,20 @@
 'use client';
-import Link from 'next/link';
 
+import Link from 'next/link';
 import { useId, type FormEvent, type ReactNode } from 'react';
 import {
   AlertCircle,
-  BookMarked,
-  Check,
   Loader2,
-  LockKeyhole,
   LogIn,
   LogOut,
-  MessagesSquare,
   RotateCcw,
   Save,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import {
   getLanguageLabel,
   getProfileControls,
   MAX_DISPLAY_NAME_GRAPHEMES,
-  PRIVACY_ITEMS,
   PROFILE_LANGUAGES,
   type ProfileDraft,
   type ProfileLanguage,
@@ -43,11 +37,25 @@ export type ProfileProps = {
   onSignOut: () => void;
   onReplay: () => void;
   onContinue: () => void;
+  appearance?: ReactNode;
   privacy?: ReactNode;
 };
 
 function joinClasses(...names: Array<string | false | undefined>): string {
   return names.filter(Boolean).join(' ');
+}
+
+function getInitials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '';
+  const firstWord = trimmed.split(/\s+/)[0] ?? '';
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const first = Array.from(
+      new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(firstWord),
+    )[0]?.segment;
+    return first ? first.toUpperCase() : '';
+  }
+  return Array.from(firstWord)[0]?.toUpperCase() ?? '';
 }
 
 export function ProfileView({
@@ -63,6 +71,7 @@ export function ProfileView({
   onSignOut,
   onReplay,
   onContinue,
+  appearance,
   privacy,
 }: ProfileProps) {
   const idPrefix = useId();
@@ -72,14 +81,15 @@ export function ProfileView({
   const languageLegendId = `${idPrefix}-language-legend`;
   const languageHintId = `${idPrefix}-language-hint`;
   const radioName = `${idPrefix}-language`;
+  const accountHeadingId = `${idPrefix}-account-heading`;
   const preferencesHeadingId = `${idPrefix}-preferences-heading`;
   const pathsHeadingId = `${idPrefix}-paths-heading`;
-  const accountHeadingId = `${idPrefix}-account-heading`;
-  const privacyHeadingId = `${idPrefix}-privacy-heading`;
+  const dataHeadingId = `${idPrefix}-data-heading`;
 
   const controls = getProfileControls({ state, value, saving, dirty, error });
   const nameValidation = controls.validation.displayName;
   const trimmedName = controls.showIdentity ? value.displayName.trim() : '';
+  const initials = getInitials(trimmedName);
 
   const describedBy = [
     displayNameHintId,
@@ -110,12 +120,12 @@ export function ProfileView({
     });
   }
 
+  const showStatusNotice = controls.isPending || saving || dirty || controls.hasError;
   const statusPillClass = joinClasses(
-    styles.statusPill,
-    controls.hasError && styles.statusPillError,
-    !controls.hasError && saving && styles.statusPillSaving,
-    !controls.hasError && !saving && dirty && styles.statusPillDirty,
-    !controls.hasError && !saving && !dirty && controls.isSignedIn && styles.statusPillSignedIn,
+    styles.statusNotice,
+    controls.hasError && styles.statusNoticeError,
+    !controls.hasError && saving && styles.statusNoticeSaving,
+    !controls.hasError && !saving && dirty && styles.statusNoticeDirty,
   );
 
   return (
@@ -135,89 +145,88 @@ export function ProfileView({
             </svg>
             Profile
           </h1>
-          <p className={styles.subtitle}>
-            Manage your private preferences, learning path, and local-first privacy settings.
-          </p>
-          <Link prefetch={false} className={styles.roomsLink} data-guide="rooms" href="/rooms">
-            <MessagesSquare size={18} aria-hidden="true" /> Explore Rooms
-          </Link>
+          <p className={styles.subtitle}>Your account, language, and learning path.</p>
         </div>
 
-        <p className={statusPillClass} role="status" aria-live="polite">
-          {controls.isPending || saving ? (
-            <Loader2 size={15} className={styles.spinner} aria-hidden="true" />
-          ) : controls.isSignedIn && !dirty && !controls.hasError ? (
-            <Check size={15} aria-hidden="true" />
-          ) : null}
-          <span>{controls.statusText}</span>
-        </p>
+        {showStatusNotice ? (
+          <p className={statusPillClass} role="status" aria-live="polite">
+            {controls.isPending || saving ? (
+              <Loader2 size={14} className={styles.spinner} aria-hidden="true" />
+            ) : null}
+            <span>{controls.statusText}</span>
+          </p>
+        ) : null}
       </header>
 
       {controls.hasError && !controls.isPending ? (
         <div className={styles.alert} role="alert" aria-live="assertive">
           <AlertCircle size={18} className={styles.alertIcon} aria-hidden="true" />
           <div className={styles.alertBody}>
-            <span className={styles.alertTitle}>Could not save your preferences</span>
+            <span className={styles.alertTitle}>Could not save your changes</span>
             <span>{error}</span>
           </div>
         </div>
       ) : null}
 
-      <div className={styles.layout}>
-        <div className={styles.primaryColumn}>
-          <section
-            className={styles.card}
-            aria-labelledby={preferencesHeadingId}
-            aria-busy={controls.isPending || saving}
-          >
-            <div className={styles.cardHeader}>
-              <div className={styles.cardTitleRow}>
-                <h2 id={preferencesHeadingId} className={styles.cardTitle}>
-                  <UserRound size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                  Identity &amp; preferences
-                </h2>
-                <span className={styles.privateBadge}>
-                  <LockKeyhole size={12} aria-hidden="true" />
-                  Private only
-                </span>
-              </div>
-              <p className={styles.cardDescription}>
-                Your display name is private to your account and preferences — not a public room
-                identity.
+      <div className={styles.sections}>
+        <form
+          className={styles.settingsForm}
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={controls.isPending || saving}
+        >
+          <section className={styles.section} aria-labelledby={accountHeadingId}>
+            <div className={styles.sectionMeta}>
+              <h2 id={accountHeadingId} className={styles.sectionTitle}>
+                Account
+              </h2>
+              <p className={styles.sectionDescription}>
+                {controls.isPending
+                  ? 'Checking your current session.'
+                  : controls.isGuest
+                    ? 'Sign in to sync your library, preferences, and study progress.'
+                    : 'Your account syncs your preferences and library.'}
               </p>
             </div>
 
-            {controls.isPending ? (
-              <div className={styles.pendingPanel} role="status" aria-live="polite">
-                <p className={styles.pendingText}>
-                  <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
-                  Checking your session before loading profile details…
-                </p>
-                <div className={styles.pendingBar} aria-hidden="true" />
-                <div className={joinClasses(styles.pendingBar, styles.pendingBarShort)} aria-hidden="true" />
-              </div>
-            ) : (
-              <>
-                <div className={styles.identitySummary}>
-                  <div className={styles.identityAvatar} aria-hidden="true">
-                    <UserRound size={19} />
-                  </div>
-                  <div className={styles.identityCopy}>
-                    <span className={styles.identityName} dir="auto">
-                      {trimmedName || (controls.isGuest ? 'Guest reader' : 'Signed-in reader')}
-                    </span>
-                    <span className={styles.identityMeta}>
-                      {controls.isGuest ? 'Guest session on this device' : 'Signed-in account'} ·{' '}
-                      {getLanguageLabel(value.language)}
-                    </span>
-                  </div>
+            <div className={styles.panel}>
+              {controls.isPending ? (
+                <div className={styles.pendingPanel} role="status" aria-live="polite">
+                  <p className={styles.pendingText}>
+                    <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
+                    Checking session…
+                  </p>
+                  <div className={styles.pendingBar} aria-hidden="true" />
+                  <div
+                    className={joinClasses(styles.pendingBar, styles.pendingBarShort)}
+                    aria-hidden="true"
+                  />
                 </div>
+              ) : (
+                <>
+                  <div className={styles.identityRow}>
+                    <div className={styles.identityAvatar} aria-hidden="true">
+                      {initials ? (
+                        <span className={styles.identityInitial}>{initials}</span>
+                      ) : (
+                        <UserRound size={18} />
+                      )}
+                    </div>
+                    <div className={styles.identityCopy}>
+                      <span className={styles.identityName} dir="auto">
+                        {trimmedName || (controls.isGuest ? 'Guest reader' : 'Signed-in reader')}
+                      </span>
+                      <span className={styles.identityMeta}>
+                        {controls.isGuest ? 'Guest' : 'Signed in'} ·{' '}
+                        {getLanguageLabel(value.language)}
+                      </span>
+                    </div>
+                  </div>
 
-                <form className={styles.form} onSubmit={handleSubmit} noValidate>
                   <div className={styles.fieldGroup}>
                     <div className={styles.labelRow}>
                       <label htmlFor={displayNameId} className={styles.label}>
-                        Private display name
+                        Display name
                       </label>
                       <span
                         className={joinClasses(
@@ -251,8 +260,7 @@ export function ProfileView({
                     />
 
                     <p id={displayNameHintId} className={styles.hint}>
-                      Used only for your private profile on this device or account. Never shown
-                      publicly in rooms.
+                      Shown only in your profile.
                     </p>
 
                     {controls.showDisplayNameError && !nameValidation.ok ? (
@@ -261,7 +269,80 @@ export function ProfileView({
                       </p>
                     ) : null}
                   </div>
+                </>
+              )}
 
+              <div className={styles.accountActions}>
+                {controls.showSignInButton ? (
+                  <button
+                    type="button"
+                    className={joinClasses(
+                      styles.button,
+                      controls.canSave ? styles.buttonOutline : styles.buttonPrimary,
+                    )}
+                    onClick={onSignIn}
+                    disabled={!controls.canSignIn}
+                  >
+                    <LogIn size={16} aria-hidden="true" />
+                    Sign in
+                  </button>
+                ) : null}
+
+                {controls.showContinueButton ? (
+                  <button
+                    type="button"
+                    className={joinClasses(styles.button, styles.buttonOutline)}
+                    onClick={onContinue}
+                    disabled={!controls.canContinue}
+                  >
+                    Continue as guest
+                  </button>
+                ) : null}
+
+                {controls.showSignOutButton ? (
+                  <button
+                    type="button"
+                    className={joinClasses(styles.button, styles.buttonOutline)}
+                    onClick={onSignOut}
+                    disabled={!controls.canSignOut}
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    Sign out
+                  </button>
+                ) : null}
+
+                {controls.isPending ? (
+                  <button
+                    type="button"
+                    className={joinClasses(styles.button, styles.buttonQuiet)}
+                    onClick={onReplay}
+                    disabled={!controls.canReplay}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    Replay tutorial
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          <section className={styles.section} aria-labelledby={preferencesHeadingId}>
+            <div className={styles.sectionMeta}>
+              <h2 id={preferencesHeadingId} className={styles.sectionTitle}>
+                Preferences
+              </h2>
+              <p className={styles.sectionDescription}>
+                Choose your explanation language and reading appearance.
+              </p>
+            </div>
+
+            <div className={styles.panel}>
+              {controls.isPending ? (
+                <div className={styles.pendingPanel} aria-hidden="true">
+                  <div className={styles.pendingBar} />
+                </div>
+              ) : (
+                <>
                   <fieldset
                     className={styles.fieldset}
                     disabled={!controls.canEdit}
@@ -294,19 +375,19 @@ export function ProfileView({
                             <span className={styles.languageNative} lang={option.langTag}>
                               {option.nativeLabel}
                             </span>
-                            {option.nativeLabel !== option.label ? (
-                              <span className={styles.languageSub}>{option.label}</span>
-                            ) : (
-                              <span className={styles.languageSub}>Default</span>
-                            )}
+                            <span className={styles.languageSub}>
+                              {option.nativeLabel !== option.label ? option.label : 'Default'}
+                            </span>
                           </label>
                         );
                       })}
                     </div>
                     <p id={languageHintId} className={styles.hint}>
-                      Sets the preferred language for explanations and study guidance.
+                      Used for explanations, quizzes, and study guidance.
                     </p>
                   </fieldset>
+
+                  {appearance ? <div className={styles.appearanceSlot}>{appearance}</div> : null}
 
                   <div className={styles.actions}>
                     <button
@@ -315,9 +396,9 @@ export function ProfileView({
                       disabled={!controls.canSave}
                     >
                       {saving ? (
-                        <Loader2 size={17} className={styles.spinner} aria-hidden="true" />
+                        <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
                       ) : (
-                        <Save size={17} aria-hidden="true" />
+                        <Save size={16} aria-hidden="true" />
                       )}
                       {controls.saveLabel}
                     </button>
@@ -328,26 +409,27 @@ export function ProfileView({
                       onClick={onReplay}
                       disabled={!controls.canReplay}
                     >
-                      <RotateCcw size={16} aria-hidden="true" />
+                      <RotateCcw size={15} aria-hidden="true" />
                       Replay tutorial
                     </button>
                   </div>
-                </form>
-              </>
-            )}
-          </section>
-
-          <section className={styles.card} aria-labelledby={pathsHeadingId}>
-            <div className={styles.cardHeader}>
-              <h2 id={pathsHeadingId} className={styles.cardTitle}>
-                <BookMarked size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                Learning path
-              </h2>
-              <p className={styles.cardDescription}>
-                Choose the focus that shapes your reading suggestions.
-              </p>
+                </>
+              )}
             </div>
+          </section>
+        </form>
 
+        <section className={styles.section} aria-labelledby={pathsHeadingId}>
+          <div className={styles.sectionMeta}>
+            <h2 id={pathsHeadingId} className={styles.sectionTitle}>
+              Learning track
+            </h2>
+            <p className={styles.sectionDescription}>
+              Personalizes explanations and joins your matching study room.
+            </p>
+          </div>
+
+          <div className={styles.panel}>
             {controls.isPending ? (
               <div className={styles.pendingPanel} aria-hidden="true">
                 <div className={styles.pendingBar} />
@@ -355,107 +437,38 @@ export function ProfileView({
             ) : (
               <div className={styles.pathsSlot}>{paths}</div>
             )}
-          </section>
-        </div>
+          </div>
+        </section>
 
-        <div className={styles.sideColumn}>
-          <section className={styles.card} aria-labelledby={accountHeadingId}>
-            <div className={styles.cardHeader}>
-              <h2 id={accountHeadingId} className={styles.cardTitle}>
-                {controls.isPending
-                  ? 'Checking session'
-                  : controls.isGuest
-                    ? 'Guest session'
-                    : 'Account'}
+        {!controls.isPending ? (
+          <section className={styles.section} aria-labelledby={dataHeadingId}>
+            <div className={styles.sectionMeta}>
+              <h2 id={dataHeadingId} className={styles.sectionTitle}>
+                Data &amp; legal
               </h2>
-              <p className={styles.cardDescription}>
-                {controls.isPending
-                  ? 'Hold on while we verify your session status.'
-                  : controls.isGuest
-                    ? 'You can keep reading locally as a guest or sign in to save limited account preferences.'
-                    : 'Your limited account preferences are tied to this signed-in session.'}
+              <p className={styles.sectionDescription}>
+                Export your data, manage saved memory, or read our policies.
               </p>
             </div>
 
-            <div className={styles.accountActions}>
-              {controls.showSignInButton ? (
-                <button
-                  type="button"
-                  className={joinClasses(
-                    styles.button,
-                    controls.canSave ? styles.buttonOutline : styles.buttonPrimary,
-                  )}
-                  onClick={onSignIn}
-                  disabled={!controls.canSignIn}
-                >
-                  <LogIn size={17} aria-hidden="true" />
-                  Sign in
-                </button>
-              ) : null}
+            <div className={styles.dataColumn}>
+              {privacy ? <div className={styles.privacySlot}>{privacy}</div> : null}
 
-              {controls.showContinueButton ? (
-                <button
-                  type="button"
-                  className={joinClasses(styles.button, styles.buttonOutline)}
-                  onClick={onContinue}
-                  disabled={!controls.canContinue}
-                >
-                  Continue as guest
-                </button>
-              ) : null}
-
-              {controls.showSignOutButton ? (
-                <button
-                  type="button"
-                  className={joinClasses(styles.button, styles.buttonOutline)}
-                  onClick={onSignOut}
-                  disabled={!controls.canSignOut}
-                >
-                  <LogOut size={17} aria-hidden="true" />
-                  Sign out
-                </button>
-              ) : null}
-
-              {controls.isPending ? (
-                <button
-                  type="button"
-                  className={joinClasses(styles.button, styles.buttonQuiet)}
-                  onClick={onReplay}
-                  disabled={!controls.canReplay}
-                >
-                  <RotateCcw size={16} aria-hidden="true" />
-                  Replay tutorial
-                </button>
-              ) : null}
+              <nav className={styles.legalPanel} aria-label="Policies">
+                <Link href="/privacy" className={styles.legalLink}>
+                  Privacy Policy
+                </Link>
+                <Link href="/terms" className={styles.legalLink}>
+                  Terms of Service
+                </Link>
+                <Link href="/cookies" className={styles.legalLink}>
+                  Cookie Policy
+                </Link>
+              </nav>
             </div>
           </section>
-
-          <section className={styles.card} aria-labelledby={privacyHeadingId}>
-            <div className={styles.cardHeader}>
-              <h2 id={privacyHeadingId} className={styles.cardTitle}>
-                <ShieldCheck size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                Privacy &amp; storage
-              </h2>
-              <p className={styles.cardDescription}>
-                How PustakFlow handles your reading library and preferences.
-              </p>
-            </div>
-
-            <ul className={styles.privacyList}>
-              {PRIVACY_ITEMS.map((item) => (
-                <li key={item.id} className={styles.privacyItem}>
-                  <span className={styles.privacyItemTitle}>{item.title}</span>
-                  <p className={styles.privacyItemBody}>{item.body}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+        ) : null}
       </div>
-
-      {privacy && !controls.isPending ? (
-        <div className={styles.privacySlot}>{privacy}</div>
-      ) : null}
     </div>
   );
 }
