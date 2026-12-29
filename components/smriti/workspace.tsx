@@ -38,6 +38,7 @@ import {
 import Agenda from './agenda';
 import PlatformAssistant from './platform-assistant';
 import s from './companion.module.css';
+import { pageCopy, usePageLocale, type PageCopyKey } from '@/lib/interface-copy/page-copy';
 
 type Props = {
   scope: string;
@@ -61,11 +62,11 @@ const languages = {
   pa: 'ਪੰਜਾਬੀ',
   od: 'ଓଡ଼ିଆ',
 } as const;
-const shortCuts = [
-  { key: 'next', label: 'What should I study next?', icon: BookOpen },
-  { key: 'today', label: 'Show today’s plan', icon: CalendarDays },
-  { key: 'weak', label: 'What should I revise?', icon: Target },
-] as const;
+const shortCuts: readonly { key: 'next' | 'today' | 'weak'; labelKey: PageCopyKey; icon: typeof BookOpen }[] = [
+  { key: 'next', labelKey: 'smriti.scNext', icon: BookOpen },
+  { key: 'today', labelKey: 'smriti.scToday', icon: CalendarDays },
+  { key: 'weak', labelKey: 'smriti.scWeak', icon: Target },
+];
 
 function failed(status: number) {
   if (status === 401) return 'Your sign-in changed. Reopen Smriti after signing in again.';
@@ -77,16 +78,17 @@ function failed(status: number) {
 }
 
 export default function Workspace(props: Props) {
+  const locale = usePageLocale();
   const { entries, ready, unavailable } = useSession();
   if (!ready)
     return (
       <p role="status" className={s.empty}>
-        Opening your library…
+        {pageCopy('library.opening', locale)}
       </p>
     );
   if (unavailable && !entries.length)
     return (
-      <p className={s.empty}>Your local library is unavailable. Check browser storage access.</p>
+      <p className={s.empty}>{pageCopy('library.storageUnavailableAlert', locale)}</p>
     );
   // A deleted or replaced document invalidates even an already displayed answer.
   return <Session {...props} key={JSON.stringify(entries.map((e) => [e.id, e.hash]))} />;
@@ -94,11 +96,13 @@ export default function Workspace(props: Props) {
 
 function Session({ scope, member, canSignIn, path, close }: Props) {
   const preferences = member?.preferences;
-  const [guestLanguage, setGuestLanguage] = useState<keyof typeof languages>('en');
-  const language = preferences?.language ?? guestLanguage;
+  const pageLocale = usePageLocale();
+  const [guestLanguageOverride, setGuestLanguage] = useState<keyof typeof languages | null>(null);
+  const language: keyof typeof languages = preferences?.language ?? guestLanguageOverride ?? pageLocale;
+  const uiLocale = pageLocale;
   const signIn = canSignIn && (
     <Link className={s.link} href={'/auth?next=' + encodeURIComponent(path)} onClick={close}>
-      Sign in for personal study guidance <ArrowUpRight size={15} />
+      {pageCopy('smriti.signInGuidance', uiLocale)} <ArrowUpRight size={15} />
     </Link>
   );
   const { entries } = useSession();
@@ -298,20 +302,20 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               <>
                 <h3>
                   {preferences.displayName
-                    ? 'Hi, ' + preferences.displayName + '.'
-                    : 'How can I help?'}
+                    ? pageCopy('smriti.hiName', uiLocale, { name: preferences.displayName })
+                    : pageCopy('smriti.howHelp', uiLocale)}
                 </h3>
                 {trackLabel ? (
                   <p className={s.path}>{trackLabel}</p>
                 ) : (
                   <Link className={s.link} onClick={close} href="/profile">
-                    Choose a learning path <ArrowUpRight size={15} />
+                    {pageCopy('smriti.choosePath', uiLocale)} <ArrowUpRight size={15} />
                   </Link>
                 )}
                 {preferences.paths.length > 1 && (
                   <select
                     className={s.select}
-                    aria-label="Learning path"
+                    aria-label={pageCopy('smriti.choosePath', uiLocale)}
                     value={pathId}
                     onChange={(e) => setPathId(e.target.value)}
                   >
@@ -322,21 +326,18 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                     ))}
                   </select>
                 )}
-                <p>Ask about a passage or pick up where you left off.</p>
+                <p>{pageCopy('smriti.pickUp', uiLocale)}</p>
               </>
             ) : (
               <>
-                <h3>Ask about your documents</h3>
-                <p>
-                  Ask anything about your documents — tap any quote in my answer to jump straight to
-                  its page.
-                </p>
-                <p>Guests can ask up to 5 questions an hour on this network.</p>
+                <h3>{pageCopy('smriti.askDocsTitle', uiLocale)}</h3>
+                <p>{pageCopy('smriti.askDocsBody', uiLocale)}</p>
+                <p>{pageCopy('smriti.guestLimit', uiLocale)}</p>
                 <label>
-                  Answer language
+                  {pageCopy('smriti.answerLang', uiLocale)}
                   <select
                     className={s.select}
-                    value={guestLanguage}
+                    value={language}
                     onChange={(e) => setGuestLanguage(e.target.value as keyof typeof languages)}
                   >
                     {Object.entries(languages).map(([id, label]) => (
@@ -351,13 +352,16 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
             )}
             <div className={s.choices}>
               {member &&
-                shortCuts.map(({ key, label, icon: Icon }) => (
-                  <button key={key} onClick={() => void submit(label, key)}>
-                    <Icon size={18} />
-                    {label}
-                    <ChevronRight size={15} />
-                  </button>
-                ))}
+                shortCuts.map(({ key, labelKey, icon: Icon }) => {
+                  const label = pageCopy(labelKey, uiLocale);
+                  return (
+                    <button key={key} onClick={() => void submit(label, key)}>
+                      <Icon size={18} />
+                      {label}
+                      <ChevronRight size={15} />
+                    </button>
+                  );
+                })}
               {entries.length > 0 && (
                 <button
                   onClick={() => {
@@ -366,23 +370,23 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                   }}
                 >
                   <Search size={18} />
-                  Search my library
+                  {pageCopy('smriti.searchMyLib', uiLocale)}
                   <ChevronRight size={15} />
                 </button>
               )}
               <button
                 onClick={() =>
-                  void submit('Where are study rooms and what can you help with?', 'platform')
+                  void submit(pageCopy('smriti.roomsHelp', uiLocale), 'platform')
                 }
               >
                 <MessagesSquare size={18} />
-                Study rooms &amp; app help
+                {pageCopy('smriti.roomsHelp', uiLocale)}
                 <ChevronRight size={15} />
               </button>
             </div>
             {!entries.length && (
               <Link href="/" onClick={close} className={s.link}>
-                Import your first document <ArrowUpRight size={16} />
+                {pageCopy('smriti.importFirst', uiLocale)} <ArrowUpRight size={16} />
               </Link>
             )}
           </div>
@@ -395,7 +399,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                 setDraft('');
               }}
             >
-              <ListRestart size={17} /> Start over
+              <ListRestart size={17} /> {pageCopy('smriti.startOver', uiLocale)}
             </button>
             {!turns.length && <p className={s.question}>{question}</p>}
             {intent === 'platform' ? (
@@ -443,7 +447,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                         : 'Import a document to search it here.'}
                     </p>
                     <Link href="/" className={s.link} onClick={close}>
-                      Open library <ArrowUpRight size={15} />
+                      {pageCopy('smriti.openLibrary', uiLocale)} <ArrowUpRight size={15} />
                     </Link>
                   </div>
                 ) : (
@@ -451,8 +455,11 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                     {turns.length === 0 && (
                       <>
                         <p className={s.kicker}>
-                          {results.matches.length}{' '}
-                          {results.matches.length === 1 ? 'matching passage' : 'matching passages'}
+                          {pageCopy(
+                            results.matches.length === 1 ? 'smriti.matchCountOne' : 'smriti.matchCount',
+                            uiLocale,
+                            { count: results.matches.length },
+                          )}
                         </p>
                         {results.matches.length > 1 && (
                           <select
@@ -488,7 +495,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                         <blockquote dir="auto">{selected.text}</blockquote>
                       ) : (
                         <details>
-                          <summary>Selected passage</summary>
+                          <summary>{pageCopy('smriti.selectedPassage', uiLocale)}</summary>
                           <blockquote dir="auto">{selected.text}</blockquote>
                         </details>
                       )}
@@ -515,7 +522,8 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                           >
                             <q dir="auto">{citation.quote}</q>
                             <small>
-                              Open source {selected.page ? '· p. ' + selected.page : ''} ↗
+                              {pageCopy('smriti.openSource', uiLocale)}{' '}
+                              {selected.page ? '· p. ' + selected.page : ''} ↗
                             </small>
                           </Link>
                         ))}
@@ -530,14 +538,16 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
         <div role="status">
           {busy && (
             <p className={s.notice}>
-              {busy === 'search' ? 'Searching your library…' : 'Reading passage…'}
+              {busy === 'search'
+                ? pageCopy('smriti.searching', uiLocale)
+                : pageCopy('smriti.readingPassage', uiLocale)}
             </p>
           )}
           {error && <p className={s.notice}>{error}</p>}
         </div>
       </div>
       {selected && !turns.length && enabled ? (
-        <section className={s.footer} aria-label="Ask about this passage">
+        <section className={s.footer} aria-label={pageCopy('smriti.askSmriti', uiLocale)}>
           {trackLabel && (
             <label className={s.check}>
               <input
@@ -546,10 +556,10 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                 disabled={!!busy}
                 onChange={(e) => setShare(e.target.checked)}
               />
-              Tailor the explanation to {trackLabel.slice(0, 120)}
+              {trackLabel.slice(0, 120)}
             </label>
           )}
-          <small>Answering in {languages[language]} with clickable source quotes.</small>
+          <small>{pageCopy('smriti.answeringIn', uiLocale, { lang: languages[language] })}</small>
           <div className={s.actions}>
             <button
               className={s.link}
@@ -559,15 +569,15 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                 requestAnimationFrame(() => input.current?.focus());
               }}
             >
-              Edit question
+              {pageCopy('smriti.editQuestion', uiLocale)}
             </button>
             {busy ? (
               <button className={s.primary} onClick={stop}>
-                Stop
+                {pageCopy('common.stop', uiLocale)}
               </button>
             ) : (
               <button className={s.primary} onClick={() => void ask(question)}>
-                Ask Smriti <ArrowUpRight size={16} />
+                {pageCopy('smriti.askSmriti', uiLocale)} <ArrowUpRight size={16} />
               </button>
             )}
           </div>
@@ -587,13 +597,15 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               disabled={!!busy}
               onClick={() => setFresh(!fresh)}
             >
-              {fresh ? 'Return to this passage' : 'Search a new passage'}
+              {fresh
+                ? pageCopy('smriti.returnPassage', uiLocale)
+                : pageCopy('smriti.searchNew', uiLocale)}
             </button>
           )}
           {!follow && entries.length > 0 && (
             <select
               disabled={!!busy}
-              aria-label="Search in"
+              aria-label={pageCopy('common.search', uiLocale)}
               className={s.filter}
               value={filter}
               onChange={(e) => {
@@ -601,7 +613,7 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
                 reset();
               }}
             >
-              <option value="">All documents</option>
+              <option value="">{pageCopy('smriti.allDocs', uiLocale)}</option>
               {entries.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.title}
@@ -617,12 +629,12 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               maxLength={SMRITI_MAX_QUESTION_CHARS}
               placeholder={
                 follow
-                  ? 'Ask about this passage…'
+                  ? pageCopy('smriti.placeholderPassage', uiLocale)
                   : member
-                    ? 'Ask about books, Rooms, or settings…'
-                    : 'Ask about docs, Rooms, or settings…'
+                    ? pageCopy('smriti.placeholderMember', uiLocale)
+                    : pageCopy('smriti.placeholderGuest', uiLocale)
               }
-              aria-label="Question for Smriti"
+              aria-label={pageCopy('smriti.askSmriti', uiLocale)}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -633,14 +645,19 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
               }}
             />
             {busy ? (
-              <button type="button" key="stop" onClick={stop} aria-label="Stop">
+              <button
+                type="button"
+                key="stop"
+                onClick={stop}
+                aria-label={pageCopy('common.stop', uiLocale)}
+              >
                 <Square size={16} />
               </button>
             ) : (
               <button
                 type="submit"
                 key="send"
-                aria-label={follow ? 'Send follow-up' : 'Ask question'}
+                aria-label={pageCopy('common.send', uiLocale)}
                 disabled={!draft.trim()}
               >
                 <ArrowUp size={21} />
@@ -649,8 +666,8 @@ function Session({ scope, member, canSignIn, path, close }: Props) {
           </div>
           <small>
             {follow
-              ? 'Follow-ups stay grounded in the selected passage with source quotes.'
-              : 'Ask about your books, study plan, or settings.'}
+              ? pageCopy('smriti.footerFollow', uiLocale)
+              : pageCopy('smriti.footerDefault', uiLocale)}
           </small>
         </form>
       )}

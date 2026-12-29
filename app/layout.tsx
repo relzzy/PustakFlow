@@ -7,6 +7,8 @@ import '@fontsource-variable/noto-sans-devanagari';
 import './globals.css';
 import { AccountProvider } from '@/lib/auth';
 import { SessionProvider } from '@/lib/session';
+import { SkipLink } from '@/components/skip-link';
+import { DocumentLangSync, InterfaceLocaleProvider } from '@/lib/interface-copy/use-locale';
 
 export const metadata = {
   title: 'PustakFlow',
@@ -22,14 +24,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <a href="#content" className="skip">
-          Skip to content
-        </a>
         <AccountProvider>
           <SessionProvider>
-            {children}
-            <SmritiCompanion />
-            <SmritiTour />
+            <InterfaceLocaleProvider>
+              <SkipLink />
+              <DocumentLangSync />
+              {children}
+              <SmritiCompanion />
+              <SmritiTour />
+            </InterfaceLocaleProvider>
           </SessionProvider>
         </AccountProvider>
       </body>

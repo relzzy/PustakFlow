@@ -31,6 +31,7 @@ import {
   type LibraryScope,
 } from '@/lib/library-view';
 import styles from './library-view.module.css';
+import { pageCopy } from '@/lib/interface-copy/page-copy';
 
 export type LibraryProps = {
   /** Whether the host storage layer has finished initializing. */
@@ -71,15 +72,20 @@ export type LibraryProps = {
   initialLessonsPageSize?: number;
   /** Optional initial search query (useful for controlled tests or URL-backed search). */
   initialQuery?: string;
+  /** Optional active UI locale (defaults to 'en' for SSR tests). */
+  locale?: string;
 };
 
-function EntryProgressBlock({ entry }: { entry: Entry }) {
+function EntryProgressBlock({ entry, locale = 'en' }: { entry: Entry; locale?: string }) {
   const progress = formatEntryProgress(entry);
   if (!progress.showPercent || progress.percent === undefined) {
     return null;
   }
   return (
-    <div className={styles.progressWrap} aria-label={`${progress.percent}% read`}>
+    <div
+      className={styles.progressWrap}
+      aria-label={pageCopy('library.percentRead', locale, { pct: progress.percent })}
+    >
       <div className={styles.progressTrack} aria-hidden="true">
         <div className={styles.progressFill} style={{ width: `${progress.percent}%` }} />
       </div>
@@ -92,10 +98,12 @@ function LibraryHeader({
   showAddButton,
   onImport,
   headingId,
+  locale = 'en',
 }: {
   showAddButton: boolean;
   onImport: () => void;
   headingId: string;
+  locale?: string;
 }) {
   return (
     <div className={styles.pageTop}>
@@ -111,15 +119,15 @@ function LibraryHeader({
             <path d="M0 4Q0 1 4 1H21V27L13 22 5 27V5H0Z" fill="currentColor" />
             <path d="M0 5Q0 1 3 1T6 5" fill="var(--ink)" opacity=".42" />
           </svg>
-          Library
+          {pageCopy('common.library', locale)}
         </h1>
-        <p className={styles.subtitle}>A quiet space for your reading and saved lessons.</p>
+        <p className={styles.subtitle}>{pageCopy('library.quietLessonsSubtitle', locale)}</p>
       </div>
       {showAddButton && (
         <div className={styles.headerActions}>
           <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onImport}>
             <Plus size={18} aria-hidden="true" />
-            Add document
+            {pageCopy('library.addDocument', locale)}
           </button>
         </div>
       )}
@@ -131,10 +139,12 @@ function PrivacyNotices({
   scope,
   unavailable,
   storageFull,
+  locale = 'en',
 }: {
   scope: LibraryScope;
   unavailable: boolean;
   storageFull: boolean;
+  locale?: string;
 }) {
   if (!unavailable && !storageFull && scope !== 'temporary') {
     return null;
@@ -147,8 +157,8 @@ function PrivacyNotices({
           <div className={styles.bannerContent}>
             <AlertTriangle className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Storage unavailable.</strong> Documents cannot be saved right now and are
-              kept only for this session.
+              <strong>{pageCopy('library.storageUnavailableTitle', locale)}</strong>{' '}
+              {pageCopy('library.storageUnavailableBody', locale)}
             </p>
           </div>
         </div>
@@ -158,8 +168,8 @@ function PrivacyNotices({
           <div className={styles.bannerContent}>
             <HardDrive className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Storage is full.</strong> Remove documents you no longer need to free space,
-              or continue reading temporarily.
+              <strong>{pageCopy('library.storageFullTitle', locale)}</strong>{' '}
+              {pageCopy('library.storageFullBody', locale)}
             </p>
           </div>
         </div>
@@ -169,8 +179,8 @@ function PrivacyNotices({
           <div className={styles.bannerContent}>
             <Clock className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Temporary mode.</strong> Items in this session stay in memory and clear when
-              this tab closes or resets.
+              <strong>{pageCopy('library.tempModeTitle', locale)}</strong>{' '}
+              {pageCopy('library.tempModeBody', locale)}
             </p>
           </div>
         </div>
@@ -203,6 +213,7 @@ export function LibraryView({
   initialPageSize = DEFAULT_LIBRARY_PAGE_SIZE,
   initialLessonsPageSize = DEFAULT_LESSONS_PAGE_SIZE,
   initialQuery = '',
+  locale = 'en',
 }: LibraryProps) {
   const headingId = useId();
   const searchInputId = useId();
@@ -285,11 +296,11 @@ export function LibraryView({
   if (!ready) {
     return (
       <section className={styles.root} aria-labelledby={headingId} aria-busy="true">
-        <LibraryHeader showAddButton={false} onImport={onImport} headingId={headingId} />
-        <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} />
+        <LibraryHeader showAddButton={false} onImport={onImport} headingId={headingId} locale={locale} />
+        <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} locale={locale} />
         <div className={styles.loadingCard} role="status" aria-live="polite">
           <span className={styles.loadingPulse} aria-hidden="true" />
-          <p>Opening your library…</p>
+          <p>{pageCopy('library.opening', locale)}</p>
         </div>
         <PrivacyFooter />
       </section>
@@ -299,19 +310,19 @@ export function LibraryView({
   if (result.state === 'empty') {
     return (
       <section className={styles.root} aria-labelledby={headingId}>
-        <LibraryHeader showAddButton={false} onImport={onImport} headingId={headingId} />
-        <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} />
+        <LibraryHeader showAddButton={false} onImport={onImport} headingId={headingId} locale={locale} />
+        <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} locale={locale} />
         <div className={styles.invitation}>
           <span className={styles.invitationRibbon} aria-hidden="true" />
           <BookArt />
           <div className={styles.invitationCopy}>
-            <h2>What would you like to read?</h2>
+            <h2>{pageCopy('library.emptyHeading', locale)}</h2>
             <p>
               {unavailable
-                ? 'Storage is unavailable right now, so documents stay open for this session only.'
+                ? pageCopy('library.emptyUnavailSub', locale)
                 : scope === 'temporary'
-                  ? 'Add a PDF, TXT file, or pasted notes to read temporarily in this session.'
-                  : 'Open a PDF or TXT file, or paste your notes.'}
+                  ? pageCopy('library.emptyTempSub', locale)
+                  : pageCopy('library.emptySub', locale)}
             </p>
             <div className={styles.invitationActions}>
               <button
@@ -320,7 +331,7 @@ export function LibraryView({
                 onClick={onImport}
               >
                 <Plus size={18} aria-hidden="true" />
-                Add document
+                {pageCopy('library.addDocument', locale)}
               </button>
             </div>
           </div>
@@ -336,28 +347,28 @@ export function LibraryView({
   const resumeMissing = resumeEntry ? result.missingFileSet.has(resumeEntry.id) : false;
 
   const trimmedQuery = query.trim();
+  const docCountLabel = (n: number) =>
+    pageCopy(n === 1 ? 'library.docCountOne' : 'library.docCount', locale, { count: n });
+  const savedLessonCountLabel = (n: number) =>
+    pageCopy(n === 1 ? 'library.savedLessonCountOne' : 'library.savedLessonCount', locale, { count: n });
   const statusSummary = result.normalizedQuery
-    ? `${result.entries.length} ${result.entries.length === 1 ? 'document' : 'documents'}` +
-      (result.lessons.length > 0
-        ? `, ${result.lessons.length} saved ${result.lessons.length === 1 ? 'lesson' : 'lessons'}`
-        : '') +
-      ` matching “${trimmedQuery}”`
-    : `${result.totalEntries} ${result.totalEntries === 1 ? 'document' : 'documents'}` +
-      (result.totalValidLessons > 0
-        ? ` · ${result.totalValidLessons} saved ${result.totalValidLessons === 1 ? 'lesson' : 'lessons'}`
-        : '');
+    ? docCountLabel(result.entries.length) +
+      (result.lessons.length > 0 ? `, ${savedLessonCountLabel(result.lessons.length)}` : '') +
+      ` ${pageCopy('library.matchingQuery', locale, { query: trimmedQuery })}`
+    : docCountLabel(result.totalEntries) +
+      (result.totalValidLessons > 0 ? ` · ${savedLessonCountLabel(result.totalValidLessons)}` : '');
 
   return (
     <section className={styles.root} aria-labelledby={headingId}>
-      <LibraryHeader showAddButton onImport={onImport} headingId={headingId} />
-      <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} />
+      <LibraryHeader showAddButton onImport={onImport} headingId={headingId} locale={locale} />
+      <PrivacyNotices scope={scope} unavailable={unavailable} storageFull={storageFull} locale={locale} />
 
       {activeRemoveError && !isVisibleDocError && (
         <div className={`${styles.banner} ${styles.bannerAlert}`} role="alert">
           <div className={styles.bannerContent}>
             <AlertTriangle className={styles.bannerIcon} size={18} aria-hidden="true" />
             <p className={styles.bannerText}>
-              <strong>Could not remove document.</strong> {activeRemoveError.message}
+              <strong>{pageCopy('library.couldNotRemove', locale)}</strong> {activeRemoveError.message}
             </p>
           </div>
           <div className={styles.inlineStripActions}>
@@ -367,14 +378,14 @@ export function LibraryView({
               disabled={removingId === activeRemoveError.docId}
               onClick={() => handleConfirmRemove(activeRemoveError.docId)}
             >
-              Retry
+              {pageCopy('common.retry', locale)}
             </button>
             <button
               type="button"
               className={`${styles.btn} ${styles.btnQuiet}`}
               onClick={handleDismissError}
             >
-              Dismiss
+              {pageCopy('common.dismiss', locale)}
             </button>
           </div>
         </div>
@@ -383,18 +394,22 @@ export function LibraryView({
       {showResumeCard && resumeEntry && resumeProgress && (
         <article
           className={`${styles.resumeCard} ${resumeMissing ? styles.resumeCardMissing : ''}`}
-          aria-label={`Continue reading ${resumeEntry.title}`}
+          aria-label={`${pageCopy('today.continueReading', locale)} ${resumeEntry.title}`}
         >
           <div className={styles.resumeTop}>
             <div className={styles.resumeBody}>
               <span className={styles.eyebrow}>
                 <BookOpen size={15} aria-hidden="true" />
-                Last opened
+                {pageCopy('library.lastOpened', locale)}
                 {resumeEntry.temporary && (
-                  <span className={`${styles.badge} ${styles.badgeTemp}`}>Temporary</span>
+                  <span className={`${styles.badge} ${styles.badgeTemp}`}>
+                    {pageCopy('common.temporary', locale)}
+                  </span>
                 )}
                 {resumeMissing && (
-                  <span className={`${styles.badge} ${styles.badgeClay}`}>File missing</span>
+                  <span className={`${styles.badge} ${styles.badgeClay}`}>
+                    {pageCopy('library.missingFile', locale)}
+                  </span>
                 )}
               </span>
               <h2 className={styles.resumeTitle} dir="auto">
@@ -404,7 +419,7 @@ export function LibraryView({
                 <span className={styles.badge}>{resumeEntry.kind}</span>
                 <span>{resumeProgress.label}</span>
               </div>
-              <EntryProgressBlock entry={resumeEntry} />
+              <EntryProgressBlock entry={resumeEntry} locale={locale} />
             </div>
             <div className={styles.resumeActions}>
               {resumeMissing ? (
@@ -414,7 +429,7 @@ export function LibraryView({
                   onClick={() => handleRecover(resumeEntry.id)}
                 >
                   <RefreshCw size={17} aria-hidden="true" />
-                  Recover file
+                  {pageCopy('library.recoverFile', locale)}
                 </button>
               ) : (
                 <button
@@ -423,7 +438,7 @@ export function LibraryView({
                   disabled={removingId === resumeEntry.id}
                   onClick={() => onOpen(resumeEntry.id)}
                 >
-                  Resume reading
+                  {pageCopy('library.resumeReading', locale)}
                   <ArrowRight size={17} aria-hidden="true" />
                 </button>
               )}
@@ -436,7 +451,7 @@ export function LibraryView({
         <div className={styles.searchWrap}>
           <Search className={styles.searchIcon} size={18} aria-hidden="true" />
           <label className={styles.srOnly} htmlFor={searchInputId}>
-            Search documents and saved lessons
+            {pageCopy('library.searchAllLabel', locale)}
           </label>
           <input
             ref={searchInputRef}
@@ -445,7 +460,7 @@ export function LibraryView({
             className={styles.searchInput}
             dir="auto"
             value={query}
-            placeholder="Search titles, types, or saved lessons"
+            placeholder={pageCopy('library.searchAll', locale)}
             onChange={(event) => {
               setQuery(event.target.value);
               setVisibleDocCount(Math.max(1, initialPageSize));
@@ -456,7 +471,7 @@ export function LibraryView({
             <button
               type="button"
               className={styles.clearBtn}
-              aria-label="Clear search"
+              aria-label={pageCopy('common.clearSearch', locale)}
               onClick={handleClearSearch}
             >
               <X size={18} aria-hidden="true" />
@@ -470,17 +485,14 @@ export function LibraryView({
 
       {result.state === 'filtered-empty' ? (
         <div className={styles.filteredEmpty} role="status">
-          <h2>No matching documents or lessons</h2>
-          <p>
-            Nothing in your library matched <strong dir="auto">“{trimmedQuery}”</strong>. Try a
-            different title, file type, or lesson name.
-          </p>
+          <h2>{pageCopy('library.noMatchingAll', locale)}</h2>
+          <p>{pageCopy('library.noMatchingBody', locale, { query: trimmedQuery })}</p>
           <button
             type="button"
             className={`${styles.btn} ${styles.btnOutline}`}
             onClick={handleClearSearch}
           >
-            Clear search
+            {pageCopy('common.clearSearch', locale)}
           </button>
         </div>
       ) : (
@@ -489,11 +501,14 @@ export function LibraryView({
             <div className={styles.section} role="region" aria-labelledby={docsHeadingId}>
               <div className={styles.sectionHeader}>
                 <h2 id={docsHeadingId} className={styles.sectionTitle}>
-                  Documents
+                  {pageCopy('library.documents', locale)}
                 </h2>
                 <span className={styles.sectionCount}>
                   {result.normalizedQuery
-                    ? `${result.entries.length} of ${result.totalEntries}`
+                    ? pageCopy('library.ofTotal', locale, {
+                        count: result.entries.length,
+                        total: result.totalEntries,
+                      })
                     : `${result.totalEntries}`}
                 </span>
               </div>
@@ -540,12 +555,12 @@ export function LibraryView({
                               <span className={styles.badge}>{entry.kind}</span>
                               {entry.temporary && (
                                 <span className={`${styles.badge} ${styles.badgeTemp}`}>
-                                  Temporary
+                                  {pageCopy('common.temporary', locale)}
                                 </span>
                               )}
                               {isMissing && (
                                 <span className={`${styles.badge} ${styles.badgeClay}`}>
-                                  Missing file
+                                  {pageCopy('library.missingFile', locale)}
                                 </span>
                               )}
                               <span>{progress.label}</span>
@@ -555,13 +570,18 @@ export function LibraryView({
                                 <>
                                   <span aria-hidden="true">·</span>
                                   <span>
-                                    {docLessons.length}{' '}
-                                    {docLessons.length === 1 ? 'lesson' : 'lessons'}
+                                    {pageCopy(
+                                      docLessons.length === 1
+                                        ? 'library.lessonCountShortOne'
+                                        : 'library.lessonCountShort',
+                                      locale,
+                                      { count: docLessons.length },
+                                    )}
                                   </span>
                                 </>
                               )}
                             </span>
-                            <EntryProgressBlock entry={entry} />
+                            <EntryProgressBlock entry={entry} locale={locale} />
                             {excerpt && (
                               <span className={styles.excerpt} dir="auto">
                                 {excerpt}
@@ -577,7 +597,7 @@ export function LibraryView({
                             }}
                             type="button"
                             className={`${styles.btn} ${styles.btnDangerGhost}`}
-                            aria-label={`Remove ${entry.title}`}
+                            aria-label={`${pageCopy('common.remove', locale)} ${entry.title}`}
                             aria-expanded={isConfirming && !isRemoving && !rowError}
                             aria-controls={
                               isConfirming && !isRemoving && !rowError ? confirmGroupId : undefined
@@ -586,7 +606,7 @@ export function LibraryView({
                             onClick={() => handleRequestRemove(entry.id)}
                           >
                             <Trash2 size={17} aria-hidden="true" />
-                            {isRemoving ? 'Removing…' : 'Remove'}
+                            {isRemoving ? pageCopy('common.removing', locale) : pageCopy('common.remove', locale)}
                           </button>
                         </div>
                       </div>
@@ -595,10 +615,7 @@ export function LibraryView({
                         <div className={`${styles.inlineStrip} ${styles.inlineStripMissing}`}>
                           <p className={styles.inlineStripCopy}>
                             <AlertTriangle size={17} aria-hidden="true" />
-                            <span>
-                              Local file data is missing on this device. Re-import the original file
-                              to restore reading.
-                            </span>
+                            <span>{pageCopy('library.missingFileBody', locale)}</span>
                           </p>
                           <div className={styles.inlineStripActions}>
                             <button
@@ -608,7 +625,7 @@ export function LibraryView({
                               onClick={() => handleRecover(entry.id)}
                             >
                               <RefreshCw size={16} aria-hidden="true" />
-                              Recover file
+                              {pageCopy('library.recoverFile', locale)}
                             </button>
                           </div>
                         </div>
@@ -619,7 +636,7 @@ export function LibraryView({
                           id={confirmGroupId}
                           className={`${styles.inlineStrip} ${styles.inlineStripConfirm}`}
                           role="group"
-                          aria-label={`Confirm removal of ${entry.title}`}
+                          aria-label={pageCopy('library.confirmRemove', locale)}
                           onKeyDown={(event) => {
                             if (event.key === 'Escape') {
                               event.stopPropagation();
@@ -630,8 +647,7 @@ export function LibraryView({
                           <p className={styles.inlineStripCopy}>
                             <AlertTriangle size={17} aria-hidden="true" />
                             <span>
-                              Remove <strong dir="auto">“{entry.title}”</strong> and its saved
-                              lessons, bookmarks, and notes? This cannot be undone.
+                              {pageCopy('library.confirmRemoveRow', locale, { title: entry.title })}
                             </span>
                           </p>
                           <div className={styles.inlineStripActions}>
@@ -643,14 +659,14 @@ export function LibraryView({
                               className={`${styles.btn} ${styles.btnQuiet}`}
                               onClick={() => handleCancelRemove(entry.id)}
                             >
-                              Cancel
+                              {pageCopy('common.cancel', locale)}
                             </button>
                             <button
                               type="button"
                               className={`${styles.btn} ${styles.btnDanger}`}
                               onClick={() => handleConfirmRemove(entry.id)}
                             >
-                              Confirm remove
+                              {pageCopy('library.confirmRemove', locale)}
                             </button>
                           </div>
                         </div>
@@ -659,7 +675,7 @@ export function LibraryView({
                       {isRemoving && (
                         <div className={styles.inlineStrip} role="status" aria-live="polite">
                           <p className={styles.inlineStripCopy}>
-                            <span>Removing “{entry.title}”…</span>
+                            <span>{pageCopy('common.removing', locale)}</span>
                           </p>
                         </div>
                       )}
@@ -672,7 +688,8 @@ export function LibraryView({
                           <p className={styles.inlineStripCopy}>
                             <AlertTriangle size={17} aria-hidden="true" />
                             <span>
-                              <strong>Removal failed.</strong> {rowError.message}
+                              <strong>{pageCopy('library.removeFailed', locale)}</strong>{' '}
+                              {rowError.message}
                             </span>
                           </p>
                           <div className={styles.inlineStripActions}>
@@ -682,7 +699,7 @@ export function LibraryView({
                               disabled={isRemoving}
                               onClick={() => handleConfirmRemove(entry.id)}
                             >
-                              Retry
+                              {pageCopy('common.retry', locale)}
                             </button>
                             <button
                               type="button"
@@ -690,7 +707,7 @@ export function LibraryView({
                               disabled={isRemoving}
                               onClick={handleDismissError}
                             >
-                              Dismiss
+                              {pageCopy('common.dismiss', locale)}
                             </button>
                           </div>
                         </div>
@@ -709,14 +726,14 @@ export function LibraryView({
                       setVisibleDocCount((count) => count + Math.max(1, initialPageSize))
                     }
                   >
-                    Show more documents ({docSlice.remaining} remaining)
+                    {pageCopy('library.showMoreDocs', locale, { count: docSlice.remaining })}
                   </button>
                   <button
                     type="button"
                     className={`${styles.btn} ${styles.btnQuiet}`}
                     onClick={() => setVisibleDocCount(result.entries.length)}
                   >
-                    Show all ({result.entries.length})
+                    {pageCopy('library.showAll', locale, { count: result.entries.length })}
                   </button>
                 </div>
               )}
@@ -727,12 +744,15 @@ export function LibraryView({
             <div className={styles.section} role="region" aria-labelledby={lessonsHeadingId}>
               <div className={styles.sectionHeader}>
                 <h2 id={lessonsHeadingId} className={styles.sectionTitle}>
-                  Saved lessons
+                  {pageCopy('library.savedLessons', locale)}
                 </h2>
                 {result.totalValidLessons > 0 && (
                   <span className={styles.sectionCount}>
                     {result.normalizedQuery
-                      ? `${result.lessons.length} of ${result.totalValidLessons}`
+                      ? pageCopy('library.ofTotal', locale, {
+                          count: result.lessons.length,
+                          total: result.totalValidLessons,
+                        })
                       : `${result.totalValidLessons}`}
                   </span>
                 )}
@@ -749,7 +769,7 @@ export function LibraryView({
                           <button
                             type="button"
                             className={styles.lessonMainBtn}
-                            aria-label={`Open lesson ${lesson.title}${parent ? ` from ${parent.title}` : ''}`}
+                            aria-label={`${pageCopy('library.openLesson', locale)} ${lesson.title}${parent ? ` · ${parent.title}` : ''}`}
                             onClick={() => onOpenLesson(lesson)}
                           >
                             <span className={styles.lessonBody}>
@@ -765,7 +785,7 @@ export function LibraryView({
                             </span>
                             <span className={styles.lessonActionLabel} aria-hidden="true">
                               <Sparkles size={16} />
-                              Open lesson
+                              {pageCopy('library.openLesson', locale)}
                             </span>
                           </button>
                         </li>
@@ -784,14 +804,14 @@ export function LibraryView({
                           )
                         }
                       >
-                        Show more lessons ({lessonSlice.remaining} remaining)
+                        {pageCopy('library.showMoreLessons', locale, { count: lessonSlice.remaining })}
                       </button>
                     </div>
                   )}
                 </>
               ) : (
                 <p className={styles.emptyLessonsNote}>
-                  Saved lessons appear here after you generate a visual lesson inside the reader.
+                  {pageCopy('library.emptyLessonsNote', locale)}
                 </p>
               )}
             </div>

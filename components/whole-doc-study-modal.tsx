@@ -20,15 +20,14 @@ import { cachedLesson, type Entry } from '@/lib/repository';
 import type { Citation } from '@/lib/source';
 import {
   WHOLE_DOC_PAGES_PER_BATCH,
-  actionLabel,
   actionToLessonMode,
   loadWholeDocPassage,
-  nextBatchCtaLabel,
   resolveCitationPage,
   type WholeDocAction,
   type WholeDocPageRange,
   type WholeDocPassageResult,
 } from '@/lib/whole-doc-study';
+import { pageCopy, usePageLocale, type PageCopyKey } from '@/lib/interface-copy/page-copy';
 import {
   LessonPanel,
   type LessonCacheLookup,
@@ -38,11 +37,11 @@ import { QuizPanel } from './quiz/quiz-panel';
 import type { TtsHandler } from './voice/types';
 import { Modal } from './ui';
 
-const ACTIONS: readonly { id: WholeDocAction; label: string; icon: typeof Network }[] = [
-  { id: 'visual', label: 'Visual', icon: Network },
-  { id: 'explanation', label: 'Explanation', icon: BookOpenText },
-  { id: 'exam', label: 'Exam ready', icon: GraduationCap },
-  { id: 'quiz', label: 'Quiz', icon: ListChecks },
+const ACTIONS: readonly { id: WholeDocAction; labelKey: PageCopyKey; modalKey: PageCopyKey; icon: typeof Network }[] = [
+  { id: 'visual', labelKey: 'study.visual', modalKey: 'study.visualDiagram', icon: Network },
+  { id: 'explanation', labelKey: 'study.explanation', modalKey: 'study.explanation', icon: BookOpenText },
+  { id: 'exam', labelKey: 'study.examReady', modalKey: 'study.examReady', icon: GraduationCap },
+  { id: 'quiz', labelKey: 'study.quiz', modalKey: 'study.quiz', icon: ListChecks },
 ];
 
 export function WholeDocumentStudyModal({
@@ -60,6 +59,7 @@ export function WholeDocumentStudyModal({
   onClose: () => void;
   onJumpToCitation?: (citation: Citation) => void;
 }) {
+  const locale = usePageLocale();
   const router = useRouter();
   const [action, setAction] = useState<WholeDocAction>(initialAction);
   const [range, setRange] = useState<{ startPage: number; endPage?: number }>({
@@ -107,7 +107,7 @@ export function WholeDocumentStudyModal({
           }),
           availability(signal).catch(() => ({
             model: '',
-            error: 'Study assistant is temporarily unavailable. Check your connection.',
+            error: pageCopy('wholeDoc.unavail', locale),
             maxBytes: 0,
           })),
         ]);
@@ -127,7 +127,7 @@ export function WholeDocumentStudyModal({
       live = false;
       controller.abort();
     };
-  }, [open, entry, pdfDoc, range.startPage, range.endPage, retryCount]);
+  }, [open, entry, pdfDoc, range.startPage, range.endPage, retryCount, locale]);
 
   const selectRange = useCallback((next: WholeDocPageRange) => {
     setRange({ startPage: next.startPage, endPage: next.endPage });
@@ -218,27 +218,46 @@ export function WholeDocumentStudyModal({
     [config],
   );
 
+  const activeActionMeta = ACTIONS.find((item) => item.id === action) ?? ACTIONS[0];
   const coverageSummary = loaded
     ? entry.kind === 'PDF'
-      ? loaded.passage.truncated
-        ? `Pages ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} (fitted ${loaded.pagesCovered.length} pages · ${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
-        : loaded.totalPages <= WHOLE_DOC_PAGES_PER_BATCH
-          ? `All ${loaded.totalPages} ${loaded.totalPages === 1 ? 'page' : 'pages'} included (${loaded.sampledChars.toLocaleString()} chars)`
-          : `Pages ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} included · Batch ${loaded.batchIndex + 1} of ${loaded.ranges.length} (${loaded.sampledChars.toLocaleString()} chars)`
-      : loaded.passage.truncated
-        ? `Sections ${loaded.startPage}–${loaded.endPage} of ${loaded.totalPages} (${loaded.sampledChars.toLocaleString()} / ${loaded.totalChars.toLocaleString()} chars)`
-        : `Full document included (${loaded.sampledChars.toLocaleString()} chars)`
+      ? loaded.passage.truncated || loaded.totalPages > WHOLE_DOC_PAGES_PER_BATCH
+        ? pageCopy('wholeDoc.batchIncluded', locale, {
+            start: loaded.startPage,
+            end: loaded.endPage,
+            total: loaded.totalPages,
+            batch: loaded.batchIndex + 1,
+            batches: loaded.ranges.length,
+            chars: loaded.sampledChars.toLocaleString(),
+          })
+        : pageCopy('wholeDoc.allIncluded', locale, {
+            total: loaded.totalPages,
+            chars: loaded.sampledChars.toLocaleString(),
+          })
+      : pageCopy('wholeDoc.fullIncluded', locale, {
+          chars: loaded.sampledChars.toLocaleString(),
+        })
     : '';
+
+  const nextBatchCta = (next: WholeDocPageRange) => {
+    const count = next.endPage - next.startPage + 1;
+    const key = count === WHOLE_DOC_PAGES_PER_BATCH ? 'wholeDoc.nextPages' : 'wholeDoc.remPages';
+    return `${pageCopy(activeActionMeta.modalKey, locale)} · ${pageCopy(key, locale, {
+      count,
+      start: next.startPage,
+      end: next.endPage,
+    })}`;
+  };
 
   return (
     <Modal
       open={open}
       close={onClose}
-      title={`${actionLabel(action)} · ${entry.title}`}
+      title={`${pageCopy(activeActionMeta.modalKey, locale)} · ${entry.title}`}
       variant="drawer study-drawer"
     >
       <section className="study-content whole-doc-study">
-        <div className="segments study-tabs" role="group" aria-label="Whole-document study tools">
+        <div className="segments study-tabs" role="group" aria-label={pageCopy('wholeDoc.tools', locale)}>
           {ACTIONS.map((item) => {
             const Icon = item.icon;
             return (
@@ -248,7 +267,7 @@ export function WholeDocumentStudyModal({
                 aria-pressed={action === item.id}
                 onClick={() => setAction(item.id)}
               >
-                <Icon aria-hidden="true" /> {item.label}
+                <Icon aria-hidden="true" /> {pageCopy(item.labelKey, locale)}
               </button>
             );
           })}
@@ -262,7 +281,7 @@ export function WholeDocumentStudyModal({
               className="button outline"
               onClick={() => setRetryCount((c) => c + 1)}
             >
-              Retry
+              {pageCopy('common.retry', locale)}
             </button>
           </div>
         ) : !loaded ? (
@@ -270,17 +289,25 @@ export function WholeDocumentStudyModal({
             <LoaderCircle aria-hidden="true" />
             <span>
               {progress && progress.total > 1
-                ? `Preparing document (${progress.done} of ${progress.total} pages)…`
-                : 'Preparing document…'}
+                ? pageCopy('wholeDoc.preparingPages', locale, {
+                    done: progress.done,
+                    total: progress.total,
+                  })
+                : pageCopy('wholeDoc.preparing', locale)}
             </span>
           </div>
         ) : (
           <>
             <p className="whole-doc-coverage" role="status">
-              <strong>{entry.kind === 'PDF' ? 'PDF batch:' : 'Document:'}</strong> {coverageSummary}
+              <strong>
+                {entry.kind === 'PDF'
+                  ? pageCopy('wholeDoc.pdfBatch', locale)
+                  : pageCopy('wholeDoc.docLabel', locale)}
+              </strong>{' '}
+              {coverageSummary}
             </p>
             {loaded.ranges.length > 1 && (
-              <div className="whole-doc-batches" role="group" aria-label="Page batches">
+              <div className="whole-doc-batches" role="group" aria-label={pageCopy('wholeDoc.batchesLabel', locale)}>
                 {loaded.ranges.map((r) => (
                   <button
                     key={r.batchIndex}
@@ -289,7 +316,9 @@ export function WholeDocumentStudyModal({
                     aria-pressed={r.startPage === loaded.startPage && r.endPage === loaded.endPage}
                     onClick={() => selectRange(r)}
                   >
-                    {entry.kind === 'PDF' ? `Pages ${r.label}` : `Part ${r.batchIndex + 1}`}
+                    {entry.kind === 'PDF'
+                      ? pageCopy('wholeDoc.pagesPill', locale, { label: r.label })
+                      : pageCopy('wholeDoc.partPill', locale, { n: r.batchIndex + 1 })}
                   </button>
                 ))}
               </div>
@@ -315,14 +344,17 @@ export function WholeDocumentStudyModal({
               />
             )}
             {(loaded.prevRange || loaded.nextRange) && (
-              <nav className="whole-doc-pager" aria-label="More document pages">
+              <nav className="whole-doc-pager" aria-label={pageCopy('wholeDoc.morePagesLabel', locale)}>
                 {loaded.prevRange && (
                   <button
                     type="button"
                     className="button"
                     onClick={() => selectRange(loaded.prevRange!)}
                   >
-                    ← Previous pages ({loaded.prevRange.startPage}–{loaded.prevRange.endPage})
+                    ← {pageCopy('wholeDoc.prevPages', locale, {
+                      start: loaded.prevRange.startPage,
+                      end: loaded.prevRange.endPage,
+                    })}
                   </button>
                 )}
                 {loaded.nextRange && (
@@ -331,7 +363,7 @@ export function WholeDocumentStudyModal({
                     className="button primary"
                     onClick={() => selectRange(loaded.nextRange!)}
                   >
-                    {nextBatchCtaLabel(action, loaded.nextRange)} →
+                    {nextBatchCta(loaded.nextRange)} →
                   </button>
                 )}
               </nav>

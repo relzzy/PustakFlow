@@ -1,6 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
 import { SmallArt } from './artwork';
+import { BackToLibraryLink } from './back-to-library-link';
 
 export function Paper({
   children,
@@ -40,10 +39,7 @@ export function EmptyState({
       <Paper className="empty-state">
         <SmallArt rooms={rooms} />
         <p>{children}</p>
-        <Link className="button outline" href="/">
-          <ArrowLeft />
-          Back to Library
-        </Link>
+        <BackToLibraryLink />
       </Paper>
     </>
   );

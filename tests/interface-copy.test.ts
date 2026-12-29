@@ -27,22 +27,75 @@ import { restoreFocusSafely } from '../components/accessibility/focus-return';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
-test('locale completeness: en, kn, and hi have identical non-empty keys', () => {
+test('locale completeness: all 11 locales have identical non-empty keys and placeholder parity', () => {
   const report = getLocaleCompletenessReport();
+  assert.equal(INTERFACE_LOCALES.length, 11);
   assert.ok(report.totalKeys >= 120, `Expected comprehensive dictionary, got ${report.totalKeys}`);
 
+  const extractPlaceholders = (text: string): string[] =>
+    Array.from(text.matchAll(/\{([a-zA-Z0-9_]+)\}/g), (m) => m[1]).sort();
+
+  const enDict = INTERFACE_COPY.en;
   for (const locale of INTERFACE_LOCALES) {
     const entry = report.byLocale[locale];
     assert.deepEqual(entry.missingKeys, [], `Missing keys in ${locale}`);
     assert.deepEqual(entry.extraKeys, [], `Extra keys in ${locale}`);
     assert.deepEqual(entry.emptyKeys, [], `Empty keys in ${locale}`);
     assert.equal(entry.complete, true, `Locale ${locale} is incomplete`);
+
+    const dict = INTERFACE_COPY[locale];
+    for (const [key, baseVal] of Object.entries(enDict)) {
+      const val = dict[key];
+      if (typeof baseVal === 'string') {
+        assert.equal(typeof val, 'string', `Expected string for ${locale}.${key}`);
+        assert.deepEqual(
+          extractPlaceholders(val as string),
+          extractPlaceholders(baseVal),
+          `Placeholder mismatch in ${locale}.${key}`,
+        );
+      } else {
+        assert.equal(typeof val, 'object', `Expected plural object for ${locale}.${key}`);
+        assert.ok(val && typeof val === 'object');
+        const pVal = val as Record<string, string | undefined>;
+        for (const form of ['zero', 'one', 'other'] as const) {
+          if (baseVal[form] !== undefined) {
+            assert.equal(typeof pVal[form], 'string', `Missing ${form} in ${locale}.${key}`);
+            assert.deepEqual(
+              extractPlaceholders(pVal[form]!),
+              extractPlaceholders(baseVal[form]!),
+              `Placeholder mismatch in ${locale}.${key}.${form}`,
+            );
+          }
+        }
+      }
+    }
   }
 });
 
-test('script integrity: no accidental Devanagari in Kannada or Kannada in Hindi', () => {
-  const devanagari = /[\u0900-\u097F]/;
-  const kannada = /[\u0C80-\u0CFF]/;
+test('script integrity: each of the 11 locales uses its expected script with no cross-script leaks', () => {
+  const scripts: Record<string, RegExp> = {
+    devanagari: /[\u0900-\u0963\u0966-\u097F]/,
+    bengali: /[\u0980-\u09FF]/,
+    gurmukhi: /[\u0A00-\u0A7F]/,
+    gujarati: /[\u0A80-\u0AFF]/,
+    odia: /[\u0B00-\u0B7F]/,
+    tamil: /[\u0B80-\u0BFF]/,
+    telugu: /[\u0C00-\u0C7F]/,
+    kannada: /[\u0C80-\u0CFF]/,
+    malayalam: /[\u0D00-\u0D7F]/,
+  };
+  const expectedScriptByLocale: Record<string, keyof typeof scripts> = {
+    hi: 'devanagari',
+    mr: 'devanagari',
+    bn: 'bengali',
+    pa: 'gurmukhi',
+    gu: 'gujarati',
+    od: 'odia',
+    ta: 'tamil',
+    te: 'telugu',
+    kn: 'kannada',
+    ml: 'malayalam',
+  };
 
   const extractStrings = (value: unknown): string[] => {
     if (typeof value === 'string') return [value];
@@ -52,14 +105,19 @@ test('script integrity: no accidental Devanagari in Kannada or Kannada in Hindi'
     return [];
   };
 
-  for (const [key, value] of Object.entries(INTERFACE_COPY.kn)) {
-    for (const s of extractStrings(value)) {
-      assert.equal(devanagari.test(s), false, `Found Devanagari in kn.${key}: ${s}`);
-    }
-  }
-  for (const [key, value] of Object.entries(INTERFACE_COPY.hi)) {
-    for (const s of extractStrings(value)) {
-      assert.equal(kannada.test(s), false, `Found Kannada in hi.${key}: ${s}`);
+  for (const [locale, expectedScript] of Object.entries(expectedScriptByLocale)) {
+    const dict = INTERFACE_COPY[locale as keyof typeof INTERFACE_COPY];
+    for (const [key, value] of Object.entries(dict)) {
+      for (const s of extractStrings(value)) {
+        for (const [scriptName, regex] of Object.entries(scripts)) {
+          if (scriptName === expectedScript) continue;
+          assert.equal(
+            regex.test(s),
+            false,
+            `Found ${scriptName} char in ${locale}.${key}: ${s}`,
+          );
+        }
+      }
     }
   }
 });
@@ -78,7 +136,20 @@ test('normalizeLocale and lookupCopy provide safe fallbacks without throwing', (
   assert.equal(knHit.fellBack, false);
   assert.equal(knHit.text, 'ಗ್ರಂಥಾಲಯ');
 
-  const unknownLocale = lookupCopy('nav.today', 'ta-IN');
+  const taHit = lookupCopy('nav.today', 'ta-IN');
+  assert.equal(taHit.locale, 'ta');
+  assert.equal(taHit.fellBack, false);
+  assert.notEqual(taHit.text, 'Today');
+
+  assert.equal(normalizeLocale('or-IN'), 'od');
+  assert.equal(normalizeLocale('bn_IN'), 'bn');
+  assert.equal(normalizeLocale('te-IN'), 'te');
+  assert.equal(normalizeLocale('ml-IN'), 'ml');
+  assert.equal(normalizeLocale('mr-IN'), 'mr');
+  assert.equal(normalizeLocale('gu-IN'), 'gu');
+  assert.equal(normalizeLocale('pa-IN'), 'pa');
+
+  const unknownLocale = lookupCopy('nav.today', 'es-ES');
   assert.equal(unknownLocale.locale, 'en');
   assert.equal(unknownLocale.fellBack, true);
   assert.equal(unknownLocale.text, 'Today');

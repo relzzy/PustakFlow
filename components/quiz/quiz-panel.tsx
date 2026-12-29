@@ -31,14 +31,15 @@ import {
   saveQuizQuestionForReview,
 } from '@/lib/integration/review-store';
 import { summarizeMastery } from './mastery';
+import { pageCopy, usePageLocale, type PageCopyKey } from '@/lib/interface-copy/page-copy';
 
 const languageNames: Record<QuizLanguage, string> = QUIZ_LANGUAGE_LABELS;
 
-const statusLabels = {
-  weak: 'Weak',
-  revising: 'Revising',
-  strong: 'Strong',
-} as const;
+const statusLabelKeys: Record<'weak' | 'revising' | 'strong', PageCopyKey> = {
+  weak: 'quiz.statusWeak',
+  revising: 'quiz.statusRevising',
+  strong: 'quiz.statusStrong',
+};
 
 export function QuizPanel({
   passage: p,
@@ -53,7 +54,9 @@ export function QuizPanel({
   onSpeak?: TtsHandler;
   onAnswered?: () => void;
 }) {
-  const [language, setLanguage] = useState<QuizLanguage>('en');
+  const locale = usePageLocale();
+  const [languageOverride, setLanguageOverride] = useState<QuizLanguage | null>(null);
+  const language: QuizLanguage = languageOverride ?? locale;
   const [count, setCount] = useState<QuizCount>(3);
   const [questions, setQuestions] = useState<VerifiedQuizQuestion[]>();
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -92,12 +95,12 @@ export function QuizPanel({
   const chips = useMemo(() => summarizeMastery(mastery), [mastery]);
 
   const location =
-    (p.page ? 'Page ' + p.page : 'Notes') +
+    (p.page ? pageCopy('common.pageLabel', locale, { page: p.page }) : pageCopy('common.notesLabel', locale)) +
     (p.revision.startsWith('ocr-')
-      ? ' · Extracted text'
+      ? ' · ' + pageCopy('common.extractedText', locale)
       : p.revision === 'local-1' || !p.page
         ? ''
-        : ' · Corrected text');
+        : ' · ' + pageCopy('common.correctedText', locale));
 
   async function startQuiz() {
     if (busy || blocked || p.error) return;
@@ -251,12 +254,12 @@ export function QuizPanel({
   return (
     <section className="quiz-panel">
       {chips.length > 0 && (
-        <div className="mastery-strip" aria-label="Concept mastery">
-          <span className="source-label">Mastery from your quiz attempts</span>
+        <div className="mastery-strip" aria-label={pageCopy('quiz.masteryLabel', locale)}>
+          <span className="source-label">{pageCopy('quiz.masteryLabel', locale)}</span>
           <div className="mastery-chips">
             {chips.map((chip) => (
               <span key={chip.concept} className={`mastery-chip ${chip.status}`} dir="auto">
-                {chip.concept} · {Math.round(chip.accuracy * 100)}% ({statusLabels[chip.status]})
+                {chip.concept} · {Math.round(chip.accuracy * 100)}% ({pageCopy(statusLabelKeys[chip.status], locale)})
               </span>
             ))}
           </div>
@@ -267,8 +270,8 @@ export function QuizPanel({
         <>
           <div className="lesson-controls">
             <fieldset>
-              <legend>Questions</legend>
-              <div className="segments" role="group" aria-label="Quiz length">
+              <legend>{pageCopy('quiz.questions', locale)}</legend>
+              <div className="segments" role="group" aria-label={pageCopy('quiz.questions', locale)}>
                 {quizCounts.map((value) => (
                   <button
                     key={value}
@@ -276,18 +279,18 @@ export function QuizPanel({
                     aria-pressed={count === value}
                     onClick={() => setCount(value)}
                   >
-                    {value} Qs
+                    {pageCopy('quiz.qsShort', locale, { count: value })}
                   </button>
                 ))}
               </div>
             </fieldset>
             <label>
-              Language
+              {pageCopy('common.language', locale)}
               <select
-                aria-label="Quiz language"
+                aria-label={pageCopy('common.language', locale)}
                 disabled={busy}
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as QuizLanguage)}
+                onChange={(e) => setLanguageOverride(e.target.value as QuizLanguage)}
               >
                 {quizLanguages.map((value) => (
                   <option key={value} value={value}>
@@ -300,16 +303,14 @@ export function QuizPanel({
 
           <span className="source-label">
             {location}
-            {p.truncated ? ' · Shortened preview' : ''}
+            {p.truncated ? ' · ' + pageCopy('quiz.shortPreview', locale) : ''}
           </span>
           <blockquote dir="auto">{p.parts.map((part) => part.text).join('\n\n')}</blockquote>
-          <p className="disclosure">
-            Questions stay grounded in this passage with clickable source quotes.
-          </p>
+          <p className="disclosure">{pageCopy('quiz.disclosure', locale)}</p>
 
           {busy ? (
             <div role="status">
-              Creating quiz…{' '}
+              {pageCopy('quiz.creating', locale)}{' '}
               <Button
                 variant="quiet"
                 onClick={() => {
@@ -317,13 +318,13 @@ export function QuizPanel({
                   setBusy(false);
                 }}
               >
-                Cancel
+                {pageCopy('common.cancel', locale)}
               </Button>
             </div>
           ) : (
             <Button onClick={startQuiz} disabled={!!blocked}>
               <HelpCircle />
-              Generate quiz
+              {pageCopy('quiz.generate', locale)}
             </Button>
           )}
           {(blocked || message) && <p role="alert">{blocked || message}</p>}
@@ -333,12 +334,12 @@ export function QuizPanel({
           <div className="quiz-score-bar" role="status">
             <span>
               {answeredCount === questions.length
-                ? `Score: ${correctCount} / ${questions.length}`
-                : `Answered ${answeredCount} of ${questions.length}`}
+                ? pageCopy('quiz.score', locale, { correct: correctCount, total: questions.length })
+                : pageCopy('quiz.answered', locale, { done: answeredCount, total: questions.length })}
             </span>
             <Button variant="quiet" onClick={resetQuiz}>
               <RotateCcw size={16} />
-              New quiz
+              {pageCopy('quiz.newQuiz', locale)}
             </Button>
           </div>
 
@@ -393,7 +394,12 @@ export function QuizPanel({
                 {answered && (
                   <div className={'quiz-feedback ' + (isCorrect ? 'good' : 'missed')}>
                     <p dir="auto">
-                      <strong>{isCorrect ? 'Correct!' : 'Not quite.'}</strong> {q.explanation}
+                      <strong>
+                        {isCorrect
+                          ? pageCopy('quiz.correct', locale)
+                          : pageCopy('quiz.incorrect', locale)}
+                      </strong>{' '}
+                      {q.explanation}
                     </p>
                     <div className="lesson-cite">
                       <blockquote dir="auto">{q.citation.quote}</blockquote>
@@ -417,24 +423,30 @@ export function QuizPanel({
                           disabled={!!adaptingId || !!blocked}
                         >
                           <Sparkles size={17} />
-                          {isAdapting ? 'Adapting this concept…' : 'Adapt this section'}
+                          {isAdapting
+                            ? pageCopy('quiz.adapting', locale)
+                            : pageCopy('quiz.adaptCta', locale)}
                         </Button>
                         {adaptError[q.id] && <p role="alert">{adaptError[q.id]}</p>}
                       </div>
                     )}
 
                     {adaptation && (
-                      <div className="adapt-card" role="region" aria-label="Adapted explanation">
+                      <div
+                        className="adapt-card"
+                        role="region"
+                        aria-label={pageCopy('quiz.tailored', locale)}
+                      >
                         <div className="adapt-head">
                           <Lightbulb size={17} aria-hidden="true" />
-                          <strong>Tailored explanation</strong>
+                          <strong>{pageCopy('quiz.tailored', locale)}</strong>
                         </div>
                         <p dir="auto">{adaptation.simpleExplanation}</p>
                         <p className="adapt-analogy" dir="auto">
-                          <strong>Think of it like:</strong> {adaptation.analogy}
+                          <strong>{pageCopy('quiz.analogy', locale)}</strong> {adaptation.analogy}
                         </p>
                         <p className="adapt-takeaway" dir="auto">
-                          <strong>Remember:</strong> {adaptation.takeaway}
+                          <strong>{pageCopy('quiz.takeaway', locale)}</strong> {adaptation.takeaway}
                         </p>
                         {onSpeak && (
                           <ReadAloud
@@ -466,8 +478,8 @@ export function QuizPanel({
                         onClick={() => void saveForTomorrow(q)}
                       >
                         {savedReviewIds[q.id] === 'saved'
-                          ? 'Saved for tomorrow'
-                          : 'Review tomorrow'}
+                          ? pageCopy('quiz.savedTomorrow', locale)
+                          : pageCopy('quiz.reviewTomorrow', locale)}
                       </Button>
                       {savedReviewIds[q.id] === 'error' && (
                         <p role="alert">Could not save this review card right now.</p>

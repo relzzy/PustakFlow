@@ -1,4 +1,16 @@
-export const INTERFACE_LOCALES = ['en', 'kn', 'hi'] as const;
+export const INTERFACE_LOCALES = [
+  'en',
+  'hi',
+  'bn',
+  'ta',
+  'te',
+  'kn',
+  'ml',
+  'mr',
+  'gu',
+  'pa',
+  'od',
+] as const;
 
 export type InterfaceLocale = (typeof INTERFACE_LOCALES)[number];
 

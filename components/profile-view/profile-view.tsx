@@ -20,6 +20,9 @@ import {
   type ProfileLanguage,
   type ProfileState,
 } from '@/lib/profile-view';
+import { getCopy, normalizeLocale, type InterfaceLocale } from '@/lib/interface-copy';
+import { extraCopy } from '@/lib/interface-copy/extra-copy';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import styles from './profile-view.module.css';
 
 export type { ProfileDraft };
@@ -39,6 +42,7 @@ export type ProfileProps = {
   onContinue: () => void;
   appearance?: ReactNode;
   privacy?: ReactNode;
+  locale?: InterfaceLocale;
 };
 
 function joinClasses(...names: Array<string | false | undefined>): string {
@@ -73,7 +77,12 @@ export function ProfileView({
   onContinue,
   appearance,
   privacy,
+  locale: localeProp,
 }: ProfileProps) {
+  const { locale: contextLocale } = useInterfaceLocale();
+  const locale = localeProp ? normalizeLocale(localeProp) : contextLocale;
+  const t = (key: string) => getCopy(key, locale);
+
   const idPrefix = useId();
   const displayNameId = `${idPrefix}-display-name`;
   const displayNameHintId = `${idPrefix}-display-name-hint`;
@@ -89,6 +98,38 @@ export function ProfileView({
   const nameValidation = controls.validation.displayName;
   const trimmedName = controls.showIdentity ? value.displayName.trim() : '';
   const initials = getInitials(trimmedName);
+
+  const localizedStatusText = controls.isPending
+    ? t('profile.checkingSession')
+    : saving
+      ? t('profile.saving')
+      : controls.hasError
+        ? extraCopy(locale, 'profile.errorStatus')
+        : dirty
+          ? t('profile.unsavedChanges')
+          : controls.isGuest
+            ? extraCopy(locale, 'profile.guestStatus')
+            : controls.isSignedIn
+              ? extraCopy(locale, 'profile.signedInStatus')
+              : extraCopy(locale, 'profile.savedStatus');
+
+  const localizedSaveLabel = saving
+    ? t('profile.saving')
+    : controls.hasError
+      ? t('profile.retrySave')
+      : extraCopy(locale, 'profile.saveChanges');
+
+  const localizedNameError = !nameValidation.ok
+    ? nameValidation.code === 'empty'
+      ? extraCopy(locale, 'profile.errDisplayNameEmpty')
+      : nameValidation.code === 'whitespace'
+        ? extraCopy(locale, 'profile.errDisplayNameWhitespace')
+        : nameValidation.code === 'control-chars'
+          ? extraCopy(locale, 'profile.errDisplayNameControlChars')
+          : extraCopy(locale, 'profile.errDisplayNameTooLong', {
+              max: MAX_DISPLAY_NAME_GRAPHEMES,
+            })
+    : '';
 
   const describedBy = [
     displayNameHintId,
@@ -142,9 +183,9 @@ export function ProfileView({
               <path d="M0 4Q0 1 4 1H21V27L13 22 5 27V5H0Z" fill="currentColor" />
               <path d="M0 5Q0 1 3 1T6 5" fill="var(--ink)" opacity=".42" />
             </svg>
-            Profile
+            {t('profile.title')}
           </h1>
-          <p className={styles.subtitle}>Your account, language, and learning path.</p>
+          <p className={styles.subtitle}>{extraCopy(locale, 'profile.subtitle')}</p>
         </div>
 
         {showStatusNotice ? (
@@ -152,7 +193,7 @@ export function ProfileView({
             {controls.isPending || saving ? (
               <Loader2 size={14} className={styles.spinner} aria-hidden="true" />
             ) : null}
-            <span>{controls.statusText}</span>
+            <span>{localizedStatusText}</span>
           </p>
         ) : null}
       </header>
@@ -161,7 +202,7 @@ export function ProfileView({
         <div className={styles.alert} role="alert" aria-live="assertive">
           <AlertCircle size={18} className={styles.alertIcon} aria-hidden="true" />
           <div className={styles.alertBody}>
-            <span className={styles.alertTitle}>Could not save your changes</span>
+            <span className={styles.alertTitle}>{extraCopy(locale, 'profile.saveErrorTitle')}</span>
             <span>{error}</span>
           </div>
         </div>
@@ -177,14 +218,14 @@ export function ProfileView({
           <section className={styles.section} aria-labelledby={accountHeadingId}>
             <div className={styles.sectionMeta}>
               <h2 id={accountHeadingId} className={styles.sectionTitle}>
-                Account
+                {extraCopy(locale, 'profile.accountHeading')}
               </h2>
               <p className={styles.sectionDescription}>
                 {controls.isPending
-                  ? 'Checking your current session.'
+                  ? extraCopy(locale, 'profile.accountDescPending')
                   : controls.isGuest
-                    ? 'Sign in to sync your library, preferences, and study progress.'
-                    : 'Your account syncs your preferences and library.'}
+                    ? extraCopy(locale, 'profile.accountDescGuest')
+                    : extraCopy(locale, 'profile.accountDescSignedIn')}
               </p>
             </div>
 
@@ -193,7 +234,7 @@ export function ProfileView({
                 <div className={styles.pendingPanel} role="status" aria-live="polite">
                   <p className={styles.pendingText}>
                     <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
-                    Checking session…
+                    {t('profile.checkingSession')}
                   </p>
                   <div className={styles.pendingBar} aria-hidden="true" />
                   <div
@@ -213,11 +254,16 @@ export function ProfileView({
                     </div>
                     <div className={styles.identityCopy}>
                       <span className={styles.identityName} dir="auto">
-                        {trimmedName || (controls.isGuest ? 'Guest reader' : 'Signed-in reader')}
+                        {trimmedName ||
+                          (controls.isGuest
+                            ? extraCopy(locale, 'profile.guestReader')
+                            : extraCopy(locale, 'profile.signedInReader'))}
                       </span>
                       <span className={styles.identityMeta}>
-                        {controls.isGuest ? 'Guest' : 'Signed in'} ·{' '}
-                        {getLanguageLabel(value.language)}
+                        {controls.isGuest
+                          ? extraCopy(locale, 'profile.guestStatus')
+                          : extraCopy(locale, 'profile.signedInStatus')}{' '}
+                        · {getLanguageLabel(value.language)}
                       </span>
                     </div>
                   </div>
@@ -225,7 +271,7 @@ export function ProfileView({
                   <div className={styles.fieldGroup}>
                     <div className={styles.labelRow}>
                       <label htmlFor={displayNameId} className={styles.label}>
-                        Display name
+                        {extraCopy(locale, 'profile.displayName')}
                       </label>
                       <span
                         className={joinClasses(
@@ -253,18 +299,18 @@ export function ProfileView({
                       enterKeyHint="done"
                       spellCheck={false}
                       dir="auto"
-                      placeholder="Your name (English, ಕನ್ನಡ, or हिन्दी)"
+                      placeholder={extraCopy(locale, 'profile.displayNamePlaceholder')}
                       aria-invalid={controls.showDisplayNameError ? true : undefined}
                       aria-describedby={describedBy}
                     />
 
                     <p id={displayNameHintId} className={styles.hint}>
-                      Shown only in your profile.
+                      {extraCopy(locale, 'profile.displayNameHint')}
                     </p>
 
                     {controls.showDisplayNameError && !nameValidation.ok ? (
                       <p id={displayNameErrorId} className={styles.fieldError} role="alert">
-                        {nameValidation.message}
+                        {localizedNameError}
                       </p>
                     ) : null}
                   </div>
@@ -283,7 +329,7 @@ export function ProfileView({
                     disabled={!controls.canSignIn}
                   >
                     <LogIn size={16} aria-hidden="true" />
-                    Sign in
+                    {t('profile.signIn')}
                   </button>
                 ) : null}
 
@@ -294,7 +340,7 @@ export function ProfileView({
                     onClick={onContinue}
                     disabled={!controls.canContinue}
                   >
-                    Continue as guest
+                    {t('profile.continueAsGuest')}
                   </button>
                 ) : null}
 
@@ -306,7 +352,7 @@ export function ProfileView({
                     disabled={!controls.canSignOut}
                   >
                     <LogOut size={16} aria-hidden="true" />
-                    Sign out
+                    {t('profile.signOut')}
                   </button>
                 ) : null}
 
@@ -318,7 +364,7 @@ export function ProfileView({
                     disabled={!controls.canReplay}
                   >
                     <RotateCcw size={15} aria-hidden="true" />
-                    Replay tutorial
+                    {t('profile.replayTutorial')}
                   </button>
                 ) : null}
               </div>
@@ -328,10 +374,10 @@ export function ProfileView({
           <section className={styles.section} aria-labelledby={preferencesHeadingId}>
             <div className={styles.sectionMeta}>
               <h2 id={preferencesHeadingId} className={styles.sectionTitle}>
-                Preferences
+                {extraCopy(locale, 'profile.preferencesHeading')}
               </h2>
               <p className={styles.sectionDescription}>
-                Choose your explanation language and reading appearance.
+                {extraCopy(locale, 'profile.preferencesDesc')}
               </p>
             </div>
 
@@ -344,7 +390,7 @@ export function ProfileView({
                 <>
                   <div className={styles.fieldGroup}>
                     <label htmlFor={languageSelectId} className={styles.label}>
-                      Explanation language
+                      {t('profile.explanationLanguage')}
                     </label>
                     <select
                       id={languageSelectId}
@@ -366,7 +412,7 @@ export function ProfileView({
                       ))}
                     </select>
                     <p id={languageHintId} className={styles.hint}>
-                      Used for explanations, visual lessons, quizzes, translation, and voice.
+                      {extraCopy(locale, 'profile.explanationLanguageHint')}
                     </p>
                   </div>
 
@@ -383,7 +429,7 @@ export function ProfileView({
                       ) : (
                         <Save size={16} aria-hidden="true" />
                       )}
-                      {controls.saveLabel}
+                      {localizedSaveLabel}
                     </button>
 
                     <button
@@ -393,7 +439,7 @@ export function ProfileView({
                       disabled={!controls.canReplay}
                     >
                       <RotateCcw size={15} aria-hidden="true" />
-                      Replay tutorial
+                      {t('profile.replayTutorial')}
                     </button>
                   </div>
                 </>
@@ -405,10 +451,10 @@ export function ProfileView({
         <section className={styles.section} aria-labelledby={pathsHeadingId}>
           <div className={styles.sectionMeta}>
             <h2 id={pathsHeadingId} className={styles.sectionTitle}>
-              Learning track
+              {extraCopy(locale, 'profile.learningTrackHeading')}
             </h2>
             <p className={styles.sectionDescription}>
-              Personalizes explanations and joins your matching study room.
+              {extraCopy(locale, 'profile.learningTrackDesc')}
             </p>
           </div>
 
@@ -427,25 +473,28 @@ export function ProfileView({
           <section className={styles.section} aria-labelledby={dataHeadingId}>
             <div className={styles.sectionMeta}>
               <h2 id={dataHeadingId} className={styles.sectionTitle}>
-                Data &amp; legal
+                {extraCopy(locale, 'profile.dataLegalHeading')}
               </h2>
               <p className={styles.sectionDescription}>
-                Export your data, manage saved memory, or read our policies.
+                {extraCopy(locale, 'profile.dataLegalDesc')}
               </p>
             </div>
 
             <div className={styles.dataColumn}>
               {privacy ? <div className={styles.privacySlot}>{privacy}</div> : null}
 
-              <nav className={styles.legalPanel} aria-label="Policies">
+              <nav
+                className={styles.legalPanel}
+                aria-label={extraCopy(locale, 'profile.policiesAriaLabel')}
+              >
                 <Link href="/privacy" className={styles.legalLink}>
-                  Privacy Policy
+                  {extraCopy(locale, 'legal.privacyPolicy')}
                 </Link>
                 <Link href="/terms" className={styles.legalLink}>
-                  Terms of Service
+                  {extraCopy(locale, 'legal.termsOfService')}
                 </Link>
                 <Link href="/cookies" className={styles.legalLink}>
-                  Cookie Policy
+                  {extraCopy(locale, 'legal.cookiePolicy')}
                 </Link>
               </nav>
             </div>

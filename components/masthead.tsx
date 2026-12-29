@@ -11,27 +11,37 @@ import {
   Moon,
 } from 'lucide-react';
 import { useAppearance } from '@/lib/session';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import { IconButton } from './ui';
 import { Appearance } from './appearance';
 
 const sections = [
-  { name: 'Today', href: '/today', guide: 'today', icon: Compass },
-  { name: 'Library', href: '/', guide: 'library', icon: LibraryBig },
-  { name: 'Study plan', href: '/study-plan', guide: 'plan', icon: CalendarDays },
-  { name: 'Rooms', href: '/rooms', guide: 'rooms', icon: MessagesSquare },
-  { name: 'Profile', href: '/profile', guide: 'profile', icon: UserRound },
-];
-function NavItem({ item, active }: { item: (typeof sections)[number]; active: boolean }) {
+  { key: 'nav.today', href: '/today', guide: 'today', icon: Compass },
+  { key: 'nav.library', href: '/', guide: 'library', icon: LibraryBig },
+  { key: 'nav.studyPlan', href: '/study-plan', guide: 'plan', icon: CalendarDays },
+  { key: 'nav.rooms', href: '/rooms', guide: 'rooms', icon: MessagesSquare },
+  { key: 'nav.profile', href: '/profile', guide: 'profile', icon: UserRound },
+] as const;
+function NavItem({
+  item,
+  label,
+  active,
+}: {
+  item: (typeof sections)[number];
+  label: string;
+  active: boolean;
+}) {
   return (
     <Link data-guide={item.guide} href={item.href} aria-current={active ? 'page' : undefined}>
       <item.icon />
-      {item.name}
+      {label}
     </Link>
   );
 }
 export function Masthead() {
   const path = usePathname();
   const { settings, change } = useAppearance();
+  const { t } = useInterfaceLocale();
   const night = settings.theme === 'night';
   const activeIndex = sections.findIndex((item) => path === item.href);
   return (
@@ -50,9 +60,9 @@ export function Masthead() {
           </svg>
           PustakFlow
         </Link>
-        <nav aria-label="Main">
+        <nav aria-label={t('nav.mainLabel')}>
           {sections.map((item) => (
-            <NavItem key={item.href} item={item} active={path === item.href} />
+            <NavItem key={item.href} item={item} label={t(item.key)} active={path === item.href} />
           ))}
           {activeIndex >= 0 && (
             <span
@@ -66,7 +76,7 @@ export function Masthead() {
         </nav>
         <div className="mast-tools">
           <IconButton
-            label={night ? 'Switch to Paper' : 'Switch to Night'}
+            label={night ? t('nav.switchToPaper') : t('nav.switchToNight')}
             onClick={() => change({ theme: night ? 'paper' : 'night' })}
           >
             {night ? <Sun /> : <Moon />}

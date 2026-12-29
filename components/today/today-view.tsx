@@ -36,6 +36,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import styles from './today-view.module.css';
+import { pageCopy } from '@/lib/interface-copy/page-copy-data';
 
 export type TodaySharedPlanContext = {
   todayIso: string;
@@ -87,6 +88,7 @@ export type TodayProps = {
   onRecordReview?: (intent: ReviewResultIntent) => void;
   onOpenReviewSource?: (card: ReviewCard) => void;
   onDismissStaleCard?: (cardId: string) => void;
+  locale?: string;
 };
 
 function EntryKindIcon({ kind }: { kind: Entry['kind'] }) {
@@ -109,11 +111,26 @@ function ProjectedItemIcon({ item }: { item: ProjectedPlanItem }) {
   return <BookOpen size={15} aria-hidden="true" />;
 }
 
-function priorityChipLabel(priority: ProjectedPlanItem['priority']): string | null {
-  if (priority === 'exam-tomorrow') return 'Exam tomorrow';
-  if (priority === 'due-recall') return 'Due recall';
-  if (priority === 'weak-concept') return 'Weak concept';
+function priorityChipLabel(
+  priority: ProjectedPlanItem['priority'],
+  locale = 'en',
+): string | null {
+  if (priority === 'exam-tomorrow') return pageCopy('today.examTomorrow', locale);
+  if (priority === 'due-recall') return pageCopy('today.dueRecall', locale);
+  if (priority === 'weak-concept') return pageCopy('today.weakConceptChip', locale);
   return null;
+}
+
+function localizedReadingStatus(statusLabel: string, locale = 'en'): string {
+  if (statusLabel === 'Last opened') return pageCopy('library.lastOpened', locale);
+  if (statusLabel === 'Recently added') return pageCopy('today.recentlyAdded', locale);
+  return statusLabel;
+}
+
+function localizedReadingAction(actionLabel: string, locale = 'en'): string {
+  if (actionLabel === 'Continue reading') return pageCopy('today.continueReading', locale);
+  if (actionLabel === 'Open') return pageCopy('common.open', locale);
+  return actionLabel;
 }
 
 function BookmarkGlyph() {
@@ -158,20 +175,21 @@ export function TodayView({
   onRecordReview,
   onOpenReviewSource,
   onDismissStaleCard,
+  locale = 'en',
 }: TodayProps) {
   const [showAllBlocks, setShowAllBlocks] = useState(false);
 
   if (!ready) {
     return (
-      <section className={styles.root} aria-busy="true" aria-label="Today">
+      <section className={styles.root} aria-busy="true" aria-label={pageCopy('common.today', locale)}>
         <header className={styles.header}>
           <div className={styles.headingGroup}>
             <h1 className={styles.title}>
               <BookmarkGlyph />
-              Today
+              {pageCopy('common.today', locale)}
             </h1>
             <p className={styles.loadingStatus} role="status">
-              Opening your reading desk…
+              {pageCopy('today.opening', locale)}
             </p>
           </div>
         </header>
@@ -225,25 +243,23 @@ export function TodayView({
     ? Object.fromEntries(entries.map((entry) => [entry.id, entry.title]))
     : undefined;
 
-  const sessionNote = guest ? 'Guest' : 'Signed in';
+  const sessionNote = guest ? pageCopy('common.guest', locale) : pageCopy('common.signedIn', locale);
 
   return (
-    <section className={styles.root} aria-label="Today">
+    <section className={styles.root} aria-label={pageCopy('common.today', locale)}>
       <header className={styles.header}>
         <div className={styles.headingGroup}>
           <h1 className={styles.title}>
             <BookmarkGlyph />
-            Today
+            {pageCopy('common.today', locale)}
           </h1>
-          <p className={styles.subtitle}>
-            Your current reading, scheduled blocks, and real quiz priorities.
-          </p>
+          <p className={styles.subtitle}>{pageCopy('today.subtitle', locale)}</p>
         </div>
         <div className={styles.headerActions}>
           {view.hasBooks && (
             <button type="button" className={styles.outlineButton} onClick={onImport}>
               <Plus size={18} aria-hidden="true" />
-              Import reading
+              {pageCopy('today.importReading', locale)}
             </button>
           )}
         </div>
@@ -260,7 +276,11 @@ export function TodayView({
         </span>
         {view.hasBooks && (
           <span className={styles.sessionBadge}>
-            {view.documentCount} {view.documentCount === 1 ? 'document' : 'documents'} in library
+            {pageCopy(
+              view.documentCount === 1 ? 'today.docsInLibraryOne' : 'today.docsInLibrary',
+              locale,
+              { count: view.documentCount },
+            )}
           </span>
         )}
         {honestRecall && (
@@ -273,9 +293,7 @@ export function TodayView({
       {unavailable && (
         <div className={styles.alertBanner} role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
-          <span>
-            Storage is unavailable right now. Changes won’t be saved after closing this tab.
-          </span>
+          <span>{pageCopy('today.storageUnavail', locale)}</span>
         </div>
       )}
 
@@ -292,7 +310,7 @@ export function TodayView({
                 }
               >
                 <EntryKindIcon kind={currentReading.entry.kind} />
-                {currentReading.statusLabel}
+                {localizedReadingStatus(currentReading.statusLabel, locale)}
               </span>
               <span className={styles.meta}>{currentReading.metaLabel}</span>
             </div>
@@ -310,7 +328,9 @@ export function TodayView({
             <div className={styles.progressWrap}>
               <div className={styles.progressMeta}>
                 <span>{currentReading.progress.label}</span>
-                <strong>{currentReading.progress.percent}% through pages</strong>
+                <strong>
+                  {pageCopy('today.pctThrough', locale, { pct: currentReading.progress.percent })}
+                </strong>
               </div>
               <div
                 className={styles.progressTrack}
@@ -334,7 +354,7 @@ export function TodayView({
               className={styles.primaryButton}
               onClick={() => onResume(currentReading.entry.id)}
             >
-              {currentReading.actionLabel}
+              {localizedReadingAction(currentReading.actionLabel, locale)}
               <ArrowRight size={18} aria-hidden="true" />
             </button>
           </div>
@@ -345,19 +365,17 @@ export function TodayView({
           <div className={styles.heroTop}>
             <span className={`${styles.eyebrow} ${styles.eyebrowFallback}`}>
               <BookOpen size={16} aria-hidden="true" />
-              Ready when you are
+              {pageCopy('today.readyWhenYouAre', locale)}
             </span>
             <h2 id="today-empty-heading" className={styles.heroTitle}>
-              Import something to start reading
+              {pageCopy('today.emptyTitle', locale)}
             </h2>
-            <p className={styles.emptyLead}>
-              Add a PDF, text file, or study notes to start reading and build your plan.
-            </p>
+            <p className={styles.emptyLead}>{pageCopy('today.emptyBody', locale)}</p>
           </div>
           <div className={styles.heroActions}>
             <button type="button" className={styles.primaryButton} onClick={onImport}>
               <Upload size={18} aria-hidden="true" />
-              Import reading
+              {pageCopy('today.importReading', locale)}
             </button>
           </div>
         </section>
@@ -384,13 +402,13 @@ export function TodayView({
                       className={styles.outlineButton}
                       aria-label={
                         projection.staleCards.length === 1
-                          ? 'Remove stale card'
-                          : `Remove stale card ${index + 1}`
+                          ? pageCopy('today.removeStaleCard', locale)
+                          : `${pageCopy('today.removeStaleCard', locale)} ${index + 1}`
                       }
                       onClick={() => onDismissStaleCard(card.id)}
                     >
                       <Trash2 size={15} aria-hidden="true" />
-                      Remove stale card
+                      {pageCopy('today.removeStaleCard', locale)}
                     </button>
                   ))}
                 </div>
@@ -419,27 +437,26 @@ export function TodayView({
             <div className={styles.cardTitleGroup}>
               <h2 id="today-plan-heading" className={styles.cardTitle}>
                 <CalendarDays size={19} aria-hidden="true" />
-                Study plan
+                {pageCopy('today.studyPlan', locale)}
               </h2>
               <p className={styles.cardMeta}>
                 {sharedPlan
                   ? sharedPlan.selectionExhausted
-                    ? 'All selected documents were removed from your library.'
+                    ? pageCopy('plan.allRemovedTitle', locale)
                     : plan.totalCount === 0
-                      ? 'No study blocks scheduled for today.'
-                      : `${sharedPlan.todayCompletedActionBlocks} of ${sharedPlan.todayActionBlocks} done · ${sharedPlan.focusMinutes}m focus · ${sharedPlan.recallMinutes}m recall · ${sharedPlan.breakMinutes}m break · ${sharedPlan.totalScheduledMinutes}m total${
-                          sharedPlan.unallocatedMinutes > 0
-                            ? ` · ${sharedPlan.unallocatedMinutes}m unallocated`
-                            : ''
-                        }`
+                      ? pageCopy('today.noBlocksToday', locale)
+                      : `${pageCopy('plan.blocksDone', locale, {
+                          done: sharedPlan.todayCompletedActionBlocks,
+                          total: sharedPlan.todayActionBlocks,
+                        })} · ${sharedPlan.totalScheduledMinutes}m`
                   : projection
                     ? projection.totalUniqueCount === 0
-                      ? 'No study items scheduled yet.'
+                      ? pageCopy('today.noBlocksToday', locale)
                       : `${projection.scheduledItems.length} of ${projection.totalUniqueCount} unique ${
                           projection.totalUniqueCount === 1 ? 'item' : 'items'
                         } scheduled today.`
                     : plan.totalCount === 0
-                      ? 'No study blocks scheduled yet.'
+                      ? pageCopy('today.noBlocksToday', locale)
                       : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
                           plan.breakBlockCount > 0
                             ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
@@ -449,14 +466,14 @@ export function TodayView({
               {sharedPlan && !sharedPlan.selectionExhausted && (
                 <p className={styles.cardMeta}>
                   {sharedPlan.emergencyActive
-                    ? `Emergency sprint · target ${sharedPlan.effectiveExamDate} (paused ${sharedPlan.regularExamDate})`
-                    : `${sharedPlan.selectedDocCount} ${sharedPlan.selectedDocCount === 1 ? 'document' : 'documents'} in scope · target ${sharedPlan.effectiveExamDate}`}
+                    ? pageCopy('plan.emergencyDay', locale, { date: sharedPlan.effectiveExamDate })
+                    : `${pageCopy('plan.docsInScope', locale, { count: sharedPlan.selectedDocCount })} · ${sharedPlan.effectiveExamDate}`}
                 </p>
               )}
             </div>
             {(sharedPlan ? view.hasBooks : projection ? projection.totalUniqueCount > 0 : plan.totalCount > 0) && (
               <button type="button" className={styles.quietButton} onClick={onPlan}>
-                View full plan
+                {pageCopy('today.viewFullPlan', locale)}
               </button>
             )}
           </div>
@@ -464,10 +481,7 @@ export function TodayView({
           {sharedPlan ? (
             sharedPlan.selectionExhausted ? (
               <div className={styles.cardEmpty}>
-                <p>
-                  Your previously selected documents are no longer in your library. Reselect
-                  documents in Study plan or include all current documents.
-                </p>
+                <p>{pageCopy('today.allRemovedMsg', locale)}</p>
                 <div className={styles.heroActions}>
                   {sharedPlan.onResetSelection && (
                     <button
@@ -475,12 +489,12 @@ export function TodayView({
                       className={styles.primaryButton}
                       onClick={sharedPlan.onResetSelection}
                     >
-                      Include all current documents
+                      {pageCopy('today.includeAllDocs', locale)}
                     </button>
                   )}
                   <button type="button" className={styles.outlineButton} onClick={onPlan}>
                     <CalendarDays size={17} aria-hidden="true" />
-                    Choose documents
+                    {pageCopy('today.chooseDocuments', locale)}
                   </button>
                 </div>
               </div>
@@ -488,12 +502,14 @@ export function TodayView({
               <div className={styles.cardEmpty}>
                 <p>
                   {view.hasBooks
-                    ? 'Build a schedule from your imported reading and quiz history.'
-                    : 'Once you add a document, build a schedule around your target exam date.'}
+                    ? pageCopy('today.buildFromHistory', locale)
+                    : pageCopy('today.addDocForPlan', locale)}
                 </p>
                 <button type="button" className={styles.outlineButton} onClick={onPlan}>
                   <CalendarDays size={17} aria-hidden="true" />
-                  {view.hasBooks ? 'Build study plan' : 'Open study plan'}
+                  {view.hasBooks
+                    ? pageCopy('today.buildStudyPlan', locale)
+                    : pageCopy('today.openStudyPlan', locale)}
                 </button>
               </div>
             ) : (
@@ -516,8 +532,8 @@ export function TodayView({
                               className={styles.checkButton}
                               aria-label={
                                 done
-                                  ? `Mark ${block.label} incomplete`
-                                  : `Mark ${block.label} done`
+                                  ? pageCopy('plan.markIncomplete', locale, { label: block.label })
+                                  : pageCopy('plan.markDone', locale, { label: block.label })
                               }
                               aria-pressed={done}
                               onClick={() => sharedPlan.onToggleBlock?.(block.id)}
@@ -542,10 +558,14 @@ export function TodayView({
                                 {block.label}
                               </span>
                               {displayMinutes !== null && (
-                                <span className={styles.chip}>{displayMinutes} min</span>
+                                <span className={styles.chip}>
+                                  {pageCopy('common.min', locale, { count: displayMinutes })}
+                                </span>
                               )}
                               {isPriority && (
-                                <span className={`${styles.chip} ${styles.chipClay}`}>Priority</span>
+                                <span className={`${styles.chip} ${styles.chipClay}`}>
+                                  {pageCopy('today.priority', locale)}
+                                </span>
                               )}
                             </div>
                             {block.detail && (
@@ -558,14 +578,14 @@ export function TodayView({
                             <button
                               type="button"
                               className={`${styles.quietButton} ${styles.rowAction}`}
-                              aria-label={`Open ${block.label}`}
+                              aria-label={`${pageCopy('common.open', locale)} ${block.label}`}
                               onClick={() =>
                                 sharedPlan.onOpenBlock
                                   ? sharedPlan.onOpenBlock(block)
                                   : onResume(block.docId!)
                               }
                             >
-                              Open
+                              {pageCopy('common.open', locale)}
                             </button>
                           )}
                         </li>
@@ -581,8 +601,8 @@ export function TodayView({
                     onClick={() => setShowAllBlocks((prev) => !prev)}
                   >
                     {showAllBlocks
-                      ? 'Show fewer blocks'
-                      : `Show all ${plan.totalCount} scheduled blocks`}
+                      ? pageCopy('today.showFewerBlocks', locale)
+                      : pageCopy('today.showAllBlocks', locale, { count: plan.totalCount })}
                   </button>
                 )}
               </>
@@ -592,19 +612,21 @@ export function TodayView({
               <div className={styles.cardEmpty}>
                 <p>
                   {view.hasBooks
-                    ? 'Build a schedule from your imported reading and quiz history.'
-                    : 'Once you add a document, build a schedule around your target exam date.'}
+                    ? pageCopy('today.buildFromHistory', locale)
+                    : pageCopy('today.addDocForPlan', locale)}
                 </p>
                 <button type="button" className={styles.outlineButton} onClick={onPlan}>
                   <CalendarDays size={17} aria-hidden="true" />
-                  {view.hasBooks ? 'Build study plan' : 'Open study plan'}
+                  {view.hasBooks
+                    ? pageCopy('today.buildStudyPlan', locale)
+                    : pageCopy('today.openStudyPlan', locale)}
                 </button>
               </div>
             ) : (
               <>
                 <ol className={styles.list}>
                   {projection.scheduledItems.map((item) => {
-                    const chipLabel = priorityChipLabel(item.priority);
+                    const chipLabel = priorityChipLabel(item.priority, locale);
                     return (
                       <li
                         key={item.id}
@@ -623,7 +645,9 @@ export function TodayView({
                               {item.title}
                             </span>
                             {item.minutes !== null && (
-                              <span className={styles.chip}>{item.minutes} min</span>
+                              <span className={styles.chip}>
+                                {pageCopy('common.min', locale, { count: item.minutes })}
+                              </span>
                             )}
                             {chipLabel && (
                               <span
@@ -647,14 +671,14 @@ export function TodayView({
                           <button
                             type="button"
                             className={`${styles.quietButton} ${styles.rowAction}`}
-                            aria-label={`Open ${item.title}`}
+                            aria-label={`${pageCopy('common.open', locale)} ${item.title}`}
                             onClick={() =>
                               item.card && onOpenReviewSource
                                 ? onOpenReviewSource(item.card)
                                 : onResume(item.docId!)
                             }
                           >
-                            Open
+                            {pageCopy('common.open', locale)}
                           </button>
                         )}
                       </li>
@@ -675,12 +699,14 @@ export function TodayView({
             <div className={styles.cardEmpty}>
               <p>
                 {view.hasBooks
-                  ? 'Build a schedule from your imported reading and quiz history.'
-                  : 'Once you add a document, build a schedule around your target exam date.'}
+                  ? pageCopy('today.buildFromHistory', locale)
+                  : pageCopy('today.addDocForPlan', locale)}
               </p>
               <button type="button" className={styles.outlineButton} onClick={onPlan}>
                 <CalendarDays size={17} aria-hidden="true" />
-                {view.hasBooks ? 'Build study plan' : 'Open study plan'}
+                {view.hasBooks
+                  ? pageCopy('today.buildStudyPlan', locale)
+                  : pageCopy('today.openStudyPlan', locale)}
               </button>
             </div>
           ) : (
@@ -703,10 +729,14 @@ export function TodayView({
                             {block.label}
                           </span>
                           {displayMinutes !== null && (
-                            <span className={styles.chip}>{displayMinutes} min</span>
+                            <span className={styles.chip}>
+                              {pageCopy('common.min', locale, { count: displayMinutes })}
+                            </span>
                           )}
                           {isPriority && (
-                            <span className={`${styles.chip} ${styles.chipClay}`}>Priority</span>
+                            <span className={`${styles.chip} ${styles.chipClay}`}>
+                              {pageCopy('today.priority', locale)}
+                            </span>
                           )}
                         </div>
                         {block.detail && (
@@ -719,10 +749,10 @@ export function TodayView({
                         <button
                           type="button"
                           className={`${styles.quietButton} ${styles.rowAction}`}
-                          aria-label={`Open ${block.label}`}
+                          aria-label={`${pageCopy('common.open', locale)} ${block.label}`}
                           onClick={() => onResume(block.docId!)}
                         >
-                          Open
+                          {pageCopy('common.open', locale)}
                         </button>
                       )}
                     </li>
@@ -749,7 +779,9 @@ export function TodayView({
                 }`}
               >
                 <Target size={19} aria-hidden="true" />
-                {sharedPlan ? 'Weak concepts (library-wide)' : 'Weak concepts'}
+                {sharedPlan
+                  ? pageCopy('today.weakConceptsAll', locale)
+                  : pageCopy('today.weakConcepts', locale)}
               </h2>
               <p className={styles.cardMeta}>
                 {sharedPlan && sharedPlan.outsideScopeWeakCount > 0
@@ -758,33 +790,30 @@ export function TodayView({
                     ? `From real quiz counts below 60% accuracy (${weakConcepts.totalQuizAnswers} quiz ${
                         weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'
                       }).`
-                    : 'Derived strictly from real quiz answers for current books.'}
+                    : pageCopy('today.weakDerived', locale)}
               </p>
             </div>
           </div>
 
           {weakConcepts.state === 'no-books' && (
             <div className={styles.cardEmpty}>
-              <p>Import a document and take a quiz to see concepts that need extra revision.</p>
+              <p>{pageCopy('today.importForWeak', locale)}</p>
             </div>
           )}
 
           {weakConcepts.state === 'no-attempts' && (
             <div className={styles.cardEmpty}>
-              <p>
-                No quiz answers recorded for your current documents yet. Missed concepts will appear
-                here with exact counts after your first quiz.
-              </p>
+              <p>{pageCopy('today.noQuizAttempts', locale)}</p>
             </div>
           )}
 
           {weakConcepts.state === 'none-weak' && (
             <div className={styles.cardEmpty}>
               <p>
-                No weak concepts right now across {weakConcepts.totalQuizAnswers} quiz{' '}
-                {weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'} in{' '}
-                {weakConcepts.attemptedConceptCount}{' '}
-                {weakConcepts.attemptedConceptCount === 1 ? 'concept' : 'concepts'}.
+                {pageCopy('today.noWeakYet', locale, {
+                  answers: weakConcepts.totalQuizAnswers,
+                  concepts: weakConcepts.attemptedConceptCount,
+                })}
               </p>
             </div>
           )}
@@ -804,7 +833,7 @@ export function TodayView({
                         </span>
                         {item.hasAdaptNote && (
                           <span className={`${styles.chip} ${styles.chipPrimary}`}>
-                            Adaptive note
+                            {pageCopy('today.adaptiveNote', locale)}
                           </span>
                         )}
                       </div>
@@ -816,10 +845,10 @@ export function TodayView({
                     <button
                       type="button"
                       className={`${styles.quietButton} ${styles.rowAction}`}
-                      aria-label={`Revise ${item.concept} in ${item.docTitle}`}
+                      aria-label={`${pageCopy('today.revise', locale)} ${item.concept}`}
                       onClick={() => onResume(item.docId)}
                     >
-                      Revise
+                      {pageCopy('today.revise', locale)}
                     </button>
                   </li>
                 ))}
@@ -835,19 +864,22 @@ export function TodayView({
         </section>
       </div>
 
-      <aside className={styles.tutorialCard} aria-label="Optional quick tour">
+      <aside className={styles.tutorialCard} aria-label={pageCopy('today.quickTour', locale)}>
         <div className={styles.tutorialCopy}>
           <Compass size={20} aria-hidden="true" />
           <div>
-            <h3>{view.hasBooks ? 'Want a refresher?' : 'New to PustakFlow?'}</h3>
-            <p>
-              Optional quick tour of reading modes, visual lessons, source-grounded quizzes, and
-              study planning.
-            </p>
+            <h3>
+              {view.hasBooks
+                ? pageCopy('today.refresher', locale)
+                : pageCopy('today.newHere', locale)}
+            </h3>
+            <p>{pageCopy('today.tourDesc', locale)}</p>
           </div>
         </div>
         <button type="button" className={styles.outlineButton} onClick={onTutorial}>
-          {view.hasBooks ? 'Quick tour' : 'Take a quick tour'}
+          {view.hasBooks
+            ? pageCopy('today.quickTour', locale)
+            : pageCopy('today.takeQuickTour', locale)}
         </button>
       </aside>
     </section>

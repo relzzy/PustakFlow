@@ -1,22 +1,37 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { AlertCircle, BookOpen, WifiOff } from 'lucide-react';
+import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
 import { validateAlias } from '@/lib/rooms-view';
 import { SmallArt } from '../artwork';
+import { EmptyState } from '../paper';
 import { CasualChat } from './casual-chat';
 import { RoomListSidebar, RoomPreviewJoinPanel } from './room-list';
 import { ROOMS_VIEW_STYLES } from './styles';
 import { ThreadPanel } from './thread-panel';
 import type { RoomConnectionState, RoomsProps } from './types';
 
-function connectionLabel(state: RoomConnectionState): string {
-  if (state === 'reconnecting') return 'Reconnecting…';
-  if (state === 'offline') return 'Offline';
-  return 'Online';
+function connectionLabel(state: RoomConnectionState, locale = 'en'): string {
+  if (state === 'reconnecting') return pageCopy('rooms.reconnecting', locale);
+  if (state === 'offline') return pageCopy('rooms.offline', locale);
+  return pageCopy('rooms.online', locale);
 }
 
-function RoomsWorkspace(props: RoomsProps) {
+export function RoomsNotOpenState() {
+  const locale = usePageLocale();
+  return (
+    <EmptyState title={pageCopy('rooms.title', locale)} rooms>
+      {pageCopy('rooms.notOpenBody', locale)}{' '}
+      <Link href="/profile">{pageCopy('rooms.choosePathProfile', locale)}</Link>
+    </EmptyState>
+  );
+}
+
+function RoomsWorkspace(props: RoomsProps & { locale?: string }) {
+  const hookLocale = usePageLocale();
+  const locale = props.locale ?? hookLocale;
   const {
     accountAlias,
     rooms,
@@ -90,6 +105,7 @@ function RoomsWorkspace(props: RoomsProps) {
         onFetchOlder={onFetchOlder}
         onMute={onMute}
         onReport={onReport}
+        locale={locale}
       />
     );
   }
@@ -109,10 +125,16 @@ function RoomsWorkspace(props: RoomsProps) {
               <path d="M0 4Q0 1 4 1H21V27L13 22 5 27V5H0Z" fill="currentColor" />
               <path d="M0 5Q0 1 3 1T6 5" fill="var(--ink)" opacity=".42" />
             </svg>
-            Rooms
+            {pageCopy('rooms.title', locale)}
           </h1>
           <p className="pf-rooms-subtitle">
-            {headerSubtitle ?? 'Read and discuss shared passages under a separate room alias.'}
+            {headerSubtitle
+              ? assignedMode && headerSubtitle === 'Assigned from your track'
+                ? pageCopy('rooms.assignedSubtitle', locale)
+                : headerSubtitle
+              : assignedMode
+                ? pageCopy('rooms.assignedSubtitle', locale)
+                : pageCopy('rooms.subtitle', locale)}
           </p>
           {changeTrackHref && (
             <a
@@ -126,7 +148,7 @@ function RoomsWorkspace(props: RoomsProps) {
                 textDecoration: 'none',
               }}
             >
-              Change track in Profile →
+              {pageCopy('rooms.changeTrackProfile', locale)} →
             </a>
           )}
         </div>
@@ -135,10 +157,10 @@ function RoomsWorkspace(props: RoomsProps) {
           <span
             className="pf-rooms-conn-pill"
             data-state={connectionState}
-            aria-label={`Connection status: ${connectionLabel(connectionState)}`}
+            aria-label={connectionLabel(connectionState, locale)}
           >
             <WifiOff size={15} aria-hidden="true" />
-            {connectionLabel(connectionState)}
+            {connectionLabel(connectionState, locale)}
           </span>
         )}
       </header>
@@ -158,28 +180,25 @@ function RoomsWorkspace(props: RoomsProps) {
       )}
 
       {rooms.length === 0 || (!hasEligibleRooms && !selectedRoom) ? (
-        <section className="pf-rooms-empty-card" aria-label="No eligible rooms">
+        <section className="pf-rooms-empty-card" aria-label={pageCopy('rooms.noRoomsTitle', locale)}>
           <SmallArt rooms />
-          <h2>No study rooms available yet</h2>
-          <p>
-            There are no eligible study rooms for this account right now. Your local reading
-            Library remains private and ready offline whenever you want to keep studying.
-          </p>
+          <h2>{pageCopy('rooms.noRoomsTitle', locale)}</h2>
+          <p>{pageCopy('rooms.noRoomsBody', locale)}</p>
           <a className="pf-rooms-btn" data-variant="outline" href={localLibraryHref}>
             <BookOpen size={17} aria-hidden="true" />
-            Back to Library
+            {pageCopy('common.backToLibrary', locale)}
           </a>
         </section>
       ) : assignedMode && selectedRoom ? (
         <div className="pf-rooms-main">
           {!selectedRoom.joined ? (
-            <section className="pf-rooms-empty-card" aria-label="Assigned room status">
+            <section className="pf-rooms-empty-card" aria-label={selectedRoom.title}>
               <SmallArt rooms />
               <h2 dir="auto">{selectedRoom.title}</h2>
-              <p>{statusMessage ?? 'Setting up your assigned course room…'}</p>
+              <p>{statusMessage ?? pageCopy('rooms.settingUp', locale)}</p>
               {changeTrackHref && (
                 <a className="pf-rooms-btn" data-variant="outline" href={changeTrackHref}>
-                  Change track in Profile
+                  {pageCopy('rooms.changeTrackProfile', locale)}
                 </a>
               )}
             </section>
@@ -223,10 +242,7 @@ function RoomsWorkspace(props: RoomsProps) {
             {!hasEligibleRooms && (
               <div className="pf-rooms-banner" data-tone="warn">
                 <AlertCircle size={18} aria-hidden="true" />
-                <span>
-                  None of the listed rooms are currently eligible for your account. You can read
-                  their descriptions below or return to your local Library.
-                </span>
+                <span>{pageCopy('rooms.noneEligibleBanner', locale)}</span>
               </div>
             )}
 
@@ -281,7 +297,7 @@ function RoomsWorkspace(props: RoomsProps) {
  * Switching `scopeKey` or `accountAlias` resets all local drafts, replies, confirmations,
  * and report forms so zero prior-account state carries across accounts.
  */
-export function RoomsView(props: RoomsProps) {
+export function RoomsView(props: RoomsProps & { locale?: string }) {
   const accountScopeKey = `${props.scopeKey ?? ''}\u0000${props.accountAlias ?? ''}`;
   return <RoomsWorkspace key={accountScopeKey} {...props} />;
 }
