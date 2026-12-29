@@ -8,49 +8,53 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { MissedConcept, WeeklyRecap } from '@/lib/insights';
+import { formatProfileSubDate, profileSubCopy } from '@/lib/interface-copy/profile-sub-copy';
 import styles from './weekly-recap-view.module.css';
 
 export type WeeklyRecapViewProps = {
   recap: WeeklyRecap;
   title?: string;
+  locale?: string;
   onOpenConcept?: (concept: MissedConcept) => void;
   onStartReview?: () => void;
   reviewActionLabel?: string;
   className?: string;
 };
 
-function formatUtcDate(ts: number): string {
-  const date = new Date(ts);
-  if (Number.isNaN(date.getTime())) return 'Unknown date';
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
-function formatMissSummary(concept: MissedConcept): string {
+function formatMissSummary(concept: MissedConcept, locale: string): string {
   const parts: string[] = [];
   if (concept.delayedMissCount > 0) {
     parts.push(
-      `${concept.delayedMissCount} delayed ${concept.delayedMissCount === 1 ? 'miss' : 'misses'}`,
+      profileSubCopy(
+        locale,
+        concept.delayedMissCount === 1 ? 'recap.delayedMissOne' : 'recap.delayedMissOther',
+        { count: concept.delayedMissCount },
+      ),
     );
   }
   if (concept.immediateMissCount > 0) {
     parts.push(
-      `${concept.immediateMissCount} immediate ${
-        concept.immediateMissCount === 1 ? 'retry miss' : 'retry misses'
-      }`,
+      profileSubCopy(
+        locale,
+        concept.immediateMissCount === 1 ? 'recap.immediateMissOne' : 'recap.immediateMissOther',
+        { count: concept.immediateMissCount },
+      ),
     );
   }
   return parts.join(' · ');
 }
 
-function formatConceptMeta(concept: MissedConcept): string {
+function formatConceptMeta(concept: MissedConcept, locale: string): string {
   const parts: string[] = [];
   if (concept.docTitle) parts.push(concept.docTitle);
-  if (concept.page > 0) parts.push(`Page ${concept.page}`);
-  parts.push(`Last missed ${formatUtcDate(concept.lastMissedAt)}`);
+  if (concept.page > 0) {
+    parts.push(profileSubCopy(locale, 'recap.page', { page: concept.page }));
+  }
+  parts.push(
+    profileSubCopy(locale, 'recap.lastMissed', {
+      date: formatProfileSubDate(locale, concept.lastMissedAt),
+    }),
+  );
   return parts.join(' · ');
 }
 
@@ -59,103 +63,129 @@ function formatDelayedPercent(recap: WeeklyRecap): string | null {
   return `${Math.round(recap.firstDelayedRate * 100)}%`;
 }
 
-function formatNextReviewText(recap: WeeklyRecap): string {
+function formatNextReviewText(recap: WeeklyRecap, locale: string): string {
   const next = recap.nextReview;
-  if (!next) return 'No reviews scheduled yet.';
+  if (!next) return profileSubCopy(locale, 'recap.noReviewsScheduled');
   const parts: string[] = [];
   if (next.dueNowCount > 0) {
     parts.push(
-      `${next.dueNowCount} ${next.dueNowCount === 1 ? 'card' : 'cards'} due now`,
+      profileSubCopy(locale, next.dueNowCount === 1 ? 'recap.dueNowOne' : 'recap.dueNowOther', {
+        count: next.dueNowCount,
+      }),
     );
   }
   if (next.nextScheduledAt !== null) {
-    const noun = next.nextScheduledCount === 1 ? 'card' : 'cards';
     parts.push(
-      `Next scheduled: ${formatUtcDate(next.nextScheduledAt)} (${next.nextScheduledCount} ${noun})`,
+      profileSubCopy(
+        locale,
+        next.nextScheduledCount === 1 ? 'recap.nextScheduledOne' : 'recap.nextScheduledOther',
+        {
+          date: formatProfileSubDate(locale, next.nextScheduledAt),
+          count: next.nextScheduledCount,
+        },
+      ),
     );
   } else if (next.dueNowCount === 0) {
-    parts.push('No upcoming reviews scheduled.');
+    parts.push(profileSubCopy(locale, 'recap.noUpcomingScheduled'));
   }
   return parts.join(' · ');
 }
 
 export function WeeklyRecapView({
   recap,
-  title = 'Weekly recap',
+  title,
+  locale = 'en',
   onOpenConcept,
   onStartReview,
-  reviewActionLabel = 'Start review',
+  reviewActionLabel,
   className,
 }: WeeklyRecapViewProps) {
+  const resolvedTitle = title ?? profileSubCopy(locale, 'recap.title');
+  const resolvedReviewLabel = reviewActionLabel ?? profileSubCopy(locale, 'recap.startReview');
   const rootClassName = className ? `${styles.root} ${className}` : styles.root;
   const percentLabel = formatDelayedPercent(recap);
-  const windowLabel = `${formatUtcDate(recap.windowStart)} – ${formatUtcDate(recap.windowEnd)} UTC · Last ${recap.windowDays} days`;
+  const windowLabel = profileSubCopy(locale, 'recap.windowLabel', {
+    start: formatProfileSubDate(locale, recap.windowStart),
+    end: formatProfileSubDate(locale, recap.windowEnd),
+    days: recap.windowDays,
+  });
 
   const exclusionNotes: string[] = [];
   if (recap.excludedRemovedDocCount > 0) {
     exclusionNotes.push(
-      `${recap.excludedRemovedDocCount} removed-document ${
-        recap.excludedRemovedDocCount === 1 ? 'card' : 'cards'
-      } excluded`,
+      profileSubCopy(
+        locale,
+        recap.excludedRemovedDocCount === 1
+          ? 'recap.excludedRemovedOne'
+          : 'recap.excludedRemovedOther',
+        { count: recap.excludedRemovedDocCount },
+      ),
     );
   }
   if (recap.excludedOutdatedRevisionCount > 0) {
     exclusionNotes.push(
-      `${recap.excludedOutdatedRevisionCount} outdated-revision ${
-        recap.excludedOutdatedRevisionCount === 1 ? 'card' : 'cards'
-      } excluded`,
+      profileSubCopy(
+        locale,
+        recap.excludedOutdatedRevisionCount === 1
+          ? 'recap.excludedOutdatedOne'
+          : 'recap.excludedOutdatedOther',
+        { count: recap.excludedOutdatedRevisionCount },
+      ),
     );
   }
   if (recap.deduplicatedAttemptCount > 0 || recap.deduplicatedCardCount > 0) {
     const dupes = recap.deduplicatedAttemptCount + recap.deduplicatedCardCount;
-    exclusionNotes.push(`${dupes} duplicate ${dupes === 1 ? 'event' : 'events'} deduplicated`);
+    exclusionNotes.push(
+      profileSubCopy(locale, dupes === 1 ? 'recap.dedupedOne' : 'recap.dedupedOther', {
+        count: dupes,
+      }),
+    );
   }
 
   return (
-    <section className={rootClassName} aria-label={title}>
+    <section className={rootClassName} aria-label={resolvedTitle}>
       <header className={styles.header}>
         <div className={styles.headingGroup}>
           <h2 className={styles.title}>
             <NotebookText aria-hidden="true" />
-            <span>{title}</span>
+            <span>{resolvedTitle}</span>
           </h2>
           <p className={styles.subtitle}>{windowLabel}</p>
         </div>
         <p className={styles.privacyBadge}>
           <ShieldCheck aria-hidden="true" />
-          <span>{recap.privacyNote}</span>
+          <span>{profileSubCopy(locale, 'recap.privacyNote')}</span>
         </p>
       </header>
 
       {recap.historyStatus === 'empty' ? (
-        <p className={styles.emptyBlock}>
-          No review cards yet. Save questions from your reading to build a local 7-day recall recap.
-        </p>
+        <p className={styles.emptyBlock}>{profileSubCopy(locale, 'recap.empty')}</p>
       ) : (
         <>
           {recap.historyStatus === 'insufficient' && (
             <p className={styles.notice} role="status">
               <Info aria-hidden="true" />
-              <span>
-                Not enough delayed recall evidence yet. Immediate retries are tracked separately and
-                do not count as delayed recall.
-              </span>
+              <span>{profileSubCopy(locale, 'recap.insufficient')}</span>
             </p>
           )}
           {recap.historyStatus === 'short' && (
             <p className={styles.notice} role="status">
               <Info aria-hidden="true" />
               <span>
-                Short history: {recap.observedSpanDays}{' '}
-                {recap.observedSpanDays === 1 ? 'day' : 'days'} recorded so far out of a 7-day
-                window.
+                {profileSubCopy(
+                  locale,
+                  recap.observedSpanDays === 1 ? 'recap.shortOne' : 'recap.shortOther',
+                  { days: recap.observedSpanDays },
+                )}
               </span>
             </p>
           )}
 
           <div className={styles.metricsGrid}>
             <div className={styles.metricCard}>
-              <p className={styles.metricLabel}>First delayed answers</p>
+              <p className={styles.metricLabel}>
+                {profileSubCopy(locale, 'recap.firstDelayedTitle')}
+              </p>
               <p
                 className={
                   percentLabel === null
@@ -167,41 +197,65 @@ export function WeeklyRecapView({
               </p>
               <p className={styles.metricDetail}>
                 {recap.firstDelayedTotal > 0
-                  ? recap.firstDelayedLabel
-                  : 'No delayed recall attempts yet (0 / 0)'}
+                  ? profileSubCopy(
+                      locale,
+                      recap.firstDelayedTotal === 1
+                        ? 'recap.firstDelayedOne'
+                        : 'recap.firstDelayedOther',
+                      {
+                        correct: recap.firstDelayedCorrect,
+                        total: recap.firstDelayedTotal,
+                      },
+                    )
+                  : profileSubCopy(locale, 'recap.noDelayedAttempts')}
               </p>
             </div>
 
             <div className={styles.metricCard}>
-              <p className={styles.metricLabel}>Immediate retries</p>
+              <p className={styles.metricLabel}>
+                {profileSubCopy(locale, 'recap.immediateRetriesTitle')}
+              </p>
               <p className={styles.metricValue}>{recap.immediateRetryCount}</p>
               <p className={styles.metricDetail}>
                 {recap.immediateRetryCount > 0
-                  ? `${recap.immediateRetryCorrect} / ${recap.immediateRetryCount} right · Separate from delayed recall`
-                  : 'Separate from delayed recall'}
+                  ? profileSubCopy(locale, 'recap.immediateRetryDetail', {
+                      correct: recap.immediateRetryCorrect,
+                      total: recap.immediateRetryCount,
+                    })
+                  : profileSubCopy(locale, 'recap.separateFromDelayed')}
               </p>
             </div>
 
             <div className={styles.metricCard}>
-              <p className={styles.metricLabel}>Total delayed attempts</p>
+              <p className={styles.metricLabel}>
+                {profileSubCopy(locale, 'recap.totalDelayedTitle')}
+              </p>
               <p className={styles.metricValue}>{recap.delayedAttemptCount}</p>
               <p className={styles.metricDetail}>
                 {recap.delayedAttemptCount > 0
-                  ? `${recap.delayedCorrectCount} / ${recap.delayedAttemptCount} delayed answers correct`
-                  : 'No delayed attempts recorded in window'}
+                  ? profileSubCopy(locale, 'recap.delayedAttemptDetail', {
+                      correct: recap.delayedCorrectCount,
+                      total: recap.delayedAttemptCount,
+                    })
+                  : profileSubCopy(locale, 'recap.noDelayedInWindow')}
               </p>
             </div>
           </div>
 
-          <section className={styles.section} aria-label="Missed concepts">
+          <section
+            className={styles.section}
+            aria-label={profileSubCopy(locale, 'recap.missedConcepts')}
+          >
             <div className={styles.sectionHeader}>
-              <h3 className={styles.sectionTitle}>Missed concepts</h3>
+              <h3 className={styles.sectionTitle}>
+                {profileSubCopy(locale, 'recap.missedConcepts')}
+              </h3>
               <span className={styles.sectionCount}>{recap.missedConcepts.length}</span>
             </div>
 
             {recap.missedConcepts.length === 0 ? (
               <p className={styles.emptyBlock}>
-                No missed answers recorded in the last {recap.windowDays} days.
+                {profileSubCopy(locale, 'recap.noMissedAnswers', { days: recap.windowDays })}
               </p>
             ) : (
               <ul className={styles.conceptList}>
@@ -215,10 +269,14 @@ export function WeeklyRecapView({
                       >
                         <span className={styles.conceptCopy}>
                           <span className={styles.conceptTitle}>{concept.label}</span>
-                          <span className={styles.conceptMeta}>{formatConceptMeta(concept)}</span>
+                          <span className={styles.conceptMeta}>
+                            {formatConceptMeta(concept, locale)}
+                          </span>
                         </span>
                         <span className={styles.conceptAside}>
-                          <span className={styles.missBadge}>{formatMissSummary(concept)}</span>
+                          <span className={styles.missBadge}>
+                            {formatMissSummary(concept, locale)}
+                          </span>
                           <ChevronRight className={styles.chevron} aria-hidden="true" />
                         </span>
                       </button>
@@ -226,10 +284,14 @@ export function WeeklyRecapView({
                       <div className={styles.conceptRow}>
                         <div className={styles.conceptCopy}>
                           <span className={styles.conceptTitle}>{concept.label}</span>
-                          <span className={styles.conceptMeta}>{formatConceptMeta(concept)}</span>
+                          <span className={styles.conceptMeta}>
+                            {formatConceptMeta(concept, locale)}
+                          </span>
                         </div>
                         <div className={styles.conceptAside}>
-                          <span className={styles.missBadge}>{formatMissSummary(concept)}</span>
+                          <span className={styles.missBadge}>
+                            {formatMissSummary(concept, locale)}
+                          </span>
                         </div>
                       </div>
                     )}
@@ -245,9 +307,9 @@ export function WeeklyRecapView({
         <div className={styles.nextReviewInfo}>
           <p className={styles.nextReviewHeading}>
             <CalendarClock aria-hidden="true" />
-            <span>Next review</span>
+            <span>{profileSubCopy(locale, 'recap.nextReview')}</span>
           </p>
-          <p className={styles.nextReviewText}>{formatNextReviewText(recap)}</p>
+          <p className={styles.nextReviewText}>{formatNextReviewText(recap, locale)}</p>
         </div>
         {onStartReview && recap.nextReview && (
           <button
@@ -255,7 +317,7 @@ export function WeeklyRecapView({
             className={styles.reviewButton}
             onClick={onStartReview}
           >
-            {reviewActionLabel}
+            {resolvedReviewLabel}
           </button>
         )}
       </div>

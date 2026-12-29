@@ -10,6 +10,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
+import { smritiExtraCopy } from '@/lib/interface-copy/smriti-extra-copy';
 import { useAccount, type AccountPreferences, type SupportedLanguage } from '@/lib/auth';
 import { describePath, pathFlags } from '@/lib/learning-paths/path';
 import { type PlatformFeatureFlags } from '@/lib/platform/catalog';
@@ -119,7 +120,10 @@ export default function PlatformAssistant({
             records.push({
               call,
               status: 'applied',
-              message: `Opening ${call.label} (${call.route})`,
+              message: smritiExtraCopy(snap.language, 'pa.openingRoute', {
+                label: call.label,
+                route: call.route,
+              }),
             });
             setTimeout(() => {
               if (!controller.signal.aborted) {
@@ -151,7 +155,9 @@ export default function PlatformAssistant({
           records.push({
             call,
             status: 'applied',
-            message: `Updated appearance (${labels.join(', ')})`,
+            message: smritiExtraCopy(snap.language, 'pa.updatedAppearance', {
+              details: labels.join(', '),
+            }),
             undo: () => latestRef.current.changeAppearance(prev),
           });
           continue;
@@ -165,8 +171,10 @@ export default function PlatformAssistant({
               call,
               status: result.ok ? 'applied' : 'denied',
               message: result.ok
-                ? `Saved language: ${call.language.toUpperCase()}`
-                : result.error?.message || 'Could not update language.',
+                ? smritiExtraCopy(call.language, 'pa.savedLanguage', {
+                    language: call.language.toUpperCase(),
+                  })
+                : result.error?.message || smritiExtraCopy(snap.language, 'pa.languageError'),
               undo: result.ok ? () => void latestRef.current.saveLanguage(prevLang) : undefined,
             });
           } else {
@@ -174,7 +182,9 @@ export default function PlatformAssistant({
             records.push({
               call,
               status: 'applied',
-              message: `Switched answer language to ${call.language.toUpperCase()}`,
+              message: smritiExtraCopy(call.language, 'pa.switchedLanguage', {
+                language: call.language.toUpperCase(),
+              }),
               undo: () => latestRef.current.onGuestLanguageChange(prevLang),
             });
           }
@@ -195,14 +205,22 @@ export default function PlatformAssistant({
             };
           });
           const details: string[] = [];
-          if (call.hoursPerDay !== undefined) details.push(`${call.hoursPerDay}h/day`);
-          if (call.examDate) details.push(`exam ${call.examDate}`);
+          if (call.hoursPerDay !== undefined)
+            details.push(
+              smritiExtraCopy(snap.language, 'pa.hoursPerDay', { hours: call.hoursPerDay }),
+            );
+          if (call.examDate)
+            details.push(smritiExtraCopy(snap.language, 'pa.examDate', { date: call.examDate }));
           if (call.examTomorrow !== undefined)
-            details.push(`sprint ${call.examTomorrow ? 'ON' : 'OFF'}`);
+            details.push(
+              smritiExtraCopy(snap.language, call.examTomorrow ? 'pa.sprintOn' : 'pa.sprintOff'),
+            );
           records.push({
             call,
             status: 'applied',
-            message: `Updated study plan (${details.join(', ')})`,
+            message: smritiExtraCopy(snap.language, 'pa.updatedStudyPlan', {
+              details: details.join(', '),
+            }),
             undo: () => latestRef.current.updatePrefs(() => prevPlan),
           });
           continue;
@@ -213,7 +231,7 @@ export default function PlatformAssistant({
             records.push({
               call,
               status: 'denied',
-              message: 'Sign in on Profile to save a display name.',
+              message: smritiExtraCopy(snap.language, 'pa.signInForName'),
             });
             continue;
           }
@@ -223,8 +241,8 @@ export default function PlatformAssistant({
             call,
             status: result.ok ? 'applied' : 'denied',
             message: result.ok
-              ? `Saved display name: ${call.displayName}`
-              : result.error?.message || 'Could not update display name.',
+              ? smritiExtraCopy(snap.language, 'pa.savedDisplayName', { name: call.displayName })
+              : result.error?.message || smritiExtraCopy(snap.language, 'pa.displayNameError'),
             undo: result.ok ? () => void latestRef.current.saveDisplayName(prevName) : undefined,
           });
           continue;
@@ -346,7 +364,7 @@ export default function PlatformAssistant({
   if (loading) {
     return (
       <p className={s.notice} role="status">
-        Checking app help &amp; tools…
+        {smritiExtraCopy(language, 'pa.loading')}
       </p>
     );
   }
@@ -354,8 +372,8 @@ export default function PlatformAssistant({
   if (!response) return null;
 
   return (
-    <section className={s.agenda} aria-label="Platform assistant">
-      <p className={s.kicker}>App help &amp; tools</p>
+    <section className={s.agenda} aria-label={smritiExtraCopy(language, 'pa.ariaLabel')}>
+      <p className={s.kicker}>{smritiExtraCopy(language, 'pa.kicker')}</p>
       <p lang={language} dir="auto">
         {response.answer}
       </p>
@@ -397,7 +415,9 @@ export default function PlatformAssistant({
                   ) : (
                     <SlidersHorizontal size={15} />
                   )}
-                  <span>{undone[idx] ? 'Reverted change' : item.message}</span>
+                  <span>
+                    {undone[idx] ? smritiExtraCopy(language, 'pa.reverted') : item.message}
+                  </span>
                   {item.undo && !undone[idx] && (
                     <button
                       type="button"
@@ -407,7 +427,7 @@ export default function PlatformAssistant({
                         setUndone((prev) => ({ ...prev, [idx]: true }));
                       }}
                     >
-                      <RotateCcw size={13} /> Undo
+                      <RotateCcw size={13} /> {smritiExtraCopy(language, 'pa.undo')}
                     </button>
                   )}
                 </div>

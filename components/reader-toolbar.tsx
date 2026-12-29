@@ -27,6 +27,7 @@ import { capture, passageFor, type StudySource, type Passage } from '@/lib/expla
 import { Appearance } from './appearance';
 import { useTouchSelection } from './use-touch-selection';
 import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
+import { normalizeLocale } from '@/lib/interface-copy';
 
 type RibbonProps = { marked: boolean; mark: () => void; remove: () => void; jump: () => void };
 export function Ribbon({ marked, mark, remove, jump }: RibbonProps) {
@@ -346,11 +347,7 @@ export function ReaderToolbar({
             <div style={{ marginBottom: '0.75rem' }}>
               <ReaderTour
                 checkpoint={tour}
-                language={
-                  preferences.language === 'kn' || preferences.language === 'hi'
-                    ? preferences.language
-                    : 'en'
-                }
+                language={normalizeLocale(preferences.language)}
                 inline
                 onEvent={(event) => emitTour(event)}
               />

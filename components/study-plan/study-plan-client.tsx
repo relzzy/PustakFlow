@@ -34,6 +34,13 @@ import {
 } from '@/lib/study-plan-store';
 import { EmptyState, Heading, Paper } from '../paper';
 import { pageCopy, usePageLocale } from '@/lib/interface-copy/page-copy';
+import {
+  formatLocalizedHours,
+  localizeHoursValidationError,
+  localizeStudyBlockDetail,
+  localizeStudyBlockLabel,
+  todayExtraCopy,
+} from '@/lib/interface-copy/today-extra-copy';
 
 function formatDayLabel(iso: string, index: number, emergency: boolean, locale: string) {
   if (emergency) return pageCopy('plan.emergencyDay', locale, { date: iso });
@@ -42,9 +49,8 @@ function formatDayLabel(iso: string, index: number, emergency: boolean, locale: 
   return `${pageCopy('common.dayN', locale, { n: index + 1 })} · ${iso}`;
 }
 
-function formatHours(minutes: number) {
-  const hours = (minutes / 60).toFixed(1).replace(/\.0$/, '');
-  return `${hours} ${hours === '1' ? 'hr' : 'hrs'}`;
+function formatHours(minutes: number, locale: string) {
+  return formatLocalizedHours(minutes, locale);
 }
 
 function blockIcon(kind: StudyBlock['kind']) {
@@ -160,7 +166,10 @@ export function StudyPlanClient() {
         scope,
         sourceValue: prefs.hoursPerDay,
         draft: String(prefs.hoursPerDay),
-        error: `${check.error} Kept ${prefs.hoursPerDay} hrs/day.`,
+        error: todayExtraCopy('plan.keptHoursError', locale, {
+          error: localizeHoursValidationError(check.error, locale),
+          hours: prefs.hoursPerDay,
+        }),
       });
       return;
     }
@@ -246,12 +255,29 @@ export function StudyPlanClient() {
   }
 
   const horizonNote = schedule.emergencyActive
-    ? `Emergency 1-day sprint targeting ${plan.examDate} (replaces ${prefs.examDate} temporarily).`
+    ? todayExtraCopy('plan.horizonEmergency', locale, {
+        date: plan.examDate,
+        regularDate: prefs.examDate,
+      })
     : plan.isSameDayExam
-      ? `Exam is today (${plan.examDate}) · 1-day plan.`
+      ? todayExtraCopy('plan.horizonSameDay', locale, { date: plan.examDate })
       : plan.isHorizonCapped
-        ? `Showing a 30-day window (${plan.windowStartDate} to ${plan.windowEndDate}) · ${plan.daysUntilExam} days until exam (${plan.examDate}). Later days enter the window as today advances.`
-        : `Window: ${plan.windowStartDate} to ${plan.windowEndDate} · Exam: ${plan.examDate} (${plan.daysUntilExam} ${plan.daysUntilExam === 1 ? 'day' : 'days'} away).`;
+        ? todayExtraCopy('plan.horizonCapped', locale, {
+            start: plan.windowStartDate,
+            end: plan.windowEndDate,
+            days: plan.daysUntilExam,
+            exam: plan.examDate,
+          })
+        : todayExtraCopy(
+            plan.daysUntilExam === 1 ? 'plan.horizonOne' : 'plan.horizonMany',
+            locale,
+            {
+              start: plan.windowStartDate,
+              end: plan.windowEndDate,
+              exam: plan.examDate,
+              days: plan.daysUntilExam,
+            },
+          );
 
   return (
     <div className="study-plan-page">
@@ -335,13 +361,17 @@ export function StudyPlanClient() {
           <div className="plan-sprint-note" role="status">
             {schedule.emergencyActive ? (
               <span>
-                Active target: <strong>{plan.examDate}</strong> (1-day sprint today). Turning this
-                off restores your saved exam date (<strong>{prefs.examDate}</strong>).
+                {todayExtraCopy('plan.activeSprintBefore', locale)}
+                <strong>{plan.examDate}</strong>
+                {todayExtraCopy('plan.activeSprintMid', locale)}
+                <strong>{prefs.examDate}</strong>
+                {todayExtraCopy('plan.activeSprintAfter', locale)}
               </span>
             ) : (
               <span>
-                Yesterday&apos;s one-day sprint has ended. Back on your regular target date (
-                <strong>{prefs.examDate}</strong>).{' '}
+                {todayExtraCopy('plan.expiredSprintBefore', locale)}
+                <strong>{prefs.examDate}</strong>
+                {todayExtraCopy('plan.expiredSprintAfter', locale)}{' '}
                 <button
                   type="button"
                   className="button quiet"
@@ -386,13 +416,28 @@ export function StudyPlanClient() {
             <div className="plan-summary" role="status">
               <span>
                 <CalendarDays size={16} aria-hidden="true" />
-                {plan.totalDays} {plan.totalDays === 1 ? 'day' : 'days'}
+                {todayExtraCopy(plan.totalDays === 1 ? 'plan.dayOne' : 'plan.dayMany', locale, {
+                  count: plan.totalDays,
+                })}
               </span>
-              <span>{formatHours(plan.totalStudyMinutes)} study ({plan.totalStudyMinutes} min)</span>
               <span>
-                Focus {plan.totalFocusMinutes}m · Recall {plan.totalRecallMinutes}m · Breaks{' '}
-                {plan.totalBreakMinutes}m · Scheduled {plan.totalScheduledMinutes}m
-                {plan.totalUnallocatedMinutes > 0 ? ` · Unallocated ${plan.totalUnallocatedMinutes}m` : ''}
+                {todayExtraCopy('plan.studySummary', locale, {
+                  hours: formatHours(plan.totalStudyMinutes, locale),
+                  minutes: plan.totalStudyMinutes,
+                })}
+              </span>
+              <span>
+                {todayExtraCopy('plan.breakdownSummary', locale, {
+                  focus: plan.totalFocusMinutes,
+                  recall: plan.totalRecallMinutes,
+                  breaks: plan.totalBreakMinutes,
+                  scheduled: plan.totalScheduledMinutes,
+                })}
+                {plan.totalUnallocatedMinutes > 0
+                  ? todayExtraCopy('plan.unallocatedPart', locale, {
+                      unallocated: plan.totalUnallocatedMinutes,
+                    })
+                  : ''}
               </span>
               <span>
                 {pageCopy('plan.blocksDone', locale, {
@@ -402,13 +447,20 @@ export function StudyPlanClient() {
               </span>
               {plan.scheduledWeakConceptCount > 0 && (
                 <span>
-                  {plan.scheduledWeakConceptCount} scheduled weak{' '}
-                  {plan.scheduledWeakConceptCount === 1 ? 'concept' : 'concepts'}
+                  {todayExtraCopy(
+                    plan.scheduledWeakConceptCount === 1
+                      ? 'plan.weakScheduledOne'
+                      : 'plan.weakScheduledMany',
+                    locale,
+                    { count: plan.scheduledWeakConceptCount },
+                  )}
                 </span>
               )}
               {schedule.outsideScopeWeakCount > 0 && (
                 <span className="plan-outside-weak">
-                  {schedule.outsideScopeWeakCount} outside this plan (mastery &amp; review cards kept)
+                  {todayExtraCopy('plan.weakOutsidePlan', locale, {
+                    count: schedule.outsideScopeWeakCount,
+                  })}
                 </span>
               )}
               {sharedDueCount > 0 && (
@@ -420,14 +472,16 @@ export function StudyPlanClient() {
             {(plan.hasEstimatedDurations || prefs.legacyCompletedIds.length > 0) && (
               <div className="plan-meta-notes">
                 {plan.hasEstimatedDurations && (
-                  <span>Durations marked (est.) use local page/word-count estimates (~2 min/page PDF, ~220 wpm text).</span>
+                  <span>{todayExtraCopy('plan.estNote', locale)}</span>
                 )}
                 {prefs.legacyCompletedIds.length > 0 && (
                   <span>
                     <History size={14} aria-hidden="true" />{' '}
-                    {prefs.legacyCompletedIds.length} older completion{' '}
-                    {prefs.legacyCompletedIds.length === 1 ? 'entry' : 'entries'} kept in history
-                    (cannot be mapped reliably to new task ranges).
+                    {todayExtraCopy(
+                      prefs.legacyCompletedIds.length === 1 ? 'plan.legacyOne' : 'plan.legacyMany',
+                      locale,
+                      { count: prefs.legacyCompletedIds.length },
+                    )}
                   </span>
                 )}
               </div>
@@ -453,9 +507,17 @@ export function StudyPlanClient() {
               <div className="plan-day-head">
                 <h2>{formatDayLabel(day.date, day.dayIndex, plan.emergency, locale)}</h2>
                 <span>
-                  {day.focusMinutes}m focus · {day.recallMinutes}m recall · {day.breakMinutes}m break
-                  · {day.totalScheduledMinutes}m total
-                  {day.unallocatedMinutes > 0 ? ` · ${day.unallocatedMinutes}m unallocated` : ''}
+                  {todayExtraCopy('plan.dayBreakdown', locale, {
+                    focus: day.focusMinutes,
+                    recall: day.recallMinutes,
+                    breaks: day.breakMinutes,
+                    total: day.totalScheduledMinutes,
+                  })}
+                  {day.unallocatedMinutes > 0
+                    ? todayExtraCopy('plan.dayUnallocatedPart', locale, {
+                        unallocated: day.unallocatedMinutes,
+                      })
+                    : ''}
                 </span>
               </div>
               {day.blocks.length === 0 ? (
@@ -465,6 +527,8 @@ export function StudyPlanClient() {
                   {day.blocks.map((block) => {
                     const done = completedSet.has(block.id);
                     const isBreak = block.kind === 'break';
+                    const blockLabel = localizeStudyBlockLabel(block, locale);
+                    const blockDetail = localizeStudyBlockDetail(block, locale);
                     return (
                       <li
                         key={block.id}
@@ -481,8 +545,8 @@ export function StudyPlanClient() {
                             className="plan-check"
                             aria-label={
                               done
-                                ? pageCopy('plan.markIncomplete', locale, { label: block.label })
-                                : pageCopy('plan.markDone', locale, { label: block.label })
+                                ? pageCopy('plan.markIncomplete', locale, { label: blockLabel })
+                                : pageCopy('plan.markDone', locale, { label: blockLabel })
                             }
                             aria-pressed={done}
                             onClick={() => toggleComplete(block.id)}
@@ -495,12 +559,12 @@ export function StudyPlanClient() {
 
                         <div className="plan-block-body">
                           <div className="plan-block-title">
-                            <strong dir="auto">{block.label}</strong>
+                            <strong dir="auto">{blockLabel}</strong>
                             <span className="plan-duration">
                               {pageCopy('common.min', locale, { count: block.minutes })}
                             </span>
                           </div>
-                          <p dir="auto">{block.detail}</p>
+                          <p dir="auto">{blockDetail}</p>
                         </div>
 
                         {!isBreak && block.docId && (

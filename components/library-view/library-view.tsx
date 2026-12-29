@@ -32,6 +32,12 @@ import {
 } from '@/lib/library-view';
 import styles from './library-view.module.css';
 import { pageCopy } from '@/lib/interface-copy/page-copy';
+import {
+  formatLocalizedAddedDate,
+  localizeLessonMeta,
+  localizeLibraryProgressLabel,
+  todayExtraCopy,
+} from '@/lib/interface-copy/today-extra-copy';
 
 export type LibraryProps = {
   /** Whether the host storage layer has finished initializing. */
@@ -416,8 +422,12 @@ export function LibraryView({
                 {resumeEntry.title}
               </h2>
               <div className={styles.metaRow}>
-                <span className={styles.badge}>{resumeEntry.kind}</span>
-                <span>{resumeProgress.label}</span>
+                <span className={styles.badge}>
+                  {resumeEntry.kind === 'Notes'
+                    ? todayExtraCopy('lib.notesLabel', locale)
+                    : resumeEntry.kind}
+                </span>
+                <span>{localizeLibraryProgressLabel(resumeEntry.kind, resumeProgress, locale)}</span>
               </div>
               <EntryProgressBlock entry={resumeEntry} locale={locale} />
             </div>
@@ -523,7 +533,15 @@ export function LibraryView({
                     activeRemoveError?.docId === entry.id ? activeRemoveError : null;
                   const progress = formatEntryProgress(entry);
                   const excerpt = formatEntryExcerpt(entry.excerpt);
-                  const activity = getEntryActivityLabel(entry, isLastOpened);
+                  const activity = isLastOpened
+                    ? pageCopy('library.lastOpened', locale)
+                    : typeof entry.created === 'number' &&
+                        Number.isFinite(entry.created) &&
+                        entry.created > 0
+                      ? locale === 'en'
+                        ? getEntryActivityLabel(entry, isLastOpened)
+                        : formatLocalizedAddedDate(entry.created, locale)
+                      : todayExtraCopy('lib.notOpenedYet', locale);
                   const docLessons = result.lessonsByDoc.get(entry.id) ?? [];
                   const confirmGroupId = `confirm-remove-${entry.id}`;
 
@@ -538,7 +556,7 @@ export function LibraryView({
                           type="button"
                           className={styles.entryMainBtn}
                           disabled={isRemoving}
-                          aria-label={`Open ${entry.title}${isLastOpened ? ', last opened' : ''}${isMissing ? ', local file missing' : ''}`}
+                          aria-label={`${todayExtraCopy('lib.openDocAria', locale, { title: entry.title })}${isLastOpened ? todayExtraCopy('lib.lastOpenedSuffix', locale) : ''}${isMissing ? todayExtraCopy('lib.missingFileSuffix', locale) : ''}`}
                           onClick={() => onOpen(entry.id)}
                         >
                           <span
@@ -552,7 +570,11 @@ export function LibraryView({
                               {entry.title}
                             </span>
                             <span className={styles.metaRow}>
-                              <span className={styles.badge}>{entry.kind}</span>
+                              <span className={styles.badge}>
+                                {entry.kind === 'Notes'
+                                  ? todayExtraCopy('lib.notesLabel', locale)
+                                  : entry.kind}
+                              </span>
                               {entry.temporary && (
                                 <span className={`${styles.badge} ${styles.badgeTemp}`}>
                                   {pageCopy('common.temporary', locale)}
@@ -563,7 +585,7 @@ export function LibraryView({
                                   {pageCopy('library.missingFile', locale)}
                                 </span>
                               )}
-                              <span>{progress.label}</span>
+                              <span>{localizeLibraryProgressLabel(entry.kind, progress, locale)}</span>
                               <span aria-hidden="true">·</span>
                               <span>{activity}</span>
                               {docLessons.length > 0 && (
@@ -763,7 +785,7 @@ export function LibraryView({
                   <ul className={styles.lessonList}>
                     {lessonSlice.visible.map((lesson) => {
                       const parent = result.entryById.get(lesson.docId);
-                      const meta = formatLessonMeta(lesson);
+                      const meta = locale === 'en' ? formatLessonMeta(lesson) : localizeLessonMeta(lesson, locale);
                       return (
                         <li key={lesson.id} className={styles.lessonCard}>
                           <button

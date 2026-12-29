@@ -37,6 +37,13 @@ import {
 } from 'lucide-react';
 import styles from './today-view.module.css';
 import { pageCopy } from '@/lib/interface-copy/page-copy-data';
+import {
+  formatShortMin,
+  localizeEntryMeta,
+  localizeStudyBlockDetail,
+  localizeStudyBlockLabel,
+  todayExtraCopy,
+} from '@/lib/interface-copy/today-extra-copy';
 
 export type TodaySharedPlanContext = {
   todayIso: string;
@@ -129,8 +136,72 @@ function localizedReadingStatus(statusLabel: string, locale = 'en'): string {
 
 function localizedReadingAction(actionLabel: string, locale = 'en'): string {
   if (actionLabel === 'Continue reading') return pageCopy('today.continueReading', locale);
+  if (actionLabel === 'Open reading') return todayExtraCopy('today.openReading', locale);
   if (actionLabel === 'Open') return pageCopy('common.open', locale);
   return actionLabel;
+}
+
+function localizedDelayedBadge(
+  stats: RecallStats,
+  hasEvidence: boolean,
+  locale: string,
+): string {
+  if (!hasEvidence) return todayExtraCopy('review.noDelayedYet', locale);
+  return todayExtraCopy(
+    stats.delayedAttempts === 1 ? 'review.statsDelayedOne' : 'review.statsDelayedMany',
+    locale,
+    { pair: `${stats.delayedCorrect} / ${stats.delayedAttempts}` },
+  );
+}
+
+function localizedProjectedTitle(item: ProjectedPlanItem, locale: string): string {
+  if (item.kind === 'study-block' && item.block) {
+    return localizeStudyBlockLabel(item.block, locale);
+  }
+  if (item.kind === 'weak-concept' && item.weakConcept) {
+    return todayExtraCopy('today.reviseTitle', locale, { topic: item.weakConcept.concept });
+  }
+  return item.title;
+}
+
+function localizedProjectedDetail(
+  item: ProjectedPlanItem,
+  nowMs: number,
+  locale: string,
+): string {
+  if (item.kind === 'study-block' && item.block) {
+    return localizeStudyBlockDetail(item.block, locale);
+  }
+  if (item.kind === 'due-card' && item.card) {
+    const overdueMs = Math.max(0, nowMs - item.card.dueAt);
+    const overdueDays = Math.floor(overdueMs / 86_400_000);
+    const dueStatus =
+      overdueDays >= 1
+        ? todayExtraCopy(overdueDays === 1 ? 'today.overdueOne' : 'today.overdueMany', locale, {
+            days: overdueDays,
+          })
+        : todayExtraCopy('today.dueNow', locale);
+    const pageLabel =
+      item.card.page > 0
+        ? todayExtraCopy('review.pageLabel', locale, { page: item.card.page })
+        : todayExtraCopy('review.documentLabel', locale);
+    const docLabel = item.docTitle ?? todayExtraCopy('review.sourceDocument', locale);
+    return `${docLabel} · ${pageLabel} · ${dueStatus}`;
+  }
+  if (item.kind === 'weak-concept' && item.weakConcept) {
+    const reason = todayExtraCopy(
+      item.weakConcept.attempts === 1 ? 'today.weakReasonOne' : 'today.weakReasonMany',
+      locale,
+      {
+        misses: item.weakConcept.misses,
+        attempts: item.weakConcept.attempts,
+        hits: item.weakConcept.hits,
+        pct: item.weakConcept.accuracyPercent,
+      },
+    );
+    return `${item.weakConcept.docTitle} · ${reason}`;
+  }
+  return item.detail;
 }
 
 function BookmarkGlyph() {
@@ -285,7 +356,7 @@ export function TodayView({
         )}
         {honestRecall && (
           <span className={styles.sessionBadge}>
-            {honestRecall.delayedLabel}
+            {localizedDelayedBadge(honestRecall.stats, honestRecall.hasDelayedEvidence, locale)}
           </span>
         )}
       </div>
@@ -312,7 +383,14 @@ export function TodayView({
                 <EntryKindIcon kind={currentReading.entry.kind} />
                 {localizedReadingStatus(currentReading.statusLabel, locale)}
               </span>
-              <span className={styles.meta}>{currentReading.metaLabel}</span>
+              <span className={styles.meta}>
+                {localizeEntryMeta(
+                  currentReading.entry,
+                  currentReading.progress,
+                  locale,
+                  pageCopy('common.temporary', locale),
+                )}
+              </span>
             </div>
             <h2 id="today-reading-heading" className={styles.heroTitle} dir="auto">
               {currentReading.entry.title}
@@ -324,29 +402,35 @@ export function TodayView({
             )}
           </div>
 
-          {currentReading.progress && (
-            <div className={styles.progressWrap}>
-              <div className={styles.progressMeta}>
-                <span>{currentReading.progress.label}</span>
-                <strong>
-                  {pageCopy('today.pctThrough', locale, { pct: currentReading.progress.percent })}
-                </strong>
-              </div>
-              <div
-                className={styles.progressTrack}
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={currentReading.progress.percent}
-                aria-label={`${currentReading.progress.label} (${currentReading.progress.percent}%)`}
-              >
+          {currentReading.progress && (() => {
+            const progressLabel = todayExtraCopy('today.pageOf', locale, {
+              page: currentReading.progress.currentPage,
+              total: currentReading.progress.pageCount,
+            });
+            return (
+              <div className={styles.progressWrap}>
+                <div className={styles.progressMeta}>
+                  <span>{progressLabel}</span>
+                  <strong>
+                    {pageCopy('today.pctThrough', locale, { pct: currentReading.progress.percent })}
+                  </strong>
+                </div>
                 <div
-                  className={styles.progressFill}
-                  style={{ width: `${currentReading.progress.percent}%` }}
-                />
+                  className={styles.progressTrack}
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={currentReading.progress.percent}
+                  aria-label={`${progressLabel} (${currentReading.progress.percent}%)`}
+                >
+                  <div
+                    className={styles.progressFill}
+                    style={{ width: `${currentReading.progress.percent}%` }}
+                  />
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div className={styles.heroActions}>
             <button
@@ -388,9 +472,13 @@ export function TodayView({
               <div className={styles.staleCardCopy}>
                 <AlertTriangle size={18} aria-hidden="true" />
                 <span>
-                  {projection.staleCardCount} stale review{' '}
-                  {projection.staleCardCount === 1 ? 'card was' : 'cards were'} excluded because
-                  the source document was removed or updated.
+                  {todayExtraCopy(
+                    projection.staleCardCount === 1
+                      ? 'today.staleExcludedOne'
+                      : 'today.staleExcludedMany',
+                    locale,
+                    { count: projection.staleCardCount },
+                  )}
                 </span>
               </div>
               {onDismissStaleCard && (
@@ -427,6 +515,7 @@ export function TodayView({
             onRecordResult={onRecordReview ?? noopRecordReview}
             onOpenSource={onOpenReviewSource}
             onDismissStale={onDismissStaleCard}
+            locale={locale}
           />
         </div>
       )}
@@ -448,18 +537,37 @@ export function TodayView({
                       : `${pageCopy('plan.blocksDone', locale, {
                           done: sharedPlan.todayCompletedActionBlocks,
                           total: sharedPlan.todayActionBlocks,
-                        })} · ${sharedPlan.totalScheduledMinutes}m`
+                        })} · ${formatShortMin(sharedPlan.totalScheduledMinutes, locale)}`
                   : projection
                     ? projection.totalUniqueCount === 0
                       ? pageCopy('today.noBlocksToday', locale)
-                      : `${projection.scheduledItems.length} of ${projection.totalUniqueCount} unique ${
-                          projection.totalUniqueCount === 1 ? 'item' : 'items'
-                        } scheduled today.`
+                      : todayExtraCopy(
+                          projection.totalUniqueCount === 1
+                            ? 'today.uniqueScheduledOne'
+                            : 'today.uniqueScheduledMany',
+                          locale,
+                          {
+                            scheduled: projection.scheduledItems.length,
+                            total: projection.totalUniqueCount,
+                          },
+                        )
                     : plan.totalCount === 0
                       ? pageCopy('today.noBlocksToday', locale)
-                      : `${plan.studyBlockCount} study ${plan.studyBlockCount === 1 ? 'block' : 'blocks'}${
+                      : `${todayExtraCopy(
+                          plan.studyBlockCount === 1
+                            ? 'today.studyBlocksOne'
+                            : 'today.studyBlocksMany',
+                          locale,
+                          { count: plan.studyBlockCount },
+                        )}${
                           plan.breakBlockCount > 0
-                            ? ` · ${plan.breakBlockCount} ${plan.breakBlockCount === 1 ? 'break' : 'breaks'}`
+                            ? ` · ${todayExtraCopy(
+                                plan.breakBlockCount === 1
+                                  ? 'today.breaksOne'
+                                  : 'today.breaksMany',
+                                locale,
+                                { count: plan.breakBlockCount },
+                              )}`
                             : ''
                         }`}
               </p>
@@ -519,6 +627,8 @@ export function TodayView({
                     ({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => {
                       const done =
                         !isBreak && sharedPlan.completedWorkIds.includes(block.id);
+                      const blockLabel = localizeStudyBlockLabel(block, locale);
+                      const blockDetail = localizeStudyBlockDetail(block, locale);
                       return (
                         <li
                           key={block.id}
@@ -532,8 +642,8 @@ export function TodayView({
                               className={styles.checkButton}
                               aria-label={
                                 done
-                                  ? pageCopy('plan.markIncomplete', locale, { label: block.label })
-                                  : pageCopy('plan.markDone', locale, { label: block.label })
+                                  ? pageCopy('plan.markIncomplete', locale, { label: blockLabel })
+                                  : pageCopy('plan.markDone', locale, { label: blockLabel })
                               }
                               aria-pressed={done}
                               onClick={() => sharedPlan.onToggleBlock?.(block.id)}
@@ -555,7 +665,7 @@ export function TodayView({
                                 className={`${styles.blockLabel} ${done ? styles.blockLabelDone : ''}`}
                                 dir="auto"
                               >
-                                {block.label}
+                                {blockLabel}
                               </span>
                               {displayMinutes !== null && (
                                 <span className={styles.chip}>
@@ -568,9 +678,9 @@ export function TodayView({
                                 </span>
                               )}
                             </div>
-                            {block.detail && (
+                            {blockDetail && (
                               <p className={styles.blockDetail} dir="auto">
-                                {block.detail}
+                                {blockDetail}
                               </p>
                             )}
                           </div>
@@ -578,7 +688,7 @@ export function TodayView({
                             <button
                               type="button"
                               className={`${styles.quietButton} ${styles.rowAction}`}
-                              aria-label={`${pageCopy('common.open', locale)} ${block.label}`}
+                              aria-label={`${pageCopy('common.open', locale)} ${blockLabel}`}
                               onClick={() =>
                                 sharedPlan.onOpenBlock
                                   ? sharedPlan.onOpenBlock(block)
@@ -627,6 +737,8 @@ export function TodayView({
                 <ol className={styles.list}>
                   {projection.scheduledItems.map((item) => {
                     const chipLabel = priorityChipLabel(item.priority, locale);
+                    const itemTitle = localizedProjectedTitle(item, locale);
+                    const itemDetail = localizedProjectedDetail(item, projection.now, locale);
                     return (
                       <li
                         key={item.id}
@@ -642,7 +754,7 @@ export function TodayView({
                         <div className={styles.blockBody}>
                           <div className={styles.blockTop}>
                             <span className={styles.blockLabel} dir="auto">
-                              {item.title}
+                              {itemTitle}
                             </span>
                             {item.minutes !== null && (
                               <span className={styles.chip}>
@@ -661,9 +773,9 @@ export function TodayView({
                               </span>
                             )}
                           </div>
-                          {item.detail && (
+                          {itemDetail && (
                             <p className={styles.blockDetail} dir="auto">
-                              {item.detail}
+                              {itemDetail}
                             </p>
                           )}
                         </div>
@@ -671,7 +783,7 @@ export function TodayView({
                           <button
                             type="button"
                             className={`${styles.quietButton} ${styles.rowAction}`}
-                            aria-label={`${pageCopy('common.open', locale)} ${item.title}`}
+                            aria-label={`${pageCopy('common.open', locale)} ${itemTitle}`}
                             onClick={() =>
                               item.card && onOpenReviewSource
                                 ? onOpenReviewSource(item.card)
@@ -687,10 +799,17 @@ export function TodayView({
                 </ol>
                 {projection.overflowCount > 0 && (
                   <p className={styles.overflowNote}>
-                    {projection.overflowCount} additional unique{' '}
-                    {projection.overflowCount === 1 ? 'item' : 'items'} queued beyond today&apos;s
-                    capacity
-                    {projection.dailyCapacity !== null ? ` (${projection.dailyCapacity})` : ''}.
+                    {todayExtraCopy(
+                      projection.overflowCount === 1 ? 'today.overflowOne' : 'today.overflowMany',
+                      locale,
+                      {
+                        count: projection.overflowCount,
+                        capPart:
+                          projection.dailyCapacity !== null
+                            ? ` (${projection.dailyCapacity})`
+                            : '',
+                      },
+                    )}
                   </p>
                 )}
               </>
@@ -713,7 +832,10 @@ export function TodayView({
             <>
               <ol className={styles.list}>
                 {plan.visibleBlocks.map(
-                  ({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => (
+                  ({ block, hasValidDoc, displayMinutes, isBreak, isPriority }) => {
+                    const blockLabel = localizeStudyBlockLabel(block, locale);
+                    const blockDetail = localizeStudyBlockDetail(block, locale);
+                    return (
                     <li
                       key={block.id}
                       className={`${styles.blockRow} ${isBreak ? styles.blockBreak : ''} ${
@@ -726,7 +848,7 @@ export function TodayView({
                       <div className={styles.blockBody}>
                         <div className={styles.blockTop}>
                           <span className={styles.blockLabel} dir="auto">
-                            {block.label}
+                            {blockLabel}
                           </span>
                           {displayMinutes !== null && (
                             <span className={styles.chip}>
@@ -739,9 +861,9 @@ export function TodayView({
                             </span>
                           )}
                         </div>
-                        {block.detail && (
+                        {blockDetail && (
                           <p className={styles.blockDetail} dir="auto">
-                            {block.detail}
+                            {blockDetail}
                           </p>
                         )}
                       </div>
@@ -749,20 +871,23 @@ export function TodayView({
                         <button
                           type="button"
                           className={`${styles.quietButton} ${styles.rowAction}`}
-                          aria-label={`${pageCopy('common.open', locale)} ${block.label}`}
+                          aria-label={`${pageCopy('common.open', locale)} ${blockLabel}`}
                           onClick={() => onResume(block.docId!)}
                         >
                           {pageCopy('common.open', locale)}
                         </button>
                       )}
                     </li>
-                  ),
+                    );
+                  },
                 )}
               </ol>
               {plan.hiddenCount > 0 && (
                 <p className={styles.overflowNote}>
-                  Showing {plan.visibleBlocks.length} of {plan.totalCount} scheduled blocks in
-                  order.
+                  {todayExtraCopy('today.showingBlocks', locale, {
+                    visible: plan.visibleBlocks.length,
+                    total: plan.totalCount,
+                  })}
                 </p>
               )}
             </>
@@ -785,11 +910,18 @@ export function TodayView({
               </h2>
               <p className={styles.cardMeta}>
                 {sharedPlan && sharedPlan.outsideScopeWeakCount > 0
-                  ? `Separate from your active plan (${sharedPlan.scheduledWeakConceptCount} scheduled · ${sharedPlan.outsideScopeWeakCount} outside scope).`
+                  ? todayExtraCopy('today.separateWeak', locale, {
+                      scheduled: sharedPlan.scheduledWeakConceptCount,
+                      outside: sharedPlan.outsideScopeWeakCount,
+                    })
                   : weakConcepts.state === 'has-weak'
-                    ? `From real quiz counts below 60% accuracy (${weakConcepts.totalQuizAnswers} quiz ${
-                        weakConcepts.totalQuizAnswers === 1 ? 'answer' : 'answers'
-                      }).`
+                    ? todayExtraCopy(
+                        weakConcepts.totalQuizAnswers === 1
+                          ? 'today.weakFromQuizOne'
+                          : 'today.weakFromQuizMany',
+                        locale,
+                        { count: weakConcepts.totalQuizAnswers },
+                      )
                     : pageCopy('today.weakDerived', locale)}
               </p>
             </div>
@@ -837,7 +969,18 @@ export function TodayView({
                           </span>
                         )}
                       </div>
-                      <p className={styles.weakReason}>{item.reason}</p>
+                      <p className={styles.weakReason}>
+                        {todayExtraCopy(
+                          item.attempts === 1 ? 'today.weakReasonOne' : 'today.weakReasonMany',
+                          locale,
+                          {
+                            misses: item.misses,
+                            attempts: item.attempts,
+                            hits: item.hits,
+                            pct: item.accuracyPercent,
+                          },
+                        )}
+                      </p>
                       <p className={styles.weakDoc} dir="auto">
                         {item.docTitle}
                       </p>
@@ -855,8 +998,11 @@ export function TodayView({
               </ul>
               {weakConcepts.hiddenCount > 0 && (
                 <p className={styles.overflowNote}>
-                  Plus {weakConcepts.hiddenCount} more weak{' '}
-                  {weakConcepts.hiddenCount === 1 ? 'concept' : 'concepts'} from quiz history.
+                  {todayExtraCopy(
+                    weakConcepts.hiddenCount === 1 ? 'today.moreWeakOne' : 'today.moreWeakMany',
+                    locale,
+                    { count: weakConcepts.hiddenCount },
+                  )}
                 </p>
               )}
             </>

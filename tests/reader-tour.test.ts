@@ -14,6 +14,7 @@ import {
 } from '../lib/reader-tour/steps';
 import { TOUR_COPY, getTourCopy } from '../lib/reader-tour/copy';
 import { LOCAL_FINISH_ANCHOR, TOUR_HOST_ANCHORS } from '../lib/reader-tour/anchors';
+import { INTERFACE_LOCALES } from '../lib/interface-copy';
 import {
   TOUR_REPLAY_EXTENSIONS,
   buildLocalOnlyReplayNote,
@@ -110,8 +111,9 @@ test('reload normalizes unknown steps and mismatched versions safely', () => {
   );
 });
 
-test('all languages provide complete localized strings for every step and control', () => {
-  const languages: TourLanguage[] = ['en', 'kn', 'hi'];
+test('all 11 languages provide complete localized strings for every step and control', () => {
+  const languages: TourLanguage[] = [...INTERFACE_LOCALES];
+  assert.equal(languages.length, 11);
   for (const lang of languages) {
     const copy = getTourCopy(lang);
     assert.strictEqual(copy, TOUR_COPY[lang]);
@@ -142,8 +144,8 @@ test('host anchor map covers every active step plus local bookmark finish', () =
   assert.equal(LOCAL_FINISH_ANCHOR.event, 'bookmarked');
 });
 
-test('replay extensions cover due review and optional room preview in en, kn, and hi', () => {
-  for (const lang of ['en', 'kn', 'hi'] as const) {
+test('replay extensions cover due review and optional room preview in all 11 languages', () => {
+  for (const lang of INTERFACE_LOCALES) {
     const ext = getTourReplayExtensions(lang);
     assert.strictEqual(ext, TOUR_REPLAY_EXTENSIONS[lang]);
     assert.ok(ext.heading.trim().length > 0);
@@ -167,8 +169,10 @@ test('replay extensions cover due review and optional room preview in en, kn, an
   assert.match(en.items[0].body, /before revealing/i);
   assert.match(en.items[1].optionalNote, /optional/i);
 
-  // Unknown locale falls back safely to English.
-  assert.strictEqual(getTourReplayExtensions('ta-IN'), TOUR_REPLAY_EXTENSIONS.en);
+  // Regional tags resolve to their native language; unknown locale falls back safely to English.
+  assert.strictEqual(getTourReplayExtensions('ta-IN'), TOUR_REPLAY_EXTENSIONS.ta);
+  assert.strictEqual(getTourReplayExtensions('or-IN'), TOUR_REPLAY_EXTENSIONS.od);
+  assert.strictEqual(getTourReplayExtensions('es-ES'), TOUR_REPLAY_EXTENSIONS.en);
 });
 
 test('ReaderTour renders replay extensions on skipped/complete and keeps active card focused', () => {

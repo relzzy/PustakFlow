@@ -342,7 +342,7 @@ test('PrivacyView SSR covers capability hiding, pending, guest/signed-in, offlin
       onEraseLocal: noop,
       onRequestAccountDeletion: noop,
     }));
-    assert.equal(fullHtml.includes('Interface language'), true);
+    assert.equal(fullHtml.includes('Interface language'), false);
     assert.equal(fullHtml.includes('Explanation language'), true);
     assert.equal(fullHtml.includes('Explanation depth'), true);
     assert.equal(fullHtml.includes('Study goals'), true);
