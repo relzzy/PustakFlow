@@ -101,7 +101,7 @@ export function AuthEntry({
       <Paper className={styles.card}>
         {storageBlocked && (
           <p role="alert" className={`${styles.notice} ${styles.noticeWarning}`}>
-            Browser storage is restricted in this tab. Reading works temporarily in memory, and
+            Storage is restricted in this tab. Reading works temporarily in memory, and
             changes may not persist after closing this window.
           </p>
         )}

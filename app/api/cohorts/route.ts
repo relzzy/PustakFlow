@@ -7,7 +7,7 @@ const NO_STORE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosni
 export async function GET() {
   if (!isSchoolPilotEnabled()) {
     return NextResponse.json(
-      { error: 'School cohorts are disabled pending safety and guardian approval (HOLD).' },
+      { error: 'School cohorts are currently unavailable pending safety and guardian approval.' },
       { status: 503, headers: NO_STORE },
     );
   }

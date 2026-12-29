@@ -13,11 +13,18 @@ import {
 import * as repo from './repository';
 import type { Entry } from './repository';
 import {
+  GUEST_SCOPE,
   appearanceKeyForScope,
   changeSignalKey,
   getScopeSignal,
   subscribeScopeSignal,
 } from './auth/scope';
+import {
+  MAX_USER_DOCUMENT_BYTES,
+  deleteCloudDocument,
+  listCloudDocuments,
+  uploadDocumentToCloud,
+} from './document-sync';
 import { purgeDocumentReviewCards } from './integration/review-store';
 
 export type { Entry } from './repository';
@@ -141,6 +148,10 @@ function useEntries() {
     unavailable: false,
     warning: '',
   });
+  const entriesRef = useRef<Entry[]>(state.entries);
+  useEffect(() => {
+    entriesRef.current = state.scope === scope ? state.entries : [];
+  }, [scope, state.entries, state.scope]);
 
   // Immediately hide previous identity's entries if scope changes mid-render.
   const entries = state.scope === scope ? state.entries : [];
@@ -210,6 +221,44 @@ function useEntries() {
         return { ...prev, entries: [entry, ...prev.entries] };
       });
       emitSync(opScope);
+
+      // Silently sync signed-in users' PDF/TXT uploads to owner-scoped cloud storage.
+      // Any offline/unconfigured/server failure falls back gracefully to local storage.
+      if (
+        opScope !== GUEST_SCOPE &&
+        !entry.temporary &&
+        (entry.kind === 'PDF' || entry.kind === 'TXT') &&
+        data instanceof Blob &&
+        data.size > 0 &&
+        data.size <= MAX_USER_DOCUMENT_BYTES
+      ) {
+        const ext = entry.kind === 'PDF' ? 'pdf' : 'txt';
+        const filename = data instanceof File && data.name ? data.name : `${entry.title}.${ext}`;
+        void uploadDocumentToCloud({
+          file: data,
+          filename,
+          title: entry.title,
+          clientDocId: entry.id,
+          pageCount: entry.count,
+          excerpt: entry.excerpt,
+        })
+          .then((result) => {
+            if (!result.ok || scopeRef.current !== opScope) return;
+            const cloudDocId = result.data.id;
+            void repo.patch(entry.id, { cloudDocId }, opScope).catch(() => {});
+            setState((prev) =>
+              prev.scope === opScope
+                ? {
+                    ...prev,
+                    entries: prev.entries.map((item) =>
+                      item.id === entry.id ? { ...item, cloudDocId } : item,
+                    ),
+                  }
+                : prev,
+            );
+          })
+          .catch(() => {});
+      }
     },
     [emitSync],
   );
@@ -234,7 +283,7 @@ function useEntries() {
           if (scopeRef.current !== opScope) return;
           setState((prev) =>
             prev.scope === opScope
-              ? { ...prev, warning: 'Changes could not be saved. Check your browser storage.' }
+              ? { ...prev, warning: 'Changes could not be saved right now.' }
               : prev,
           );
         });
@@ -245,6 +294,8 @@ function useEntries() {
   const remove = useCallback(
     async (id: string) => {
       const opScope = scopeRef.current;
+      const existing = entriesRef.current.find((item) => item.id === id);
+      const knownCloudDocId = existing?.cloudDocId;
       try {
         await repo.erase(id, opScope);
         await purgeDocumentReviewCards(opScope, id).catch(() => 0);
@@ -255,11 +306,26 @@ function useEntries() {
             : prev,
         );
         emitSync(opScope);
+
+        // Silently remove the matching cloud copy for signed-in accounts.
+        if (opScope !== GUEST_SCOPE && !existing?.temporary) {
+          if (knownCloudDocId) {
+            void deleteCloudDocument(knownCloudDocId).catch(() => {});
+          } else {
+            void listCloudDocuments()
+              .then((res) => {
+                if (!res.ok) return;
+                const match = res.data.find((doc) => doc.clientDocId === id);
+                if (match) return deleteCloudDocument(match.id);
+              })
+              .catch(() => {});
+          }
+        }
       } catch {
         if (scopeRef.current !== opScope) return;
         setState((prev) =>
           prev.scope === opScope
-            ? { ...prev, warning: 'Could not remove this document. Check your browser storage.' }
+            ? { ...prev, warning: 'Could not remove this document right now.' }
             : prev,
         );
       }

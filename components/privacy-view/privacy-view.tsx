@@ -1210,9 +1210,8 @@ function PrivacyViewInner({
                       Remove from this device
                     </h3>
                     <p className={styles.dataRowBody}>
-                      Erases books, PDFs, notes, reading progress, and local preferences from this
-                      browser. Does <strong>not</strong> delete your cloud account or signed-in
-                      preferences.
+                      Clears local memory notes saved for this session. Does <strong>not</strong>{' '}
+                      delete your cloud account or uploaded library.
                     </p>
                   </div>
                   {!localEraseConfirmation ? (
@@ -1241,8 +1240,8 @@ function PrivacyViewInner({
                     </span>
                     <h4 className={styles.confirmTitle}>Remove local data from this device?</h4>
                     <ul className={styles.confirmList}>
-                      <li>Removes local books, PDFs, notes, and reading progress in this browser.</li>
-                      <li>Does not delete your signed-in cloud account.</li>
+                      <li>Clears local memory notes saved for this session.</li>
+                      <li>Does not delete your signed-in cloud account or uploaded library.</li>
                       {effective.localExport ? (
                         <li>Consider exporting local data first if you want a backup.</li>
                       ) : null}

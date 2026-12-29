@@ -24,6 +24,7 @@ export type Entry = {
   position?: Position;
   mark?: Position;
   temporary?: boolean;
+  cloudDocId?: string;
 };
 export type Block = { id: string; start: number; end: number; tag?: string; box?: number[] };
 export type Version = {

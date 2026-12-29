@@ -225,7 +225,7 @@ export default function Library() {
       )}
       {unavailable ? (
         <p className="storage-warning" role="alert">
-          Browser storage unavailable. Only temporary documents are shown.
+          Storage unavailable. Only temporary documents are shown.
         </p>
       ) : (
         <SessionNote />
