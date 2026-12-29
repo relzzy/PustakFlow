@@ -4,10 +4,23 @@ import { available, reply } from '@/lib/server/sarvam';
 import { getVerifiedServerUser } from '@/lib/supabase/server';
 import { makeSmritiError } from '@/lib/smriti-contract';
 
-export function GET() {
+export async function GET() {
+  const enabled = isSmritiEnabled() && !available();
   const features = readPlatformFeatureFlags();
+  const { user } = await getVerifiedServerUser();
+  if (!user) {
+    return reply({
+      enabled,
+      features: {
+        smritiFollowup: features.smritiFollowup,
+        sarvamAi: features.sarvamAi,
+        paidDisabled: features.paidDisabled,
+        rooms: features.rooms,
+      },
+    });
+  }
   return reply({
-    enabled: isSmritiEnabled() && !available(),
+    enabled,
     features,
   });
 }

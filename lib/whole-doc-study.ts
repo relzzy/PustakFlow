@@ -94,14 +94,108 @@ export type WholeDocPassageResult = {
   pageByBlockId: Record<string, number>;
 };
 
-function trimToWordBoundary(text: string, maxChars: number): string {
+const COMBINING_OR_JOINER = /[\p{M}\u200C\u200D]/u;
+const INDIC_VIRAMA_OR_JOINER = /[\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D4D\u200D]/;
+
+export function trimToWordBoundary(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
   if (maxChars <= 0) return '';
   let cut = maxChars;
-  if (/[\uD800-\uDBFF]/.test(text[cut - 1])) cut--;
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    let safeEnd = 0;
+    for (const seg of segmenter.segment(text)) {
+      const end = seg.index + seg.segment.length;
+      if (end > maxChars) break;
+      safeEnd = end;
+    }
+    cut = safeEnd;
+  } else {
+    if (/[\uD800-\uDBFF]/.test(text[cut - 1])) cut--;
+    while (cut > 0 && cut < text.length && COMBINING_OR_JOINER.test(text[cut])) {
+      cut--;
+    }
+    if (cut > 0 && INDIC_VIRAMA_OR_JOINER.test(text[cut - 1])) {
+      cut--;
+    }
+  }
+  if (cut <= 0) return '';
   const space = text.lastIndexOf(' ', cut);
   if (space > Math.floor(maxChars * 0.6)) return text.slice(0, space).trimEnd();
   return text.slice(0, cut).trimEnd();
+}
+
+export function splitTextIntoSections(fullText: string): DocPageText[] {
+  const normalized = fullText.replace(/\r\n/g, '\n');
+  const rawParagraphs = normalized.split(/\n{2,}/).filter((chunk) => chunk.trim().length > 0);
+  const blocks: string[] = [];
+  const TARGET_CHUNK_CHARS = 1800;
+
+  for (const para of rawParagraphs) {
+    const trimmed = para.trim();
+    if (trimmed.length <= TARGET_CHUNK_CHARS || !trimmed.includes('\n')) {
+      if (trimmed.length <= 4000) {
+        blocks.push(trimmed);
+      } else {
+        // Wall-of-text fallback: split into grapheme-safe chunks so huge files batch cleanly.
+        let pos = 0;
+        while (pos < trimmed.length) {
+          const piece = trimToWordBoundary(trimmed.slice(pos), 4000);
+          if (!piece) break;
+          blocks.push(piece);
+          const nextPos = pos + piece.length;
+          pos = nextPos;
+          while (pos < trimmed.length && /\s/.test(trimmed[pos])) pos++;
+        }
+      }
+      continue;
+    }
+
+    // Single-newline structured TXT: group lines into balanced ~1800-char sections.
+    const lines = trimmed.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    let currentChunk = '';
+    for (const line of lines) {
+      if (line.length > 4000) {
+        if (currentChunk) {
+          blocks.push(currentChunk);
+          currentChunk = '';
+        }
+        let pos = 0;
+        while (pos < line.length) {
+          const piece = trimToWordBoundary(line.slice(pos), 4000);
+          if (!piece) break;
+          blocks.push(piece);
+          pos += piece.length;
+          while (pos < line.length && /\s/.test(line[pos])) pos++;
+        }
+        continue;
+      }
+      if (!currentChunk) {
+        currentChunk = line;
+      } else if (currentChunk.length + 1 + line.length <= TARGET_CHUNK_CHARS) {
+        currentChunk += '\n' + line;
+      } else {
+        blocks.push(currentChunk);
+        currentChunk = line;
+      }
+    }
+    if (currentChunk) blocks.push(currentChunk);
+  }
+
+  const allPages: DocPageText[] = [];
+  let cursor = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const text = blocks[i];
+    const pos = normalized.indexOf(text, cursor);
+    const offset = pos >= 0 ? pos : cursor;
+    cursor = offset + text.length;
+    allPages.push({
+      page: i + 1,
+      blockId: `s${offset}-b0`,
+      text,
+    });
+  }
+  return allPages;
 }
 
 /**
@@ -358,20 +452,7 @@ export async function loadWholeDocPassage(args: {
     throw Error('Document text is unavailable in this browser.');
   }
   const fullText = typeof data === 'string' ? data : (await data.text()).trim();
-  const rawParagraphs = fullText.split(/\n{2,}/).filter((chunk) => chunk.trim().length > 0);
-  const allPages: DocPageText[] = [];
-  let cursor = 0;
-  for (let i = 0; i < rawParagraphs.length; i++) {
-    const text = rawParagraphs[i].trim();
-    const pos = fullText.indexOf(text, cursor);
-    const offset = pos >= 0 ? pos : cursor;
-    cursor = offset + text.length;
-    allPages.push({
-      page: i + 1,
-      blockId: `s${offset}-b0`,
-      text,
-    });
-  }
+  const allPages = splitTextIntoSections(fullText);
   const total = Math.max(1, allPages.length);
   const startPage = Math.max(1, Math.min(total, args.startPage ?? 1));
   const endPage = Math.max(
