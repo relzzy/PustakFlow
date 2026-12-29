@@ -173,5 +173,5 @@ test('QA-09: .passage-options reserves non-shrinking 4-digit number column with 
 test('QA-10: LearningPathPicker suppresses "No matches" when shortcuts exist', () => {
   const pickerTsx = read('components/learning-paths/learning-path-picker.tsx');
   assert.match(pickerTsx, /filtered\.length === 0 \?\s*\(\s*shortcuts\.length > 0 \?/);
-  assert.match(pickerTsx, /No additional options match/);
+  assert.match(pickerTsx, /lp\.noAdditionalOptionsMatch/);
 });

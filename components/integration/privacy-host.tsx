@@ -13,6 +13,8 @@ import {
 import { WeeklyRecapView, buildWeeklyRecap } from '@/components/weekly-recap';
 import { LiveRegion } from '@/components/accessibility';
 import { useAccount, usePrivatePreferences } from '@/lib/auth';
+import { profileSubCopy } from '@/lib/interface-copy/profile-sub-copy';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import {
   buildLocalExportPayload,
   createLocalMemoryStore,
@@ -34,6 +36,7 @@ export function PrivacyHost({
   const router = useRouter();
   const { status, scope, signOut } = useAccount();
   const { preferences, saveLanguage } = usePrivatePreferences();
+  const { locale } = useInterfaceLocale();
   const [temporaryReading, setTemporaryReading] = useState(false);
   const [clearOnSignOut, setClearOnSignOut] = useState(true);
   const [memoryPaused, setMemoryPaused] = useState(false);
@@ -82,7 +85,7 @@ export function PrivacyHost({
         if (!res.ok) {
           setError({
             operation: 'interfaceLanguage',
-            message: 'Could not update interface language.',
+            message: profileSubCopy(locale, 'privacyHost.langError'),
             retryable: true,
           });
           return;
@@ -96,10 +99,10 @@ export function PrivacyHost({
       setLastResult({
         operation: 'preferences',
         status: 'confirmed',
-        message: 'Privacy preferences updated for this scope.',
+        message: profileSubCopy(locale, 'privacyHost.prefsUpdated'),
       });
     },
-    [preferences.language, saveLanguage, flags.deviceSync],
+    [preferences.language, saveLanguage, flags.deviceSync, locale],
   );
 
   const handleExport = useCallback(() => {
@@ -125,9 +128,9 @@ export function PrivacyHost({
     setLastResult({
       operation: 'localExport',
       status: 'confirmed',
-      message: 'Exported your saved preferences and notes.',
+      message: profileSubCopy(locale, 'privacyHost.exported'),
     });
-  }, [scope, preferences, memoryPaused, clearOnSignOut, optInProgressSync, memoryItems]);
+  }, [scope, preferences, memoryPaused, clearOnSignOut, optInProgressSync, memoryItems, locale]);
 
   const handleEraseLocal = useCallback(() => {
     memoryStore.clear();
@@ -135,9 +138,9 @@ export function PrivacyHost({
     setLastResult({
       operation: 'localErase',
       status: 'confirmed',
-      message: 'Cleared local memory notes for this account scope.',
+      message: profileSubCopy(locale, 'privacyHost.erased'),
     });
-  }, [memoryStore]);
+  }, [memoryStore, locale]);
 
   const handleRequestDeletion = useCallback(async () => {
     setBusy({ accountDeletion: true });
@@ -151,7 +154,7 @@ export function PrivacyHost({
       if (res.status === 403) {
         setError({
           operation: 'accountDeletion',
-          message: 'Please sign in again before deleting your account.',
+          message: profileSubCopy(locale, 'privacyHost.reauthError'),
           retryable: false,
         });
         return;
@@ -159,7 +162,7 @@ export function PrivacyHost({
       if (!res.ok) {
         setError({
           operation: 'accountDeletion',
-          message: 'Could not submit deletion request. Try again shortly.',
+          message: profileSubCopy(locale, 'privacyHost.deleteError'),
           retryable: true,
         });
         return;
@@ -167,26 +170,27 @@ export function PrivacyHost({
       setLastResult({
         operation: 'accountDeletion',
         status: 'pending-host',
-        message: 'Account deletion request recorded. Saved notes stay until deletion is confirmed.',
+        message: profileSubCopy(locale, 'privacyHost.deletePending'),
       });
     } catch {
       setError({
         operation: 'accountDeletion',
-        message: 'Network error while requesting deletion.',
+        message: profileSubCopy(locale, 'privacyHost.networkError'),
         retryable: true,
       });
     } finally {
       setBusy({});
     }
-  }, []);
+  }, [locale]);
 
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
       <PrivacyView
+        locale={locale}
         state={status === 'signed-in' ? 'signed-in' : status === 'pending' ? 'pending' : 'guest'}
         scopeKey={scope}
         capabilities={{
-          interfaceLanguage: true,
+          interfaceLanguage: false,
           temporaryReading: true,
           clearOnSignOut: true,
           optInProgressSync: flags.deviceSync,
@@ -220,7 +224,7 @@ export function PrivacyHost({
           setLastResult({
             operation: 'memoryEdit',
             status: 'confirmed',
-            message: 'Updated local memory note.',
+            message: profileSubCopy(locale, 'privacyHost.memoryUpdated'),
           });
         }}
         onSetMemoryPaused={(paused) => {
@@ -228,7 +232,10 @@ export function PrivacyHost({
           setLastResult({
             operation: 'memoryPause',
             status: 'confirmed',
-            message: paused ? 'Local memory paused.' : 'Local memory resumed.',
+            message: profileSubCopy(
+              locale,
+              paused ? 'privacyHost.memoryPaused' : 'privacyHost.memoryResumed',
+            ),
           });
         }}
         onForgetMemory={(id) => {
@@ -237,7 +244,7 @@ export function PrivacyHost({
           setLastResult({
             operation: 'memoryForget',
             status: 'confirmed',
-            message: 'Removed local memory note.',
+            message: profileSubCopy(locale, 'privacyHost.memoryForgotten'),
           });
         }}
         onClearAllMemory={handleEraseLocal}
@@ -255,7 +262,7 @@ export function PrivacyHost({
         onDismissError={() => setError(null)}
       />
 
-      <WeeklyRecapView recap={weeklyRecap} />
+      <WeeklyRecapView locale={locale} recap={weeklyRecap} />
 
       <LiveRegion politeness="polite">
         {lastResult?.message ?? ''}

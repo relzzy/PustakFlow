@@ -48,12 +48,17 @@ import {
   type PrivacyResultState,
   type PrivacyState,
 } from './privacy-model';
+import {
+  profileSubCopy,
+  type ProfileSubCopyKey,
+} from '@/lib/interface-copy/profile-sub-copy';
 import styles from './privacy-view.module.css';
 
 export type PrivacyProps = {
   state: PrivacyState;
   scopeKey: string;
   capabilities: PrivacyCapabilities;
+  locale?: string;
   preferences?: PrivacyPreferences;
   memoryItems?: readonly PrivacyMemoryItem[];
   memoryPaused?: boolean;
@@ -82,8 +87,45 @@ function joinClasses(...names: Array<string | false | undefined>): string {
   return names.filter(Boolean).join(' ');
 }
 
+function goalErrorMessage(locale: string, code: string): string {
+  switch (code) {
+    case 'empty':
+      return profileSubCopy(locale, 'privacy.goalErr.empty');
+    case 'control-chars':
+      return profileSubCopy(locale, 'privacy.goalErr.controlChars');
+    case 'whitespace':
+      return profileSubCopy(locale, 'privacy.goalErr.whitespace');
+    case 'too-long':
+      return profileSubCopy(locale, 'privacy.goalErr.tooLong', { max: MAX_GOAL_GRAPHEMES });
+    case 'too-many':
+      return profileSubCopy(locale, 'privacy.goalErr.tooMany', { max: MAX_PROFILE_GOALS });
+    case 'duplicate':
+      return profileSubCopy(locale, 'privacy.goalErr.duplicate');
+    default:
+      return profileSubCopy(locale, 'privacy.goalErr.empty');
+  }
+}
+
+function memoryErrorMessage(locale: string, code: string): string {
+  switch (code) {
+    case 'empty':
+      return profileSubCopy(locale, 'privacy.memErr.empty');
+    case 'control-chars':
+      return profileSubCopy(locale, 'privacy.memErr.controlChars');
+    case 'whitespace':
+      return profileSubCopy(locale, 'privacy.memErr.whitespace');
+    case 'too-long':
+      return profileSubCopy(locale, 'privacy.memErr.tooLong', {
+        max: MAX_MEMORY_VALUE_GRAPHEMES,
+      });
+    default:
+      return profileSubCopy(locale, 'privacy.memErr.empty');
+  }
+}
+
 export function PrivacyView(props: PrivacyProps) {
   const headingId = useId();
+  const locale = props.locale ?? 'en';
 
   if (props.state === 'pending') {
     return (
@@ -93,10 +135,10 @@ export function PrivacyView(props: PrivacyProps) {
             <div className={styles.cardHeadingCopy}>
               <h2 id={headingId} className={styles.cardTitle}>
                 <ShieldAlert size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                Privacy, memory &amp; data
+                {profileSubCopy(locale, 'privacy.pendingTitle')}
               </h2>
               <p className={styles.cardDescription}>
-                Checking your session before showing memory items and privacy controls.
+                {profileSubCopy(locale, 'privacy.pendingDesc')}
               </p>
             </div>
           </div>
@@ -104,7 +146,7 @@ export function PrivacyView(props: PrivacyProps) {
           <div className={styles.pendingPanel} role="status" aria-live="polite">
             <p className={styles.pendingText}>
               <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
-              Checking your session before loading privacy controls…
+              {profileSubCopy(locale, 'privacy.pendingStatus')}
             </p>
             <div className={styles.pendingBar} aria-hidden="true" />
             <div
@@ -124,6 +166,7 @@ function PrivacyViewInner({
   state,
   scopeKey,
   capabilities,
+  locale = 'en',
   preferences = {},
   memoryItems = [],
   memoryPaused = false,
@@ -152,7 +195,7 @@ function PrivacyViewInner({
   const [memoryDraft, setMemoryDraft] = useState('');
   const [memoryDraftDirty, setMemoryDraftDirty] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
-  const [goalDraftError, setGoalDraftError] = useState<string | null>(null);
+  const [goalDraftErrorCode, setGoalDraftErrorCode] = useState<string | null>(null);
   const [localConfirm, setLocalConfirm] = useState<PrivacyConfirmationState | null>(null);
 
   const effective = getEffectivePrivacyCapabilities({
@@ -174,8 +217,6 @@ function PrivacyViewInner({
   const memoryIsCloudAndOffline = memoryScope === 'cloud' && offline;
 
   const goals = preferences.goals ?? [];
-  const interfaceLanguageBusy =
-    isOperationBusy(busy, 'interfaceLanguage') || isOperationBusy(busy, 'preferences');
   const explanationLanguageBusy =
     isOperationBusy(busy, 'explanationLanguage') || isOperationBusy(busy, 'preferences');
   const levelBusy = isOperationBusy(busy, 'level') || isOperationBusy(busy, 'preferences');
@@ -192,18 +233,22 @@ function PrivacyViewInner({
   const localEraseBusy = isOperationBusy(busy, 'localErase');
   const accountDeletionBusy = isOperationBusy(busy, 'accountDeletion');
 
+  // Interface language lives in the top Profile dropdown; exclude it here so it never duplicates.
+  const hasVisiblePreferencesSection =
+    effective.explanationLanguage ||
+    effective.level ||
+    effective.goals ||
+    effective.temporaryReading ||
+    effective.clearOnSignOut ||
+    effective.optInProgressSync;
+
   function clearConfirmation() {
     setLocalConfirm(null);
     onCancelConfirmation?.();
   }
 
-  function handleLanguageSelect(
-    key: 'interfaceLanguage' | 'explanationLanguage',
-    code: ProfileLanguage,
-  ) {
-    if (!onChangePreferences) return;
-    const isBusy = key === 'interfaceLanguage' ? interfaceLanguageBusy : explanationLanguageBusy;
-    if (isBusy) return;
+  function handleLanguageSelect(key: 'explanationLanguage', code: ProfileLanguage) {
+    if (!onChangePreferences || explanationLanguageBusy) return;
     onChangePreferences(formatPreferenceLanguageChange(preferences, key, code));
   }
 
@@ -230,16 +275,16 @@ function PrivacyViewInner({
     if (!onChangePreferences || goalsBusy) return;
     const itemCheck = validateGoalText(goalDraft);
     if (!itemCheck.ok) {
-      setGoalDraftError(itemCheck.message);
+      setGoalDraftErrorCode(itemCheck.code);
       return;
     }
     const nextGoals = [...goals, itemCheck.value];
     const listCheck = validateProfileGoals(nextGoals);
     if (!listCheck.ok) {
-      setGoalDraftError(listCheck.message);
+      setGoalDraftErrorCode(listCheck.code === 'invalid-item' ? 'empty' : listCheck.code);
       return;
     }
-    setGoalDraftError(null);
+    setGoalDraftErrorCode(null);
     setGoalDraft('');
     onChangePreferences({
       ...preferences,
@@ -366,9 +411,23 @@ function PrivacyViewInner({
     return !anyBusy;
   }
 
-  if (!effective.hasAnyControl && !hasError && !lastResult) {
+  if (
+    !hasVisiblePreferencesSection &&
+    !effective.memory &&
+    !effective.hasDataSection &&
+    !hasError &&
+    !lastResult
+  ) {
     return null;
   }
+
+  const levelCopyKeys: Record<ProfileLevel, { label: ProfileSubCopyKey; desc: ProfileSubCopyKey }> =
+    {
+      simple: { label: 'privacy.level.simple', desc: 'privacy.level.simpleDesc' },
+      standard: { label: 'privacy.level.standard', desc: 'privacy.level.standardDesc' },
+      deep: { label: 'privacy.level.deep', desc: 'privacy.level.deepDesc' },
+    };
+  const goalDraftError = goalDraftErrorCode ? goalErrorMessage(locale, goalDraftErrorCode) : null;
 
   const prefsHeadingId = `${idPrefix}-prefs-heading`;
   const memoryHeadingId = `${idPrefix}-memory-heading`;
@@ -400,10 +459,11 @@ function PrivacyViewInner({
           <div className={styles.bannerContent}>
             <WifiOff size={18} className={styles.bannerIcon} aria-hidden="true" />
             <div className={styles.bannerBody}>
-              <span className={styles.bannerTitle}>You are offline</span>
+              <span className={styles.bannerTitle}>
+                {profileSubCopy(locale, 'privacy.offlineTitle')}
+              </span>
               <p className={styles.bannerText}>
-                Device-local controls remain available. Cloud actions such as progress sync and
-                account deletion are paused until you reconnect.
+                {profileSubCopy(locale, 'privacy.offlineBody')}
               </p>
             </div>
           </div>
@@ -415,9 +475,11 @@ function PrivacyViewInner({
           <div className={styles.bannerContent}>
             <LockKeyhole size={18} className={styles.bannerIcon} aria-hidden="true" />
             <div className={styles.bannerBody}>
-              <span className={styles.bannerTitle}>Re-authentication required</span>
+              <span className={styles.bannerTitle}>
+                {profileSubCopy(locale, 'privacy.reauthTitle')}
+              </span>
               <p className={styles.bannerText}>
-                For your protection, confirm your sign-in again before requesting account deletion.
+                {profileSubCopy(locale, 'privacy.reauthBody')}
               </p>
             </div>
           </div>
@@ -430,7 +492,7 @@ function PrivacyViewInner({
                 disabled={offline || anyBusy}
               >
                 <LockKeyhole size={16} aria-hidden="true" />
-                Re-authenticate
+                {profileSubCopy(locale, 'privacy.reauthBtn')}
               </button>
             </div>
           ) : null}
@@ -443,7 +505,9 @@ function PrivacyViewInner({
             <AlertCircle size={18} className={styles.alertIcon} aria-hidden="true" />
             <div className={styles.alertBody}>
               <span className={styles.alertTitle}>
-                {error.partial ? 'Partial failure — some changes did not finish' : 'Action could not be completed'}
+                {error.partial
+                  ? profileSubCopy(locale, 'privacy.errorPartialTitle')
+                  : profileSubCopy(locale, 'privacy.errorTitle')}
               </span>
               <span>{error.message}</span>
               {error.details ? <p className={styles.alertDetails}>{error.details}</p> : null}
@@ -457,7 +521,7 @@ function PrivacyViewInner({
                 onClick={() => onRetry?.(error.operation)}
               >
                 <RotateCcw size={16} aria-hidden="true" />
-                Retry
+                {profileSubCopy(locale, 'privacy.retry')}
               </button>
             ) : null}
             {onDismissError ? (
@@ -466,7 +530,7 @@ function PrivacyViewInner({
                 className={joinClasses(styles.button, styles.buttonQuiet)}
                 onClick={onDismissError}
               >
-                Dismiss
+                {profileSubCopy(locale, 'privacy.dismiss')}
               </button>
             ) : null}
           </div>
@@ -493,12 +557,12 @@ function PrivacyViewInner({
           <div className={styles.resultBody}>
             <span className={styles.resultTitle}>
               {lastResult.status === 'confirmed'
-                ? 'Confirmed'
+                ? profileSubCopy(locale, 'privacy.resultConfirmed')
                 : lastResult.status === 'pending-host'
-                  ? 'Waiting for confirmation'
+                  ? profileSubCopy(locale, 'privacy.resultPending')
                   : lastResult.status === 'partial'
-                    ? 'Partially completed'
-                    : 'Cancelled'}
+                    ? profileSubCopy(locale, 'privacy.resultPartial')
+                    : profileSubCopy(locale, 'privacy.resultCancelled')}
             </span>
             <span>{lastResult.message}</span>
             {lastResult.timestamp ? (
@@ -508,12 +572,11 @@ function PrivacyViewInner({
         </div>
       ) : null}
 
-      {effective.hasPreferencesSection ? (
+      {hasVisiblePreferencesSection ? (
         <section
           className={styles.card}
           aria-labelledby={prefsHeadingId}
           aria-busy={
-            interfaceLanguageBusy ||
             explanationLanguageBusy ||
             levelBusy ||
             goalsBusy ||
@@ -526,56 +589,20 @@ function PrivacyViewInner({
             <div className={styles.cardHeadingCopy}>
               <h2 id={prefsHeadingId} className={styles.cardTitle}>
                 <SlidersHorizontal size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                Reading preferences &amp; privacy choices
+                {profileSubCopy(locale, 'privacy.prefsTitle')}
               </h2>
               <p className={styles.cardDescription}>
-                Control how PustakFlow speaks to you, what counts as temporary reading, and what
-                stays on this device.
+                {profileSubCopy(locale, 'privacy.prefsDesc')}
               </p>
             </div>
           </div>
 
           <div className={styles.sectionGrid}>
-            {effective.interfaceLanguage ? (
-              <fieldset className={styles.fieldset} disabled={interfaceLanguageBusy}>
-                <legend className={styles.legend}>Interface language</legend>
-                <div className={styles.optionGrid}>
-                  {PROFILE_LANGUAGES.map((option) => {
-                    const selected = preferences.interfaceLanguage === option.code;
-                    return (
-                      <label
-                        key={option.code}
-                        className={joinClasses(
-                          styles.optionCard,
-                          selected && styles.optionCardSelected,
-                          interfaceLanguageBusy && styles.optionCardDisabled,
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name={`${idPrefix}-interface-language`}
-                          value={option.code}
-                          checked={selected}
-                          onChange={() => handleLanguageSelect('interfaceLanguage', option.code)}
-                          disabled={interfaceLanguageBusy}
-                          className={styles.radioInput}
-                        />
-                        <span className={styles.optionLabel} lang={option.langTag}>
-                          {option.nativeLabel}
-                        </span>
-                        <span className={styles.optionHint}>
-                          {option.nativeLabel === option.label ? 'Default' : option.label}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ) : null}
-
             {effective.explanationLanguage ? (
               <fieldset className={styles.fieldset} disabled={explanationLanguageBusy}>
-                <legend className={styles.legend}>Explanation language</legend>
+                <legend className={styles.legend}>
+                  {profileSubCopy(locale, 'privacy.explanationLanguage')}
+                </legend>
                 <div className={styles.optionGrid}>
                   {PROFILE_LANGUAGES.map((option) => {
                     const selected = preferences.explanationLanguage === option.code;
@@ -601,7 +628,9 @@ function PrivacyViewInner({
                           {option.nativeLabel}
                         </span>
                         <span className={styles.optionHint}>
-                          {option.nativeLabel === option.label ? 'Default' : option.label}
+                          {option.nativeLabel === option.label
+                            ? profileSubCopy(locale, 'privacy.defaultHint')
+                            : option.label}
                         </span>
                       </label>
                     );
@@ -612,10 +641,13 @@ function PrivacyViewInner({
 
             {effective.level ? (
               <fieldset className={styles.fieldset} disabled={levelBusy}>
-                <legend className={styles.legend}>Explanation depth</legend>
+                <legend className={styles.legend}>
+                  {profileSubCopy(locale, 'privacy.explanationDepth')}
+                </legend>
                 <div className={styles.optionGrid}>
                   {PROFILE_LEVELS.map((option) => {
                     const selected = preferences.level === option.code;
+                    const keys = levelCopyKeys[option.code];
                     return (
                       <label
                         key={option.code}
@@ -634,8 +666,12 @@ function PrivacyViewInner({
                           disabled={levelBusy}
                           className={styles.radioInput}
                         />
-                        <span className={styles.optionLabel}>{option.label}</span>
-                        <span className={styles.optionHint}>{option.description}</span>
+                        <span className={styles.optionLabel}>
+                          {profileSubCopy(locale, keys.label)}
+                        </span>
+                        <span className={styles.optionHint}>
+                          {profileSubCopy(locale, keys.desc)}
+                        </span>
                       </label>
                     );
                   })}
@@ -647,7 +683,7 @@ function PrivacyViewInner({
               <div className={styles.goalsBlock}>
                 <div className={styles.goalHeader}>
                   <label htmlFor={goalInputId} className={styles.label}>
-                    Study goals
+                    {profileSubCopy(locale, 'privacy.studyGoals')}
                   </label>
                   <span className={styles.counter}>
                     {goals.length}/{MAX_PROFILE_GOALS}
@@ -664,7 +700,7 @@ function PrivacyViewInner({
                           className={styles.goalRemoveButton}
                           onClick={() => handleRemoveGoal(index)}
                           disabled={goalsBusy}
-                          aria-label={`Remove goal: ${goal}`}
+                          aria-label={profileSubCopy(locale, 'privacy.removeGoalAria', { goal })}
                         >
                           <X size={15} aria-hidden="true" />
                         </button>
@@ -672,7 +708,7 @@ function PrivacyViewInner({
                     ))}
                   </ul>
                 ) : (
-                  <p className={styles.hint}>No study goals added yet.</p>
+                  <p className={styles.hint}>{profileSubCopy(locale, 'privacy.noGoals')}</p>
                 )}
 
                 <form className={styles.goalAddRow} onSubmit={handleAddGoal} noValidate>
@@ -686,12 +722,12 @@ function PrivacyViewInner({
                     value={goalDraft}
                     onChange={(event) => {
                       setGoalDraft(event.target.value);
-                      if (goalDraftError) setGoalDraftError(null);
+                      if (goalDraftErrorCode) setGoalDraftErrorCode(null);
                     }}
                     disabled={goalsBusy || goals.length >= MAX_PROFILE_GOALS}
                     dir="auto"
                     enterKeyHint="done"
-                    placeholder="Add a goal (e.g. Read 2 chapters a week)"
+                    placeholder={profileSubCopy(locale, 'privacy.goalPlaceholder')}
                     aria-invalid={goalDraftError ? true : undefined}
                     aria-describedby={goalDraftError ? `${goalHintId} ${goalErrorId}` : goalHintId}
                   />
@@ -701,12 +737,15 @@ function PrivacyViewInner({
                     disabled={goalsBusy || goals.length >= MAX_PROFILE_GOALS}
                   >
                     <Plus size={16} aria-hidden="true" />
-                    Add goal
+                    {profileSubCopy(locale, 'privacy.addGoal')}
                   </button>
                 </form>
 
                 <p id={goalHintId} className={styles.hint}>
-                  Up to {MAX_PROFILE_GOALS} goals, each within {MAX_GOAL_GRAPHEMES} characters.
+                  {profileSubCopy(locale, 'privacy.goalHint', {
+                    max: MAX_PROFILE_GOALS,
+                    chars: MAX_GOAL_GRAPHEMES,
+                  })}
                 </p>
 
                 {goalDraftError ? (
@@ -725,10 +764,10 @@ function PrivacyViewInner({
                   <div className={styles.toggleRow}>
                     <div className={styles.toggleCopy}>
                       <span id={`${idPrefix}-temp-title`} className={styles.toggleTitle}>
-                        Temporary reading
+                        {profileSubCopy(locale, 'privacy.tempReadingTitle')}
                       </span>
                       <p id={`${idPrefix}-temp-desc`} className={styles.toggleDescription}>
-                        While turned on, new reading activity will not be added to Smriti memory.
+                        {profileSubCopy(locale, 'privacy.tempReadingDesc')}
                       </p>
                     </div>
                     <button
@@ -742,7 +781,12 @@ function PrivacyViewInner({
                       disabled={temporaryReadingBusy}
                     >
                       <span className={styles.switchDot} aria-hidden="true" />
-                      <span>{preferences.temporaryReading ? 'On' : 'Off'}</span>
+                      <span>
+                        {profileSubCopy(
+                          locale,
+                          preferences.temporaryReading ? 'privacy.on' : 'privacy.off',
+                        )}
+                      </span>
                     </button>
                   </div>
                 ) : null}
@@ -751,10 +795,10 @@ function PrivacyViewInner({
                   <div className={styles.toggleRow}>
                     <div className={styles.toggleCopy}>
                       <span id={`${idPrefix}-signout-title`} className={styles.toggleTitle}>
-                        Clear on sign-out
+                        {profileSubCopy(locale, 'privacy.clearOnSignOutTitle')}
                       </span>
                       <p id={`${idPrefix}-signout-desc`} className={styles.toggleDescription}>
-                        Removes device-local reading data from this browser when you sign out.
+                        {profileSubCopy(locale, 'privacy.clearOnSignOutDesc')}
                       </p>
                     </div>
                     <button
@@ -768,7 +812,12 @@ function PrivacyViewInner({
                       disabled={clearOnSignOutBusy}
                     >
                       <span className={styles.switchDot} aria-hidden="true" />
-                      <span>{preferences.clearOnSignOut ? 'On' : 'Off'}</span>
+                      <span>
+                        {profileSubCopy(
+                          locale,
+                          preferences.clearOnSignOut ? 'privacy.on' : 'privacy.off',
+                        )}
+                      </span>
                     </button>
                   </div>
                 ) : null}
@@ -777,20 +826,20 @@ function PrivacyViewInner({
                   <div className={styles.toggleRow}>
                     <div className={styles.toggleCopy}>
                       <span id={`${idPrefix}-sync-title`} className={styles.toggleTitle}>
-                        Opt-in progress sync
+                        {profileSubCopy(locale, 'privacy.syncTitle')}
                       </span>
                       <p id={`${idPrefix}-sync-desc`} className={styles.toggleDescription}>
-                        Choose whether reading progress milestones sync to your signed-in account.
-                        {offline ? ' Unavailable while offline.' : ''}
+                        {profileSubCopy(locale, 'privacy.syncDesc')}
+                        {offline ? ` ${profileSubCopy(locale, 'privacy.unavailableOffline')}` : ''}
                       </p>
                       <ul className={styles.syncBoundaryList}>
                         <li className={styles.syncBoundaryItem}>
-                          <strong>Syncs when on:</strong> study preferences and reading progress
-                          milestones.
+                          <strong>{profileSubCopy(locale, 'privacy.syncOnLabel')}</strong>{' '}
+                          {profileSubCopy(locale, 'privacy.syncOnBody')}
                         </li>
                         <li className={styles.syncBoundaryItem}>
-                          <strong>Stays device-local:</strong> imported books, PDFs, raw text, and
-                          private notes.
+                          <strong>{profileSubCopy(locale, 'privacy.syncLocalLabel')}</strong>{' '}
+                          {profileSubCopy(locale, 'privacy.syncLocalBody')}
                         </li>
                       </ul>
                     </div>
@@ -805,7 +854,12 @@ function PrivacyViewInner({
                       disabled={progressSyncBusy || offline}
                     >
                       <span className={styles.switchDot} aria-hidden="true" />
-                      <span>{preferences.optInProgressSync ? 'On' : 'Off'}</span>
+                      <span>
+                        {profileSubCopy(
+                          locale,
+                          preferences.optInProgressSync ? 'privacy.on' : 'privacy.off',
+                        )}
+                      </span>
                     </button>
                   </div>
                 ) : null}
@@ -825,15 +879,21 @@ function PrivacyViewInner({
             <div className={styles.cardHeadingCopy}>
               <h2 id={memoryHeadingId} className={styles.cardTitle}>
                 <BrainCircuit size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                What Smriti remembers
+                {profileSubCopy(locale, 'privacy.memoryTitle')}
               </h2>
               <p className={styles.cardDescription}>
-                Review, edit, pause, or forget the study context Smriti uses to adapt guidance.
-                {memoryIsCloudAndOffline ? ' Memory changes are paused while offline.' : ''}
+                {profileSubCopy(locale, 'privacy.memoryDesc')}
+                {memoryIsCloudAndOffline
+                  ? ` ${profileSubCopy(locale, 'privacy.memoryOfflineNote')}`
+                  : ''}
               </p>
             </div>
             <span className={joinClasses(styles.badge, memoryPaused && styles.badgePaused)}>
-              {memoryPaused ? 'Memory paused' : `${memoryItems.length} saved`}
+              {memoryPaused
+                ? profileSubCopy(locale, 'privacy.memoryPausedBadge')
+                : profileSubCopy(locale, 'privacy.memorySavedBadge', {
+                    count: memoryItems.length,
+                  })}
             </span>
           </div>
 
@@ -853,7 +913,9 @@ function PrivacyViewInner({
                   ) : (
                     <Pause size={16} aria-hidden="true" />
                   )}
-                  {memoryPaused ? 'Resume memory' : 'Pause memory'}
+                  {memoryPaused
+                    ? profileSubCopy(locale, 'privacy.resumeMemory')
+                    : profileSubCopy(locale, 'privacy.pauseMemory')}
                 </button>
               ) : null}
 
@@ -867,7 +929,7 @@ function PrivacyViewInner({
                   disabled={memoryClearAllBusy || memoryIsCloudAndOffline}
                 >
                   <Trash2 size={16} aria-hidden="true" />
-                  Clear all memory
+                  {profileSubCopy(locale, 'privacy.clearAllMemory')}
                 </button>
               ) : null}
             </div>
@@ -877,18 +939,26 @@ function PrivacyViewInner({
             <div
               className={styles.confirmBox}
               role="group"
-              aria-label="Confirm clearing all Smriti memory"
+              aria-label={profileSubCopy(locale, 'privacy.clearAllAria')}
             >
               <span className={styles.confirmStepMeta}>
-                Step {clearAllConfirmation.stage === 2 ? '2' : '1'} of 2
+                {profileSubCopy(locale, 'privacy.stepOf', {
+                  step: clearAllConfirmation.stage === 2 ? '2' : '1',
+                })}
               </span>
-              <h3 className={styles.confirmTitle}>Clear all Smriti memory?</h3>
+              <h3 className={styles.confirmTitle}>
+                {profileSubCopy(locale, 'privacy.clearAllTitle')}
+              </h3>
               {clearAllConfirmation.stage === 2 ? (
                 <>
                   <p className={styles.confirmBody}>
-                    This will ask to forget all {memoryItems.length} saved Smriti memory item
-                    {memoryItems.length === 1 ? '' : 's'}. Your books, PDFs, and notes are not
-                    removed by this action.
+                    {profileSubCopy(
+                      locale,
+                      memoryItems.length === 1
+                        ? 'privacy.clearAllBody2One'
+                        : 'privacy.clearAllBody2Other',
+                      { count: memoryItems.length },
+                    )}
                   </p>
                   <label className={styles.ackRow}>
                     <input
@@ -905,7 +975,7 @@ function PrivacyViewInner({
                       }
                     />
                     <span className={styles.ackText}>
-                      I understand this clears all saved Smriti memory items.
+                      {profileSubCopy(locale, 'privacy.clearAllAck')}
                     </span>
                   </label>
                   <div className={styles.confirmActions}>
@@ -924,7 +994,9 @@ function PrivacyViewInner({
                       ) : (
                         <Trash2 size={16} aria-hidden="true" />
                       )}
-                      {memoryClearAllBusy ? 'Clearing memory…' : 'Confirm clear all memory'}
+                      {memoryClearAllBusy
+                        ? profileSubCopy(locale, 'privacy.clearingMemory')
+                        : profileSubCopy(locale, 'privacy.confirmClearAll')}
                     </button>
                     <button
                       type="button"
@@ -932,15 +1004,14 @@ function PrivacyViewInner({
                       onClick={clearConfirmation}
                       disabled={memoryClearAllBusy}
                     >
-                      Cancel
+                      {profileSubCopy(locale, 'privacy.cancel')}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
                   <p className={styles.confirmBody}>
-                    Clearing removes everything listed in &ldquo;What Smriti remembers&rdquo;. Your
-                    local books, PDFs, and notes stay untouched.
+                    {profileSubCopy(locale, 'privacy.clearAllBody1')}
                   </p>
                   <div className={styles.confirmActions}>
                     <button
@@ -951,7 +1022,7 @@ function PrivacyViewInner({
                       }
                       disabled={memoryClearAllBusy || memoryIsCloudAndOffline}
                     >
-                      Continue to final step
+                      {profileSubCopy(locale, 'privacy.continueFinal')}
                     </button>
                     <button
                       type="button"
@@ -959,7 +1030,7 @@ function PrivacyViewInner({
                       onClick={clearConfirmation}
                       disabled={memoryClearAllBusy}
                     >
-                      Cancel
+                      {profileSubCopy(locale, 'privacy.cancel')}
                     </button>
                   </div>
                 </>
@@ -969,7 +1040,7 @@ function PrivacyViewInner({
 
           {memoryItems.length === 0 ? (
             <div className={styles.emptyNotice}>
-              Smriti is not holding any saved memory items right now.
+              {profileSubCopy(locale, 'privacy.memoryEmpty')}
             </div>
           ) : (
             <ul className={styles.memoryList}>
@@ -1008,7 +1079,7 @@ function PrivacyViewInner({
                       >
                         <div className={styles.goalHeader}>
                           <label htmlFor={editInputId} className={styles.label}>
-                            Edit memory note
+                            {profileSubCopy(locale, 'privacy.editMemoryLabel')}
                           </label>
                           <span
                             className={joinClasses(
@@ -1040,7 +1111,7 @@ function PrivacyViewInner({
                         />
                         {memoryDraftDirty && !draftCheck.ok ? (
                           <p id={editErrorId} className={styles.fieldError} role="alert">
-                            {draftCheck.message}
+                            {memoryErrorMessage(locale, draftCheck.code)}
                           </p>
                         ) : null}
                         <div className={styles.memoryActions}>
@@ -1054,7 +1125,9 @@ function PrivacyViewInner({
                             ) : (
                               <Check size={16} aria-hidden="true" />
                             )}
-                            {itemEditBusy ? 'Saving…' : 'Save memory'}
+                            {itemEditBusy
+                              ? profileSubCopy(locale, 'privacy.saving')
+                              : profileSubCopy(locale, 'privacy.saveMemory')}
                           </button>
                           <button
                             type="button"
@@ -1062,7 +1135,7 @@ function PrivacyViewInner({
                             onClick={cancelEditingMemory}
                             disabled={itemEditBusy}
                           >
-                            Cancel
+                            {profileSubCopy(locale, 'privacy.cancel')}
                           </button>
                         </div>
                       </form>
@@ -1076,11 +1149,14 @@ function PrivacyViewInner({
                           <div
                             className={styles.confirmBox}
                             role="group"
-                            aria-label={`Confirm forgetting ${item.label}`}
+                            aria-label={profileSubCopy(locale, 'privacy.forgetAria', {
+                              label: item.label,
+                            })}
                           >
                             <p className={styles.confirmBody}>
-                              Forget &ldquo;<span dir="auto">{item.label}</span>&rdquo;? Smriti will
-                              stop using this item once confirmed.
+                              {profileSubCopy(locale, 'privacy.forgetBodyPrefix')}
+                              <span dir="auto">{item.label}</span>
+                              {profileSubCopy(locale, 'privacy.forgetBodySuffix')}
                             </p>
                             <div className={styles.confirmActions}>
                               <button
@@ -1098,7 +1174,9 @@ function PrivacyViewInner({
                                 ) : (
                                   <Trash2 size={16} aria-hidden="true" />
                                 )}
-                                {itemForgetBusy ? 'Forgetting…' : 'Confirm forget'}
+                                {itemForgetBusy
+                                  ? profileSubCopy(locale, 'privacy.forgetting')
+                                  : profileSubCopy(locale, 'privacy.confirmForget')}
                               </button>
                               <button
                                 type="button"
@@ -1106,7 +1184,7 @@ function PrivacyViewInner({
                                 onClick={clearConfirmation}
                                 disabled={itemForgetBusy}
                               >
-                                Cancel
+                                {profileSubCopy(locale, 'privacy.cancel')}
                               </button>
                             </div>
                           </div>
@@ -1120,7 +1198,7 @@ function PrivacyViewInner({
                                 disabled={itemEditBusy || memoryIsCloudAndOffline}
                               >
                                 <Pencil size={15} aria-hidden="true" />
-                                Edit
+                                {profileSubCopy(locale, 'privacy.edit')}
                               </button>
                             ) : null}
                             {effective.memoryForget ? (
@@ -1138,7 +1216,7 @@ function PrivacyViewInner({
                                 disabled={itemForgetBusy || memoryIsCloudAndOffline}
                               >
                                 <Trash2 size={15} aria-hidden="true" />
-                                Forget
+                                {profileSubCopy(locale, 'privacy.forget')}
                               </button>
                             ) : null}
                           </div>
@@ -1163,11 +1241,10 @@ function PrivacyViewInner({
             <div className={styles.cardHeadingCopy}>
               <h2 id={dataHeadingId} className={styles.cardTitle}>
                 <ShieldAlert size={20} className={styles.cardTitleIcon} aria-hidden="true" />
-                Export &amp; deletion
+                {profileSubCopy(locale, 'privacy.dataTitle')}
               </h2>
               <p className={styles.cardDescription}>
-                Device-local data and your signed-in account are managed separately so you always
-                know what each action affects.
+                {profileSubCopy(locale, 'privacy.dataDesc')}
               </p>
             </div>
           </div>
@@ -1177,11 +1254,14 @@ function PrivacyViewInner({
               <div className={styles.dataRow}>
                 <div className={styles.dataRowHeader}>
                   <div className={styles.dataRowCopy}>
-                    <span className={styles.scopeTag}>This device only</span>
-                    <h3 className={styles.dataRowTitle}>Export local reading data</h3>
+                    <span className={styles.scopeTag}>
+                      {profileSubCopy(locale, 'privacy.thisDeviceOnly')}
+                    </span>
+                    <h3 className={styles.dataRowTitle}>
+                      {profileSubCopy(locale, 'privacy.exportTitle')}
+                    </h3>
                     <p className={styles.dataRowBody}>
-                      Download a copy of the reading data and notes stored on this device. Works
-                      offline.
+                      {profileSubCopy(locale, 'privacy.exportDesc')}
                     </p>
                   </div>
                   <button
@@ -1195,7 +1275,9 @@ function PrivacyViewInner({
                     ) : (
                       <Download size={16} aria-hidden="true" />
                     )}
-                    {localExportBusy ? 'Exporting…' : 'Export local data'}
+                    {localExportBusy
+                      ? profileSubCopy(locale, 'privacy.exporting')
+                      : profileSubCopy(locale, 'privacy.exportBtn')}
                   </button>
                 </div>
               </div>
@@ -1205,13 +1287,16 @@ function PrivacyViewInner({
               <div className={joinClasses(styles.dataRow, styles.dataRowDanger)}>
                 <div className={styles.dataRowHeader}>
                   <div className={styles.dataRowCopy}>
-                    <span className={styles.scopeTag}>This device only</span>
+                    <span className={styles.scopeTag}>
+                      {profileSubCopy(locale, 'privacy.thisDeviceOnly')}
+                    </span>
                     <h3 className={joinClasses(styles.dataRowTitle, styles.dataRowTitleDanger)}>
-                      Remove from this device
+                      {profileSubCopy(locale, 'privacy.eraseTitle')}
                     </h3>
                     <p className={styles.dataRowBody}>
-                      Clears local memory notes saved for this session. Does <strong>not</strong>{' '}
-                      delete your cloud account or uploaded library.
+                      {profileSubCopy(locale, 'privacy.eraseDescPre')}
+                      <strong>{profileSubCopy(locale, 'privacy.eraseDescStrong')}</strong>
+                      {profileSubCopy(locale, 'privacy.eraseDescPost')}
                     </p>
                   </div>
                   {!localEraseConfirmation ? (
@@ -1224,7 +1309,7 @@ function PrivacyViewInner({
                       disabled={localEraseBusy}
                     >
                       <Trash2 size={16} aria-hidden="true" />
-                      Remove from this device
+                      {profileSubCopy(locale, 'privacy.eraseTitle')}
                     </button>
                   ) : null}
                 </div>
@@ -1233,17 +1318,21 @@ function PrivacyViewInner({
                   <div
                     className={styles.confirmBox}
                     role="group"
-                    aria-label="Confirm removing data from this device"
+                    aria-label={profileSubCopy(locale, 'privacy.eraseAria')}
                   >
                     <span className={styles.confirmStepMeta}>
-                      Step {localEraseConfirmation.stage === 2 ? '2' : '1'} of 2
+                      {profileSubCopy(locale, 'privacy.stepOf', {
+                        step: localEraseConfirmation.stage === 2 ? '2' : '1',
+                      })}
                     </span>
-                    <h4 className={styles.confirmTitle}>Remove local data from this device?</h4>
+                    <h4 className={styles.confirmTitle}>
+                      {profileSubCopy(locale, 'privacy.eraseConfirmTitle')}
+                    </h4>
                     <ul className={styles.confirmList}>
-                      <li>Clears local memory notes saved for this session.</li>
-                      <li>Does not delete your signed-in cloud account or uploaded library.</li>
+                      <li>{profileSubCopy(locale, 'privacy.eraseList1')}</li>
+                      <li>{profileSubCopy(locale, 'privacy.eraseList2')}</li>
                       {effective.localExport ? (
-                        <li>Consider exporting local data first if you want a backup.</li>
+                        <li>{profileSubCopy(locale, 'privacy.eraseList3')}</li>
                       ) : null}
                     </ul>
 
@@ -1264,8 +1353,7 @@ function PrivacyViewInner({
                             }
                           />
                           <span className={styles.ackText}>
-                            I understand this removes data from this device only and does not delete
-                            my cloud account.
+                            {profileSubCopy(locale, 'privacy.eraseAck')}
                           </span>
                         </label>
                         <div className={styles.confirmActions}>
@@ -1280,7 +1368,9 @@ function PrivacyViewInner({
                             ) : (
                               <Trash2 size={16} aria-hidden="true" />
                             )}
-                            {localEraseBusy ? 'Removing…' : 'Confirm remove from this device'}
+                            {localEraseBusy
+                              ? profileSubCopy(locale, 'privacy.removing')
+                              : profileSubCopy(locale, 'privacy.confirmErase')}
                           </button>
                           <button
                             type="button"
@@ -1288,7 +1378,7 @@ function PrivacyViewInner({
                             onClick={clearConfirmation}
                             disabled={localEraseBusy}
                           >
-                            Cancel
+                            {profileSubCopy(locale, 'privacy.cancel')}
                           </button>
                         </div>
                       </>
@@ -1302,7 +1392,7 @@ function PrivacyViewInner({
                           }
                           disabled={localEraseBusy}
                         >
-                          Continue to final step
+                          {profileSubCopy(locale, 'privacy.continueFinal')}
                         </button>
                         <button
                           type="button"
@@ -1310,7 +1400,7 @@ function PrivacyViewInner({
                           onClick={clearConfirmation}
                           disabled={localEraseBusy}
                         >
-                          Cancel
+                          {profileSubCopy(locale, 'privacy.cancel')}
                         </button>
                       </div>
                     )}
@@ -1324,20 +1414,20 @@ function PrivacyViewInner({
                 <div className={styles.dataRowHeader}>
                   <div className={styles.dataRowCopy}>
                     <span className={joinClasses(styles.scopeTag, styles.scopeTagCloud)}>
-                      Cloud account
+                      {profileSubCopy(locale, 'privacy.cloudAccount')}
                     </span>
                     <h3 className={joinClasses(styles.dataRowTitle, styles.dataRowTitleDanger)}>
-                      Delete my account
+                      {profileSubCopy(locale, 'privacy.deleteAccountTitle')}
                     </h3>
                     <p className={styles.dataRowBody}>
-                      Requests permanent deletion of your signed-in account and cloud-stored
-                      preferences. Your account is not deleted until the server confirms the
-                      request.
+                      {profileSubCopy(locale, 'privacy.deleteAccountDesc')}
                       {effective.localErase
-                        ? ' Device-local books and notes are cleared separately with "Remove from this device".'
+                        ? ` ${profileSubCopy(locale, 'privacy.deleteAccountLocalNote')}`
                         : ''}
-                      {offline ? ' Unavailable while offline.' : ''}
-                      {reauthRequired ? ' Re-authentication required before proceeding.' : ''}
+                      {offline ? ` ${profileSubCopy(locale, 'privacy.unavailableOffline')}` : ''}
+                      {reauthRequired
+                        ? ` ${profileSubCopy(locale, 'privacy.deleteAccountReauthNote')}`
+                        : ''}
                     </p>
                   </div>
                   {!accountDeletionConfirmation ? (
@@ -1354,7 +1444,7 @@ function PrivacyViewInner({
                       disabled={accountDeletionBusy || offline || reauthRequired}
                     >
                       <Trash2 size={16} aria-hidden="true" />
-                      Delete my account
+                      {profileSubCopy(locale, 'privacy.deleteAccountTitle')}
                     </button>
                   ) : null}
                 </div>
@@ -1363,24 +1453,24 @@ function PrivacyViewInner({
                   <div
                     className={styles.confirmBox}
                     role="group"
-                    aria-label="Confirm requesting account deletion"
+                    aria-label={profileSubCopy(locale, 'privacy.deleteAria')}
                   >
                     <span className={styles.confirmStepMeta}>
-                      Step {accountDeletionConfirmation.stage === 2 ? '2' : '1'} of 2
+                      {profileSubCopy(locale, 'privacy.stepOf', {
+                        step: accountDeletionConfirmation.stage === 2 ? '2' : '1',
+                      })}
                     </span>
-                    <h4 className={styles.confirmTitle}>Request permanent account deletion?</h4>
+                    <h4 className={styles.confirmTitle}>
+                      {profileSubCopy(locale, 'privacy.deleteConfirmTitle')}
+                    </h4>
                     <ul className={styles.confirmList}>
+                      <li>{profileSubCopy(locale, 'privacy.deleteList1')}</li>
                       <li>
-                        Submits a deletion request for your signed-in account and cloud preferences.
+                        {profileSubCopy(locale, 'privacy.deleteList2Pre')}
+                        <strong>{profileSubCopy(locale, 'privacy.deleteList2Strong')}</strong>
+                        {profileSubCopy(locale, 'privacy.deleteList2Post')}
                       </li>
-                      <li>
-                        Deletion is <strong>not</strong> complete until confirmation arrives from
-                        the server.
-                      </li>
-                      <li>
-                        Does not automatically erase device-local files in this browser unless you
-                        remove them separately.
-                      </li>
+                      <li>{profileSubCopy(locale, 'privacy.deleteList3')}</li>
                     </ul>
 
                     {accountDeletionConfirmation.stage === 2 ? (
@@ -1400,8 +1490,7 @@ function PrivacyViewInner({
                             }
                           />
                           <span className={styles.ackText}>
-                            I understand this requests permanent account deletion and cannot be
-                            undone once confirmed.
+                            {profileSubCopy(locale, 'privacy.deleteAck')}
                           </span>
                         </label>
                         <div className={styles.confirmActions}>
@@ -1422,8 +1511,8 @@ function PrivacyViewInner({
                               <Trash2 size={16} aria-hidden="true" />
                             )}
                             {accountDeletionBusy
-                              ? 'Requesting deletion…'
-                              : 'Request account deletion'}
+                              ? profileSubCopy(locale, 'privacy.requestingDeletion')
+                              : profileSubCopy(locale, 'privacy.requestDeletion')}
                           </button>
                           <button
                             type="button"
@@ -1431,7 +1520,7 @@ function PrivacyViewInner({
                             onClick={clearConfirmation}
                             disabled={accountDeletionBusy}
                           >
-                            Cancel
+                            {profileSubCopy(locale, 'privacy.cancel')}
                           </button>
                         </div>
                       </>
@@ -1449,7 +1538,7 @@ function PrivacyViewInner({
                           }
                           disabled={accountDeletionBusy || offline || reauthRequired}
                         >
-                          Continue to final step
+                          {profileSubCopy(locale, 'privacy.continueFinal')}
                         </button>
                         <button
                           type="button"
@@ -1457,7 +1546,7 @@ function PrivacyViewInner({
                           onClick={clearConfirmation}
                           disabled={accountDeletionBusy}
                         >
-                          Cancel
+                          {profileSubCopy(locale, 'privacy.cancel')}
                         </button>
                       </div>
                     )}
