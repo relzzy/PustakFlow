@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { useAccount, useTourCheckpoint } from '@/lib/auth';
 import { useSession } from '@/lib/session';
+import { extraCopy } from '@/lib/interface-copy/extra-copy';
+import { normalizeLocale } from '@/lib/interface-copy';
 import {
   availableStep,
   deskStep,
@@ -81,8 +83,8 @@ function Guide({ step, waiting, onLeave }: { step: Step; waiting: boolean; onLea
   const { preferences } = useAccount();
   const { saveTourCheckpoint } = useTourCheckpoint();
   const [dismissed, setDismissed] = useState(false);
-  const language =
-    preferences.language === 'kn' || preferences.language === 'hi' ? preferences.language : 'en';
+  const language = normalizeLocale(preferences.language);
+  const smritiName = extraCopy(language, 'smriti.name');
   const copy = dialogue[language];
   const [title, line, action] = copy[step];
   const root = useRef<HTMLDivElement>(null);
@@ -255,11 +257,11 @@ function Guide({ step, waiting, onLeave }: { step: Step; waiting: boolean; onLea
   return createPortal(
     <div ref={root} className={s.guide} data-smriti-step={step} lang={language}>
       <div className={s.frame} ref={frame} aria-hidden="true" />
-      <aside className={s.card} ref={card} aria-label="Smriti">
+      <aside className={s.card} ref={card} aria-label={smritiName}>
         <div className={s.speech}>
           <div className={s.rail}>
             {step === 'select' ? (
-              <strong>Smriti</strong>
+              <strong>{smritiName}</strong>
             ) : (
               <span>
                 {index} / {deskSteps.length}

@@ -1,5 +1,6 @@
 'use client';
 import { SmritiMascot } from '../smriti/mascot';
+import { normalizeLocale } from '@/lib/interface-copy';
 import { getTourCopy } from '@/lib/reader-tour/copy';
 import {
   TOUR_STEPS,
@@ -25,7 +26,7 @@ export type ReaderTourProps = {
 };
 
 /**
- * Controlled, non-blocking tutorial card in English, Kannada, and Hindi.
+ * Controlled, non-blocking tutorial card across all 11 supported interface languages.
  * Never intercepts pointer events on targets, never runs timers, never writes storage.
  */
 export function ReaderTour({
@@ -37,8 +38,9 @@ export function ReaderTour({
   showReplayExtensions = true,
 }: ReaderTourProps) {
   const current = normalizeCheckpoint(checkpoint);
-  const copy = getTourCopy(language);
-  const replayExtensions = getTourReplayExtensions(language);
+  const locale = normalizeLocale(language);
+  const copy = getTourCopy(locale);
+  const replayExtensions = getTourReplayExtensions(locale);
   const stepId = current.step as TourStepId;
   const stepCopy = copy.steps[stepId] ?? copy.steps.import;
   const containerClass = inline ? `${styles.tour} ${styles.inline}` : styles.tour;
@@ -47,25 +49,25 @@ export function ReaderTour({
     if (!showReplayExtensions) return null;
     return (
       <div className={styles.replayExtensions} data-tour-replay-extensions="true">
-        <p className={styles.replayHeading} lang={language} dir="auto">
+        <p className={styles.replayHeading} lang={locale} dir="auto">
           {replayExtensions.heading}
         </p>
         <ul className={styles.replayList}>
           {replayExtensions.items.map((item) => (
             <li key={item.id} className={styles.replayItem} data-tour-extension={item.id}>
-              <p className={styles.replayItemTitle} lang={language} dir="auto">
+              <p className={styles.replayItemTitle} lang={locale} dir="auto">
                 {item.title}
               </p>
-              <p className={styles.replayItemBody} lang={language} dir="auto">
+              <p className={styles.replayItemBody} lang={locale} dir="auto">
                 {item.body}
               </p>
-              <p className={styles.replayItemNote} lang={language} dir="auto">
+              <p className={styles.replayItemNote} lang={locale} dir="auto">
                 {item.optionalNote}
               </p>
             </li>
           ))}
         </ul>
-        <p className={styles.hint} lang={language} dir="auto">
+        <p className={styles.hint} lang={locale} dir="auto">
           {replayExtensions.localOnlySummary}
         </p>
       </div>
@@ -81,10 +83,10 @@ export function ReaderTour({
         data-tour-status="skipped"
         data-tour-step={current.step}
       >
-        <h3 className={styles.title} lang={language} dir="auto">
+        <h3 className={styles.title} lang={locale} dir="auto">
           {copy.skippedTitle}
         </h3>
-        <p className={styles.body} lang={language} dir="auto">
+        <p className={styles.body} lang={locale} dir="auto">
           {copy.skippedBody}
         </p>
         {renderReplayExtensions()}
@@ -110,10 +112,10 @@ export function ReaderTour({
         data-tour-status="complete"
         data-tour-step="complete"
       >
-        <h3 className={styles.title} lang={language} dir="auto">
+        <h3 className={styles.title} lang={locale} dir="auto">
           {copy.steps.complete.title}
         </h3>
-        <p className={styles.body} lang={language} dir="auto">
+        <p className={styles.body} lang={locale} dir="auto">
           {copy.steps.complete.body}
         </p>
         {renderReplayExtensions()}
@@ -146,20 +148,20 @@ export function ReaderTour({
     >
       <div className={styles.header}>
         <span style={{ width: 38, flexShrink: 0 }}><SmritiMascot portrait mood="read" /></span>
-        <p className={styles.meta} lang={language} dir="auto">
+        <p className={styles.meta} lang={locale} dir="auto">
           {copy.progressLabel(position, TOUR_STEPS.length)}
         </p>
       </div>
 
-      <h3 className={styles.title} lang={language} dir="auto">
+      <h3 className={styles.title} lang={locale} dir="auto">
         {stepCopy.title}
       </h3>
-      <p className={styles.body} lang={language} dir="auto">
+      <p className={styles.body} lang={locale} dir="auto">
         {targetAvailable ? stepCopy.body : stepCopy.fallback}
       </p>
 
       {stepCopy.localFinishHint && (
-        <p className={styles.hint} lang={language} dir="auto">
+        <p className={styles.hint} lang={locale} dir="auto">
           {stepCopy.localFinishHint}
         </p>
       )}

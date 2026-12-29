@@ -1,4 +1,15 @@
-export type TourLanguage = 'en' | 'kn' | 'hi';
+export type TourLanguage =
+  | 'en'
+  | 'hi'
+  | 'bn'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'ml'
+  | 'mr'
+  | 'gu'
+  | 'pa'
+  | 'od';
 
 export type TourStatus = 'active' | 'skipped' | 'complete';
 

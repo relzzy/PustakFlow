@@ -18,25 +18,33 @@ import {
   searchShortcuts,
   setRole,
   updatePath,
-  type CatalogOption,
   type LearningPath,
 } from '@/lib/learning-paths';
+import {
+  localizeLearningPathGroup,
+  localizeLearningPathNodeLabel,
+  localizeLearningPathRole,
+  localizeLearningPathRoleNote,
+  profileSubCopy,
+  type ProfileSubCopyKey,
+} from '@/lib/interface-copy/profile-sub-copy';
 import styles from './learning-path-picker.module.css';
 
 export type LearningPathPickerProps = {
   value: LearningPath[];
   onChange: (next: LearningPath[]) => void;
   onSkip: () => void;
+  locale?: string;
 };
 
 const EMPTY_DRAFT: LearningPath = { role: '', steps: [] };
 
-function optionGroupLabel(group: CatalogOption['group']): string {
-  if (!group || group === 'general') return '';
-  return group.charAt(0).toUpperCase() + group.slice(1);
-}
-
-export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPickerProps) {
+export function LearningPathPicker({
+  value,
+  onChange,
+  onSkip,
+  locale = 'en',
+}: LearningPathPickerProps) {
   const headingId = useId();
   const questionId = useId();
   const searchHelpId = useId();
@@ -44,7 +52,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editingStepIndex, setEditingStepIndex] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [notice, setNotice] = useState('');
+  const [noticeKey, setNoticeKey] = useState<ProfileSubCopyKey | ''>('');
   const searchRef = useRef<HTMLInputElement>(null);
   const questionRef = useRef<HTMLHeadingElement>(null);
 
@@ -86,7 +94,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     setEditingIndex(null);
     setEditingStepIndex(null);
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function editPath(index: number) {
@@ -96,7 +104,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     setEditingIndex(index);
     setEditingStepIndex(null);
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function cancelDraft() {
@@ -104,7 +112,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     setEditingIndex(null);
     setEditingStepIndex(null);
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function selectOption(optionId: string) {
@@ -117,14 +125,14 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
       setDraft(next);
     }
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function selectShortcut(path: LearningPath) {
     setDraft({ role: path.role, steps: [...path.steps] });
     setEditingStepIndex(null);
     setQuery('');
-    setNotice('Shortcut loaded. Review the path and save it.');
+    setNoticeKey('lp.noticeShortcutLoaded');
   }
 
   function goBack() {
@@ -132,12 +140,12 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     if (editingStepIndex !== null) {
       setEditingStepIndex(null);
       setQuery('');
-      setNotice('');
+      setNoticeKey('');
       return;
     }
     setDraft(backtrackPath(draft));
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function editRole() {
@@ -145,14 +153,14 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     setDraft({ role: '', steps: [] });
     setEditingStepIndex(null);
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function editStep(index: number) {
     if (!draft) return;
     setEditingStepIndex(index);
     setQuery('');
-    setNotice('');
+    setNoticeKey('');
   }
 
   function saveDraft() {
@@ -160,26 +168,26 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     if (editingIndex !== null) {
       const next = updatePath(value, editingIndex, draft);
       if (next === value) {
-        setNotice('That learning path is already saved.');
+        setNoticeKey('lp.noticeAlreadySaved');
         return;
       }
       onChange(next);
       setDraft(null);
       setEditingIndex(null);
       setEditingStepIndex(null);
-      setNotice('Learning path updated.');
+      setNoticeKey('lp.noticeUpdated');
       return;
     }
     const next = addPath(value, draft);
     if (next === value) {
-      setNotice('That learning path is already saved.');
+      setNoticeKey('lp.noticeAlreadySaved');
       return;
     }
     onChange(next);
     setDraft(null);
     setEditingIndex(null);
     setEditingStepIndex(null);
-    setNotice('Learning path added.');
+    setNoticeKey('lp.noticeAdded');
   }
 
   function removeSaved(index: number) {
@@ -192,7 +200,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     } else if (editingIndex !== null && editingIndex > index) {
       setEditingIndex(editingIndex - 1);
     }
-    setNotice('Learning path removed.');
+    setNoticeKey('lp.noticeRemoved');
   }
 
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
@@ -211,44 +219,56 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
     }
   }
 
-  const roleLabel = draft?.role ? describePath({ role: draft.role, steps: [] }) : '';
+  const roleLabel = draft?.role
+    ? localizeLearningPathRole(locale, draft.role, describePath({ role: draft.role, steps: [] }))
+    : '';
   const breadcrumbSteps = resolved?.steps ?? [];
+  const notice = noticeKey ? profileSubCopy(locale, noticeKey) : '';
+  const questionTitle = draft?.role
+    ? node
+      ? localizeLearningPathNodeLabel(locale, node.id, node.label)
+      : profileSubCopy(locale, 'lp.chooseOption')
+    : profileSubCopy(locale, 'lp.whatDescribesYou');
 
   return (
     <section className={styles.picker} aria-labelledby={headingId}>
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
-          Saved tracks
+          {profileSubCopy(locale, 'lp.title')}
         </h2>
-        <p className={styles.intro}>
-          Add or update your learning track. Changes save right away when you select Save path.
-        </p>
+        <p className={styles.intro}>{profileSubCopy(locale, 'lp.intro')}</p>
       </header>
 
       <div className={styles.savedSection}>
         <div className={styles.savedHeader}>
-          <h3 className={styles.sectionTitle}>Saved paths</h3>
+          <h3 className={styles.sectionTitle}>{profileSubCopy(locale, 'lp.savedPaths')}</h3>
           {value.length > 0 && (
-            <span className={styles.count} aria-label={`${value.length} saved`}>
+            <span
+              className={styles.count}
+              aria-label={profileSubCopy(locale, 'lp.countSaved', { count: value.length })}
+            >
               {value.length}
             </span>
           )}
         </div>
         {value.length === 0 ? (
-          <p className={styles.empty}>No learning paths saved yet.</p>
+          <p className={styles.empty}>{profileSubCopy(locale, 'lp.empty')}</p>
         ) : (
           <ul className={styles.savedList}>
             {value.map((path, index) => {
-              const label = describePath(path) || 'Unnamed path';
+              const label = describePath(path) || profileSubCopy(locale, 'lp.unnamedPath');
               return (
-                <li key={`${path.role}-${path.steps.join('-')}-${index}`} className={styles.savedItem}>
+                <li
+                  key={`${path.role}-${path.steps.join('-')}-${index}`}
+                  className={styles.savedItem}
+                >
                   <span className={styles.savedLabel}>{label}</span>
                   <span className={styles.savedActions}>
                     <button
                       type="button"
                       className={styles.iconButton}
                       onClick={() => editPath(index)}
-                      aria-label={`Edit ${label}`}
+                      aria-label={profileSubCopy(locale, 'lp.editAria', { label })}
                     >
                       <Pencil aria-hidden="true" />
                     </button>
@@ -256,7 +276,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                       type="button"
                       className={styles.iconButton}
                       onClick={() => removeSaved(index)}
-                      aria-label={`Remove ${label}`}
+                      aria-label={profileSubCopy(locale, 'lp.removeAria', { label })}
                     >
                       <Trash2 aria-hidden="true" />
                     </button>
@@ -272,15 +292,15 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
         <div className={styles.actions}>
           <button type="button" className={styles.primaryButton} onClick={startNew}>
             <Plus aria-hidden="true" />
-            Add learning path
+            {profileSubCopy(locale, 'lp.addPath')}
           </button>
           <button type="button" className={styles.quietButton} onClick={onSkip}>
-            Skip for now
+            {profileSubCopy(locale, 'lp.skip')}
           </button>
         </div>
       ) : (
         <div className={styles.draft}>
-          <nav className={styles.breadcrumbs} aria-label="Learning path steps">
+          <nav className={styles.breadcrumbs} aria-label={profileSubCopy(locale, 'lp.stepsAria')}>
             <ol className={styles.crumbList}>
               <li>
                 <button
@@ -289,7 +309,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                   onClick={editRole}
                   aria-current={!draft.role ? 'step' : undefined}
                 >
-                  Start
+                  {profileSubCopy(locale, 'lp.start')}
                 </button>
               </li>
               {draft.role && (
@@ -330,7 +350,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
             <>
               <form className={styles.searchForm} role="search" onSubmit={submitSearch}>
                 <label className={styles.searchLabel} htmlFor={`${searchHelpId}-input`}>
-                  Search options or shortcuts
+                  {profileSubCopy(locale, 'lp.searchLabel')}
                 </label>
                 <div className={styles.searchRow}>
                   <Search className={styles.searchIcon} aria-hidden="true" />
@@ -345,7 +365,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    placeholder="e.g. ICSE 9, BTech CSE 3rd sem, Karnataka SSLC"
+                    placeholder={profileSubCopy(locale, 'lp.searchPlaceholder')}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     onKeyDown={handleSearchKeyDown}
@@ -359,21 +379,20 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                         setQuery('');
                         searchRef.current?.focus();
                       }}
-                      aria-label="Clear search"
+                      aria-label={profileSubCopy(locale, 'lp.clearSearch')}
                     >
                       <X aria-hidden="true" />
                     </button>
                   )}
                 </div>
                 <p id={searchHelpId} className={styles.searchHelp}>
-                  Search by board, class, degree, branch, exam or a shortcut. Press Enter to choose the
-                  first match.
+                  {profileSubCopy(locale, 'lp.searchHelp')}
                 </p>
               </form>
 
               {shortcuts.length > 0 && (
                 <div className={styles.shortcuts}>
-                  <p className={styles.shortcutHeading}>Shortcuts</p>
+                  <p className={styles.shortcutHeading}>{profileSubCopy(locale, 'lp.shortcuts')}</p>
                   <ul className={styles.shortcutList}>
                     {shortcuts.map((shortcut) => (
                       <li key={`${shortcut.path.role}-${shortcut.path.steps.join('-')}`}>
@@ -383,7 +402,9 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                           onClick={() => selectShortcut(shortcut.path)}
                         >
                           <span>{shortcut.label}</span>
-                          <span className={styles.shortcutHint}>Use shortcut</span>
+                          <span className={styles.shortcutHint}>
+                            {profileSubCopy(locale, 'lp.useShortcut')}
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -398,7 +419,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                   tabIndex={-1}
                   className={styles.questionTitle}
                 >
-                  {draft.role ? (node?.label ?? 'Choose an option') : 'What describes you best?'}
+                  {questionTitle}
                 </h3>
                 {draft.role && node?.help && <p className={styles.questionHelp}>{node.help}</p>}
               </div>
@@ -406,12 +427,11 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
               {filtered.length === 0 ? (
                 shortcuts.length > 0 ? (
                   <p className={styles.questionHelp} role="status">
-                    No additional options match “{query}” at this step. Choose a shortcut above or
-                    clear the search.
+                    {profileSubCopy(locale, 'lp.noAdditionalOptionsMatch', { query })}
                   </p>
                 ) : (
                   <div className={styles.empty}>
-                    <p>No matches for “{query}”. Try another word or clear the search.</p>
+                    <p>{profileSubCopy(locale, 'lp.noMatches', { query })}</p>
                     <button
                       type="button"
                       className={styles.quietButton}
@@ -420,17 +440,24 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                         searchRef.current?.focus();
                       }}
                     >
-                      Clear search
+                      {profileSubCopy(locale, 'lp.clearSearch')}
                     </button>
                   </div>
                 )
               ) : (
                 <ul className={styles.options} aria-labelledby={questionId}>
                   {filtered.map((option) => {
-                    const groupLabel = optionGroupLabel(option.group);
+                    const isRoleStep = questionNodeId === 'role';
+                    const optionLabel = isRoleStep
+                      ? localizeLearningPathRole(locale, option.id, option.label)
+                      : option.label;
+                    const optionNote = isRoleStep
+                      ? localizeLearningPathRoleNote(locale, option.id, option.note)
+                      : option.note;
+                    const groupLabel = localizeLearningPathGroup(locale, option.group);
                     const showGroup =
                       groupLabel.length > 0 &&
-                      groupLabel.toLowerCase() !== option.label.toLowerCase();
+                      groupLabel.toLowerCase() !== optionLabel.toLowerCase();
                     return (
                       <li key={option.id}>
                         <button
@@ -439,8 +466,8 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
                           onClick={() => selectOption(option.id)}
                         >
                           <span className={styles.optionMain}>
-                            <span className={styles.optionLabel}>{option.label}</span>
-                            {option.note && <span className={styles.optionNote}>{option.note}</span>}
+                            <span className={styles.optionLabel}>{optionLabel}</span>
+                            {optionNote && <span className={styles.optionNote}>{optionNote}</span>}
                           </span>
                           {showGroup && (
                             <span className={styles.groupBadge} aria-hidden="true">
@@ -456,12 +483,10 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
             </>
           ) : (
             <div className={styles.summary}>
-              <p className={styles.summaryLabel}>Selected path</p>
+              <p className={styles.summaryLabel}>{profileSubCopy(locale, 'lp.selectedPath')}</p>
               <p className={styles.summaryValue}>{describePath(draft)}</p>
               {(flags.gated || flags.familyGuided) && (
-                <p className={styles.gatedNote}>
-                  School track — managed separately from adult study rooms.
-                </p>
+                <p className={styles.gatedNote}>{profileSubCopy(locale, 'lp.gatedNote')}</p>
               )}
             </div>
           )}
@@ -474,7 +499,7 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
               disabled={!draft.role && draft.steps.length === 0}
             >
               <ArrowLeft aria-hidden="true" />
-              Back
+              {profileSubCopy(locale, 'lp.back')}
             </button>
             <button
               type="button"
@@ -483,13 +508,15 @@ export function LearningPathPicker({ value, onChange, onSkip }: LearningPathPick
               disabled={!complete}
             >
               <Check aria-hidden="true" />
-              {editingIndex !== null ? 'Save changes' : 'Save path'}
+              {editingIndex !== null
+                ? profileSubCopy(locale, 'lp.saveChanges')
+                : profileSubCopy(locale, 'lp.savePath')}
             </button>
             <button type="button" className={styles.quietButton} onClick={cancelDraft}>
-              Cancel
+              {profileSubCopy(locale, 'lp.cancel')}
             </button>
             <button type="button" className={styles.quietButton} onClick={onSkip}>
-              Skip for now
+              {profileSubCopy(locale, 'lp.skip')}
             </button>
           </div>
         </div>

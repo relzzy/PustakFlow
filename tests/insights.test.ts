@@ -256,7 +256,7 @@ function assertNoNestedInteractiveElements(html) {
 // 1) Empty state
 const emptyRecap = buildWeeklyRecap({ cards: [], now: NOW });
 const emptyHtml = renderToStaticMarkup(React.createElement(WeeklyRecapView, { recap: emptyRecap }));
-assert.match(emptyHtml, /Computed locally on this device · never uploaded/);
+assert.match(emptyHtml, /Private to this device/);
 assert.match(emptyHtml, /No review cards yet/);
 assert.doesNotMatch(emptyHtml, /\b0%/);
 assertNoNestedInteractiveElements(emptyHtml);
@@ -316,7 +316,7 @@ assert.match(populatedHtml, /1 \/ 1 right · Separate from delayed recall/);
 assert.ok(populatedHtml.includes(knTitle));
 assert.ok(populatedHtml.includes('ಕನ್ನಡ ಭೌತಶಾಸ್ತ್ರ'));
 assert.match(populatedHtml, /Start review/);
-assert.match(populatedHtml, /Computed locally on this device · never uploaded/);
+assert.match(populatedHtml, /Private to this device/);
 assertNoNestedInteractiveElements(populatedHtml);
 
 // 4) Static mode (no callbacks)

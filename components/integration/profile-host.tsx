@@ -136,6 +136,7 @@ export function ProfileHost() {
       }}
       paths={
         <LearningPathPicker
+          locale={locale}
           value={activePaths}
           onChange={(next) => {
             void handlePathsChange(next);

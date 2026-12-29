@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { INTERFACE_LOCALES } from '../lib/interface-copy';
 import {
   deskStep,
   deskSteps,
@@ -37,11 +38,12 @@ test('restore after manual navigation leads back to a reachable control', () => 
   assert.equal(availableStep('add', '/rooms'), 'library');
   assert.equal(availableStep('add', '/'), 'add');
 });
-test('every supported language has dialogue and a skip label for the whole tour', () => {
-  for (const lang of ['en', 'hi', 'kn'] as const) {
+test('every supported language has dialogue, wait, and a skip label for the whole tour', () => {
+  for (const lang of INTERFACE_LOCALES) {
     for (const step of [...deskSteps, 'select'] as const) {
       assert.ok(dialogue[lang][step].every((line) => line.trim().length > 0));
     }
     assert.ok(dialogue[lang].skip.length > 0);
+    assert.ok(dialogue[lang].wait.length > 0);
   }
 });
