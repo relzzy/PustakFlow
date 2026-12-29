@@ -209,11 +209,7 @@ export default function TermsOfServicePage() {
         <h2>Contact</h2>
         <div className="legal-contact">
           <p>
-            <strong>Terms &amp; legal contact:</strong> <code>legal@pustakflow.example</code>
-          </p>
-          <p>
-            This is a placeholder contact address for the hackathon submission. Before launching
-            publicly, the deployment operator should replace it with a monitored email address.
+            <strong>Terms &amp; legal contact:</strong> <a href="mailto:relzzy63@gmail.com">relzzy63@gmail.com</a>
           </p>
         </div>
       </section>

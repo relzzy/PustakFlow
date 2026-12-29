@@ -170,7 +170,7 @@ export default function PrivacyPolicyPage() {
           General community rooms use pseudonymous names and are not intended to expose personal
           contact details. If a student or younger learner uses PustakFlow, we encourage parent,
           guardian, or educator guidance. If you believe a child has submitted personal information
-          without appropriate authorization, contact us using the placeholder contact details below
+          without appropriate authorization, contact us using the email address below
           so it can be reviewed and removed.
         </p>
       </section>
@@ -255,12 +255,7 @@ export default function PrivacyPolicyPage() {
         <div className="legal-contact">
           <p>
             <strong>Privacy &amp; grievance contact:</strong>{' '}
-            <code>privacy@pustakflow.example</code>
-          </p>
-          <p>
-            This is a placeholder contact address for the hackathon submission. Before launching
-            publicly, the deployment operator should replace it with a monitored email address and
-            applicable grievance officer details.
+            <a href="mailto:relzzy63@gmail.com">relzzy63@gmail.com</a>
           </p>
         </div>
       </section>
