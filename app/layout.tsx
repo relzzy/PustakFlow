@@ -7,6 +7,7 @@ import '@fontsource-variable/noto-sans-devanagari';
 import './globals.css';
 import { AccountProvider } from '@/lib/auth';
 import { SessionProvider } from '@/lib/session';
+import { DocumentLangSync, InterfaceLocaleProvider } from '@/lib/interface-copy/use-locale';
 
 export const metadata = {
   title: 'PustakFlow',
@@ -27,9 +28,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </a>
         <AccountProvider>
           <SessionProvider>
-            {children}
-            <SmritiCompanion />
-            <SmritiTour />
+            <InterfaceLocaleProvider>
+              <DocumentLangSync />
+              {children}
+              <SmritiCompanion />
+              <SmritiTour />
+            </InterfaceLocaleProvider>
           </SessionProvider>
         </AccountProvider>
       </body>

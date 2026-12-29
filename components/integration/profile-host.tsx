@@ -6,6 +6,8 @@ import { ProfileView, type ProfileDraft } from '@/components/profile-view';
 import { LearningPathPicker, type LearningPath } from '@/components/learning-paths';
 import { PrivacyHost } from '@/components/integration/privacy-host';
 import { useAccount, usePrivatePreferences, useTourCheckpoint } from '@/lib/auth';
+import { extraCopy } from '@/lib/interface-copy/extra-copy';
+import { useInterfaceLocale } from '@/lib/interface-copy/use-locale';
 import { useAppearance } from '@/lib/session';
 import { guideCheckpoint } from '@/lib/reader-tour/desk';
 import { pathsEqual, toProfileState } from '@/lib/integration/adapters';
@@ -22,6 +24,7 @@ export function ProfileHost() {
   const { preferences, saveDisplayName, saveLanguage, savePaths } = usePrivatePreferences();
   const { saveTourCheckpoint } = useTourCheckpoint();
   const { settings, change: changeAppearance } = useAppearance();
+  const { locale, t } = useInterfaceLocale();
   const [bundle, setBundle] = useState<DraftBundle | null>(null);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
 
@@ -62,7 +65,7 @@ export function ProfileHost() {
     ]);
 
     if (!nameRes.ok || !langRes.ok || !pathsRes.ok) {
-      setSaveError('Could not save your profile preferences. Check your connection and retry.');
+      setSaveError(extraCopy(activeDraft.language, 'profile.savePrefError'));
       return;
     }
     if (!pathsEqual(activePaths, savedPaths) && status === 'signed-in') {
@@ -80,7 +83,7 @@ export function ProfileHost() {
     const res = await savePaths(next);
     if (!res.ok) {
       setBundle({ scope, draft: activeDraft, paths: next });
-      setSaveError('Could not save your learning path. Check your connection and retry.');
+      setSaveError(extraCopy(locale, 'profile.savePathError'));
       return;
     }
     const draftChanged =
@@ -95,16 +98,41 @@ export function ProfileHost() {
     }
   }
 
+  async function handleLanguageSelect(nextLanguage: ProfileDraft['language']) {
+    setSaveError(undefined);
+    clearError();
+    const res = await saveLanguage(nextLanguage);
+    if (!res.ok) {
+      setSaveError(extraCopy(locale, 'profile.saveLanguageError'));
+      return;
+    }
+    setBundle((prev) => {
+      if (!prev || prev.scope !== scope) return null;
+      const nameDirty = prev.draft.displayName !== savedDraft.displayName;
+      const pathsDirty = !pathsEqual(prev.paths, savedPaths);
+      if (!nameDirty && !pathsDirty) return null;
+      return {
+        ...prev,
+        draft: { ...prev.draft, language: nextLanguage },
+      };
+    });
+  }
+
   return (
     <ProfileView
       state={toProfileState(status)}
+      locale={locale}
       value={activeDraft}
       saving={saving}
       dirty={dirty}
       error={saveError ?? error?.message}
       onChange={(next) => {
+        const languageChanged = next.language !== activeDraft.language;
         setSaveError(undefined);
         setBundle({ scope, draft: next, paths: activePaths });
+        if (languageChanged) {
+          void handleLanguageSelect(next.language);
+        }
       }}
       paths={
         <LearningPathPicker
@@ -133,7 +161,7 @@ export function ProfileHost() {
       appearance={
         <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'grid', gap: 8 }}>
           <legend style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--ink)' }}>
-            Appearance
+            {extraCopy(locale, 'appearance.title')}
           </legend>
           <div className="segments" style={{ maxWidth: '18rem' }}>
             <button
@@ -142,7 +170,7 @@ export function ProfileHost() {
               onClick={() => changeAppearance({ theme: 'paper' })}
             >
               <Sun size={16} aria-hidden="true" />
-              Paper
+              {t('reader.themePaper')}
             </button>
             <button
               type="button"
@@ -150,7 +178,7 @@ export function ProfileHost() {
               onClick={() => changeAppearance({ theme: 'night' })}
             >
               <Moon size={16} aria-hidden="true" />
-              Night
+              {t('reader.themeNight')}
             </button>
           </div>
         </fieldset>

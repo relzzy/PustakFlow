@@ -31,7 +31,9 @@ export {
   type ScreenAuditItem,
 } from './types';
 
-export const INTERFACE_COPY: Record<InterfaceLocale, LocaleDictionary> = {
+// @i18n-integrator: wire BN/TA/TE/ML/MR/GU/PA/OD imports here after merge
+export const INTERFACE_COPY: Partial<Record<InterfaceLocale, LocaleDictionary>> &
+  Record<'en' | 'kn' | 'hi', LocaleDictionary> = {
   en: EN_MESSAGES,
   kn: KN_MESSAGES,
   hi: HI_MESSAGES,
@@ -76,10 +78,24 @@ export function normalizeLocale(input?: string | null): InterfaceLocale {
   const trimmed = input.trim().toLowerCase();
   if (!trimmed) return DEFAULT_LOCALE;
   const base = trimmed.split(/[-_]/)[0];
-  if (base === 'kn') return 'kn';
-  if (base === 'hi') return 'hi';
-  if (base === 'en') return 'en';
-  return DEFAULT_LOCALE;
+  switch (base) {
+    case 'en':
+    case 'hi':
+    case 'bn':
+    case 'ta':
+    case 'te':
+    case 'kn':
+    case 'ml':
+    case 'mr':
+    case 'gu':
+    case 'pa':
+    case 'od':
+      return base;
+    case 'or':
+      return 'od';
+    default:
+      return DEFAULT_LOCALE;
+  }
 }
 
 export function resolvePluralCategory(locale: InterfaceLocale, count: number): PluralCategory {
@@ -142,7 +158,8 @@ export function lookupCopy(
   const requestedLocale = typeof locale === 'string' ? locale : undefined;
   const resolvedLocale = normalizeLocale(locale);
   const dict = INTERFACE_COPY[resolvedLocale];
-  const candidate = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
+  const candidate =
+    dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
 
   if (isNonEmptyCopyValue(candidate)) {
     const raw = resolveCopyTemplate(candidate, resolvedLocale, params?.count);
@@ -196,9 +213,10 @@ export function getScreenCopy(
   const resolved = normalizeLocale(locale);
   const prefix = SCREEN_KEY_PREFIX[screen];
   const result: Record<string, CopyValue> = {};
+  const dict = INTERFACE_COPY[resolved];
   for (const key of Object.keys(EN_MESSAGES)) {
     if (!key.startsWith(prefix)) continue;
-    const candidate = INTERFACE_COPY[resolved][key];
+    const candidate = dict ? dict[key] : undefined;
     result[key] = isNonEmptyCopyValue(candidate) ? candidate : EN_MESSAGES[key];
   }
   return result;
@@ -232,6 +250,16 @@ export function getLocaleCompletenessReport(): LocaleCompletenessReport {
 
   for (const locale of INTERFACE_LOCALES) {
     const dict = INTERFACE_COPY[locale];
+    if (!dict) {
+      byLocale[locale] = {
+        presentKeys: 0,
+        missingKeys: [...baseKeys],
+        extraKeys: [],
+        emptyKeys: [],
+        complete: false,
+      };
+      continue;
+    }
     const keys = Object.keys(dict);
     const missingKeys: string[] = [];
     const emptyKeys: string[] = [];
